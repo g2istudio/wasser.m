@@ -142,4 +142,16 @@ class SiteTest extends TestCase
         $this->get('/wasserqualitaet?plz=99999')->assertOk()->assertSee('noch keine geprüften Daten');
         $this->get('/wasserqualitaet?dh=5')->assertOk()->assertSee('hardness-weich', false);
     }
+
+    public function test_versus_pages_and_english_routes(): void
+    {
+        $pair = \App\Http\Controllers\VersusController::allPairs()->first();
+        [$x, $y] = explode('-vs-', $pair);
+        $this->get('/vergleich/'.$pair)->assertOk()->assertSee('vs.');
+        $this->get('/vergleich/'.$y.'-vs-'.$x)->assertRedirect('/vergleich/'.$pair);
+        $this->get('/en/vergleich/'.$pair)->assertOk()->assertSee('<html lang="en">', false)->assertSee('Similar comparisons');
+        $this->get('/en/finder')->assertOk()->assertSee('Which system is right for me?');
+        $this->get('/en/index.html')->assertRedirect('/en');
+        $this->get('/sitemap.xml')->assertOk()->assertSee('/en/vergleich/'.$pair, false);
+    }
 }

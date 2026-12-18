@@ -74,6 +74,18 @@
 </table>
 @endif
 </section>
+@php($pairs = \App\Http\Controllers\VersusController::pairsFor($product, 4))
+@if ($pairs->isNotEmpty())
+<section class="wm-panel" id="vergleiche">
+<h2 data-de="Häufige Vergleiche" data-en="Popular comparisons">Häufige Vergleiche</h2>
+<ul class="versus-links">
+@foreach ($pairs as $pair)
+@php($other = \App\Models\Product::where('slug', collect(explode('-vs-', $pair))->first(fn ($s) => $s !== $product->slug))->first())
+@if ($other)<li><a href="/vergleich/{{ $pair }}">{{ $product->fullName() }} vs. {{ $other->fullName() }}</a></li>@endif
+@endforeach
+</ul>
+</section>
+@endif
 <section class="wm-panel" id="einbau">
 <h2 data-de="Einbau &amp; Wartung vom Fachbetrieb" data-en="Installation &amp; maintenance by a professional">Einbau &amp; Wartung vom Fachbetrieb</h2>
 <p data-de="Finden Sie einen Fachbetrieb in Ihrer Nähe, der dieses Gerät installiert und den Filterwechsel übernimmt." data-en="Find a local professional who installs this device and takes care of filter changes.">Finden Sie einen Fachbetrieb in Ihrer Nähe, der dieses Gerät installiert und den Filterwechsel übernimmt.</p>

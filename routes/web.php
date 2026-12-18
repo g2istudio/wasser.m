@@ -20,6 +20,7 @@ $pages = function () {
     Route::get('/suche', [ToolController::class, 'search'])->name('tools.search');
     Route::get('/finder', [ToolController::class, 'finder'])->name('tools.finder');
     Route::get('/wasserqualitaet', [\App\Http\Controllers\WaterQualityController::class, 'show'])->name('tools.water');
+    Route::get('/vergleich/{pair}', [\App\Http\Controllers\VersusController::class, 'show'])->where('pair', '[a-z0-9-]+-vs-[a-z0-9-]+');
     Route::get('/kostenrechner', [ToolController::class, 'costCalculator'])->name('tools.cost');
 
     Route::post('/preisalarm', [PriceAlertController::class, 'store'])->middleware('throttle:5,10')

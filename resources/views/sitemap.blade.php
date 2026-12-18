@@ -9,6 +9,10 @@
 <url><loc>{{ $loc }}</loc>@if ($page->lastmod)<lastmod>{{ $page->lastmod->toDateString() }}</lastmod>@endif @if ($img)<image:image><image:loc>{{ str_starts_with($img, 'http') && ! str_starts_with($img, url('/')) ? $img : $site.'/'.ltrim(parse_url($img, PHP_URL_PATH), '/') }}</image:loc><image:title>{{ $page->pageable->fullName() }}</image:title></image:image>@endif</url>
 @endforeach
 @endforeach
+@foreach (\App\Http\Controllers\VersusController::allPairs() as $pair)
+<url><loc>{{ $site }}/vergleich/{{ $pair }}</loc></url>
+<url><loc>{{ $site }}/en/vergleich/{{ $pair }}</loc></url>
+@endforeach
 @foreach (['finder', 'suche', 'kostenrechner', 'wasserqualitaet', 'professionals'] as $tool)
 <url><loc>{{ $site }}/{{ $tool }}</loc></url>
 <url><loc>{{ $site }}/en/{{ $tool }}</loc></url>
