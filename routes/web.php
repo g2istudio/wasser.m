@@ -1,0 +1,14 @@
+<?php
+
+use App\Http\Controllers\DataController;
+use App\Http\Controllers\PageController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/data/products.json', [DataController::class, 'products']);
+Route::get('/data/brands.json', [DataController::class, 'brands']);
+Route::get('/data/categories.json', [DataController::class, 'categories']);
+Route::get('/data/reviews.json', [DataController::class, 'reviews']);
+Route::get('/sitemap.xml', [DataController::class, 'sitemap']);
+
+// Catch-all: every public page (must stay last).
+Route::get('/{path?}', [PageController::class, 'show'])->where('path', '.*');

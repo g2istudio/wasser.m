@@ -1,0 +1,32 @@
+<header class="site-header">
+<div class="header-shell container">
+<a aria-label="WASSER.MARKET Startseite" class="site-brand" href="/">
+<img alt="WASSER.MARKET – Datenbank für Wassertechnologie" src="/assets/img/wasser-market-logo.jpg" loading="eager" decoding="async">
+</a>
+<nav aria-label="Hauptnavigation" class="desktop-nav">
+<a data-de="Produkte" data-en="Products" href="/products">Produkte</a>
+<a data-de="Marken" data-en="Brands" href="/brands">Marken</a>
+<a data-de="Vergleichen" data-en="Compare" href="/compare">Vergleichen</a>
+<a href="/community">Community</a>
+<div class="nav-more">
+<button aria-expanded="false" class="nav-more-btn" data-de="Wissen" data-en="Knowledge" type="button">Wissen</button>
+<div class="nav-more-menu">
+<a data-de="Wasserwissen" data-en="Water Knowledge" href="/knowledge">Wasserwissen</a>
+<a data-de="Technologien" data-en="Technologies" href="/technologies">Technologien</a>
+<a data-de="Ratgeber" data-en="Guides" href="/articles/reverse-osmosis">Ratgeber</a>
+</div>
+</div>
+</nav>
+<div class="header-tools">
+<a aria-label="Suche" class="icon-btn header-search-link" href="/#site-search">⌕</a>
+<div aria-label="Language switcher" class="lang-switch compact"><button data-lang="de" type="button">DE</button><button data-lang="en" type="button">EN</button></div>
+<a class="btn primary compact-compare" href="/compare">⇄ <span data-de="Vergleichen" data-en="Compare">Vergleichen</span></a>
+<button aria-expanded="false" aria-label="Menü öffnen" class="icon-btn mobile-menu-btn" type="button">☰</button>
+</div>
+</div>
+<div aria-hidden="true" class="mobile-nav-panel">
+<div class="container mobile-nav-inner">
+<a href="/products">Produkte</a><a href="/brands">Marken</a><a href="/compare">Vergleichen</a><a href="/community">Community</a><a href="/knowledge">Wasserwissen</a><a href="/technologies">Technologien</a>
+</div>
+</div>
+</header>
