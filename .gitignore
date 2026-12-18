@@ -30,3 +30,4 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 /database/*.sqlite
+.env.docker

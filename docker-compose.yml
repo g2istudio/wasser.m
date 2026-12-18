@@ -1,0 +1,87 @@
+# WASSER.MARKET – Laravel stack. Isolated project: own network and volumes,
+# binds only WASSER_HTTP_PORT on the host (80/443 stay with other services).
+#
+#   cp .env.docker.example .env.docker   # fill in passwords / APP_KEY
+#   docker compose --env-file .env.docker up -d --build
+#   docker compose --env-file .env.docker exec app php artisan wasser:import-legacy
+name: wasser-market
+
+services:
+  app:
+    build: .
+    image: wasser-market-app:latest
+    restart: unless-stopped
+    env_file: .env.docker
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      NGINX_LISTEN_IP_PROTOCOL: ipv4
+    ports:
+      - "${WASSER_HTTP_BIND:-0.0.0.0}:${WASSER_HTTP_PORT:-8090}:8080"
+    volumes:
+      - storage:/var/www/html/storage/app
+      - logs:/var/www/html/storage/logs
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  scheduler:
+    image: wasser-market-app:latest
+    restart: unless-stopped
+    env_file: .env.docker
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      AUTORUN_ENABLED: "false"
+    command: ["php", "/var/www/html/artisan", "schedule:work"]
+    healthcheck:
+      test: ["CMD", "healthcheck-schedule"]
+      start_period: 10s
+    depends_on:
+      app:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-wasser}
+      MYSQL_USER: ${DB_USERNAME:-wasser}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.docker}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env.docker}
+    command:
+      - --innodb-buffer-pool-size=256M
+      - --performance-schema=OFF
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+
+volumes:
+  mysql:
+  storage:
+  logs:
