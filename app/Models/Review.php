@@ -13,7 +13,7 @@ class Review extends Model
 
     protected function casts(): array
     {
-        return ['verified' => 'boolean', 'scores' => 'array', 'pros' => 'array', 'cons' => 'array'];
+        return ['verified' => 'boolean', 'scores' => 'array', 'pros' => 'array', 'cons' => 'array', 'photos' => 'array', 'brand_reply_at' => 'datetime'];
     }
 
     public function product(): BelongsTo
@@ -24,6 +24,12 @@ class Review extends Model
     public function votes(): HasMany
     {
         return $this->hasMany(ReviewVote::class);
+    }
+
+    /** @return list<string> public URLs of the uploaded photos */
+    public function photoUrls(): array
+    {
+        return array_values(array_map(fn ($p) => '/storage/'.ltrim($p, '/'), $this->photos ?? []));
     }
 
     public function scopeApproved(Builder $q): Builder

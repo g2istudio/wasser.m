@@ -1313,7 +1313,8 @@
       "Anzeige": "OLED",
       "Laden": "USB-C"
     },
-    "slug": "walutec-hydrogen-bottle"
+    "slug": "walutec-hydrogen-bottle",
+    "rating": 4.5
   },
   {
     "id": "blackwater-hydrogen",

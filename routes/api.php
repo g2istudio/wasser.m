@@ -14,6 +14,7 @@ Route::post('/imports/products', [ProductImportController::class, 'store'])
 // Visitor reviews (moderated in the admin panel).
 Route::get('/reviews', [ReviewController::class, 'index'])->middleware('throttle:120,1');
 Route::post('/reviews', [ReviewController::class, 'store'])->middleware('throttle:5,10');
+Route::post('/reviews/{review}/helpful', [ReviewController::class, 'helpful'])->middleware('throttle:30,1');
 
 // System finder (quiz) recommendations.
 Route::get('/finder', FinderController::class)->middleware('throttle:60,1');

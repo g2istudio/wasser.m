@@ -75,4 +75,28 @@ class SiteTest extends TestCase
         \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\PriceDropped::class);
         $this->get('/products/alert-x1')->assertOk()->assertSee('price-chart', false);
     }
+
+    public function test_review_photos_helpful_votes_and_brand_reply(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $p = Product::create(['slug' => 'rev-x1', 'brand_name' => 'Test Brand', 'name' => 'X1', 'status' => 'published']);
+        $this->post('/api/reviews', [
+            'product_id' => 'rev-x1', 'name' => 'Ina', 'rating' => 4, 'comment' => 'Funktioniert seit Monaten gut.',
+            'purchase_note' => 'Amazon 123', 'photos' => [\Illuminate\Http\UploadedFile::fake()->image('a.jpg')],
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $review = Review::latest('id')->firstOrFail();
+        $this->assertCount(1, $review->photos);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($review->photos[0]);
+
+        $this->postJson('/api/reviews/'.$review->id.'/helpful')->assertNotFound(); // not approved yet
+        $review->update(['status' => 'approved', 'verified' => true, 'brand_reply' => 'Danke!', 'brand_reply_at' => now()]);
+        $this->postJson('/api/reviews/'.$review->id.'/helpful')->assertOk()->assertJson(['helpful' => 1, 'counted' => true]);
+        $this->postJson('/api/reviews/'.$review->id.'/helpful')->assertOk()->assertJson(['helpful' => 1, 'counted' => false]);
+
+        $this->getJson('/api/reviews?product_id=rev-x1')->assertOk()
+            ->assertJsonPath('data.0.verified', true)
+            ->assertJsonPath('data.0.reply.text', 'Danke!')
+            ->assertJsonPath('data.0.reply.author', 'Test Brand')
+            ->assertJsonPath('data.0.photos.0', '/storage/'.$review->photos[0]);
+    }
 }
