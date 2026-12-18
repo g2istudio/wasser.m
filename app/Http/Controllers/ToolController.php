@@ -15,4 +15,9 @@ class ToolController extends Controller
 
         return view('tools.cost-calculator', compact('product'));
     }
+
+    public function finder()
+    {
+        return view('tools.finder');
+    }
 }

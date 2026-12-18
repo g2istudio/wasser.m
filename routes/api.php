@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\FinderController;
 use App\Http\Controllers\Api\ProductImportController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Middleware\VerifyAgentSignature;
@@ -12,3 +13,6 @@ Route::post('/imports/products', [ProductImportController::class, 'store'])
 // Visitor reviews (moderated in the admin panel).
 Route::get('/reviews', [ReviewController::class, 'index'])->middleware('throttle:120,1');
 Route::post('/reviews', [ReviewController::class, 'store'])->middleware('throttle:5,10');
+
+// System finder (quiz) recommendations.
+Route::get('/finder', FinderController::class)->middleware('throttle:60,1');

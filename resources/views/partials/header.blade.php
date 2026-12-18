@@ -7,6 +7,7 @@
 <a data-de="Produkte" data-en="Products" href="/products">Produkte</a>
 <a data-de="Marken" data-en="Brands" href="/brands">Marken</a>
 <a data-de="Vergleichen" data-en="Compare" href="/compare">Vergleichen</a>
+<a data-de="Anlage finden" data-en="Find a system" href="/finder">Anlage finden</a>
 <a href="/community">Community</a>
 <div class="nav-more">
 <button aria-expanded="false" class="nav-more-btn" data-de="Wissen" data-en="Knowledge" type="button">Wissen</button>
@@ -14,6 +15,7 @@
 <a data-de="Wasserwissen" data-en="Water Knowledge" href="/knowledge">Wasserwissen</a>
 <a data-de="Technologien" data-en="Technologies" href="/technologies">Technologien</a>
 <a data-de="Ratgeber" data-en="Guides" href="/articles/reverse-osmosis">Ratgeber</a>
+<a data-de="Kostenrechner" data-en="Cost calculator" href="/kostenrechner">Kostenrechner</a>
 </div>
 </div>
 </nav>
@@ -26,7 +28,7 @@
 </div>
 <div aria-hidden="true" class="mobile-nav-panel">
 <div class="container mobile-nav-inner">
-<a href="/products">Produkte</a><a href="/brands">Marken</a><a href="/compare">Vergleichen</a><a href="/community">Community</a><a href="/knowledge">Wasserwissen</a><a href="/technologies">Technologien</a>
+<a href="/products">Produkte</a><a href="/brands">Marken</a><a href="/compare">Vergleichen</a><a href="/finder">Anlage finden</a><a href="/kostenrechner">Kostenrechner</a><a href="/community">Community</a><a href="/knowledge">Wasserwissen</a><a href="/technologies">Technologien</a>
 </div>
 </div>
 </header>
