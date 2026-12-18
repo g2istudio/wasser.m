@@ -8,6 +8,7 @@ Route::get('/data/products.json', [DataController::class, 'products']);
 Route::get('/data/brands.json', [DataController::class, 'brands']);
 Route::get('/data/categories.json', [DataController::class, 'categories']);
 Route::get('/data/reviews.json', [DataController::class, 'reviews']);
+Route::get('/data/catalog.js', [DataController::class, 'catalogJs']);
 Route::get('/sitemap.xml', [DataController::class, 'sitemap']);
 
 // Catch-all: every public page (must stay last).

@@ -52,6 +52,23 @@ class DataController extends Controller
         return response()->json($data, 200, [], self::FLAGS);
     }
 
+    /** window.WM_PRODUCTS for assets/app.js (search, filters, comparison). */
+    public function catalogJs()
+    {
+        $js = \Illuminate\Support\Facades\Cache::rememberForever('catalog.js', function () {
+            $cards = Product::published()->with('brand')->orderBy('id')->get()
+                ->sortBy(fn (Product $p) => $p->extra['compare_order'] ?? PHP_INT_MAX)
+                ->map->compareCard()->values();
+
+            return 'window.WM_PRODUCTS='.json_encode($cards, self::FLAGS | JSON_HEX_TAG).';';
+        });
+
+        return response($js, 200, [
+            'Content-Type' => 'application/javascript; charset=UTF-8',
+            'Cache-Control' => 'public, max-age=300',
+        ]);
+    }
+
     public function sitemap()
     {
         $site = config('wasser.site_url');

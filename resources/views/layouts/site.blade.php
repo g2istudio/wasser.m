@@ -37,6 +37,7 @@
 {!! $mainHtml ?? '' !!}
 @yield('main')
 @include('partials.footer')
+<script defer src="/data/catalog.js?v={{ $v }}-{{ \App\Support\CatalogVersion::get() }}"></script>
 <script defer src="/assets/i18n.js?v={{ $v }}"></script>
 <script defer src="/assets/app.js?v={{ $v }}"></script>
 {!! $tailHtml ?? '' !!}

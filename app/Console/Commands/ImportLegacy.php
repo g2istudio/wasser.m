@@ -39,6 +39,7 @@ class ImportLegacy extends Command
             $this->importCategories();
             $this->importBrands();
             $this->importProducts();
+            $this->importCompareCards();
             $this->importReviews();
             $this->importPages($parser);
         });
@@ -130,6 +131,24 @@ class ImportLegacy extends Command
                 'extra' => Arr::except($p, $known) ?: null,
                 'status' => Product::STATUS_PUBLISHED,
             ]);
+        }
+    }
+
+    /** Product cards used by search, listing filters and the comparison (formerly embedded in app.js). */
+    private function importCompareCards(): void
+    {
+        if (! is_file($this->root.'/data/compare-cards.json')) {
+            return;
+        }
+        $seen = [];
+        foreach ($this->json('compare-cards.json') as $position => $card) {
+            $slug = basename($card['url'] ?? '');
+            if (isset($seen[$slug]) || ! ($product = Product::where('slug', $slug)->first())) {
+                continue;
+            }
+            $seen[$slug] = true;
+            $product->extra = array_merge($product->extra ?? [], ['compare_card' => $card, 'compare_order' => $position]);
+            $product->save();
         }
     }
 

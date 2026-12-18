@@ -42,6 +42,10 @@ class PageController extends Controller
                 return new Response($page->raw_html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
             }
 
+            if ($page->path === 'products') {
+                $page->main_html = \App\Support\CatalogGrid::sync($page->main_html);
+            }
+
             return response()->view('pages.show', ['page' => $page]);
         }
 

@@ -89,4 +89,54 @@ class Product extends Model
             'source' => $this->source_url,
         ]), fn ($v) => $v !== null);
     }
+
+    /**
+     * Card used by assets/app.js for search, catalog filters and comparison.
+     * Imported products keep their curated card; new ones get one derived from the data.
+     */
+    public function compareCard(): array
+    {
+        if ($card = $this->extra['compare_card'] ?? null) {
+            return $card;
+        }
+        $specs = $this->specs ?? [];
+        $pick = fn (array $keys) => collect($keys)->map(fn ($k) => $specs[$k] ?? null)->first(fn ($v) => $v !== null && $v !== '') ?? '—';
+
+        return [
+            'id' => $this->slug,
+            'brand' => $this->brand_name,
+            'name' => $this->name,
+            'cat' => $this->category_label ?? '—',
+            'price' => $this->price ? number_format($this->price, 0, ',', '.').' €' : '—',
+            'priceValue' => $this->price,
+            'features' => [],
+            'image' => $this->image ? (preg_match('#^https?://#', $this->image) ? $this->image : ltrim($this->image, '/')) : '',
+            'url' => 'products/'.$this->slug,
+            'flow' => $pick(['rated_capacity_gpd', 'membrane_gpd', 'dispensing_flow_lpm', 'flow_l_min']),
+            'membrane' => $pick(['membrane_type', 'technology']),
+            'stages' => (string) $pick(['advertised_stage_count', 'filtration_stages']),
+            'installation' => $pick(['installation_type', 'installation']),
+            'dimensions' => $pick(['dimensions_cm', 'dimensions']),
+            'remin' => $pick(['remineralization']),
+            'tds' => $pick(['tds_reduction_percent']),
+            'noise' => $pick(['noise_db']),
+            'power' => $pick(['max_power_w', 'power_consumption_w']),
+            'warranty' => $pick(['warranty_years']),
+            'country' => $this->brand?->country ?? '—',
+            'maint' => '—', 'liter' => '—', 'pfas' => '—', 'viruses' => '—', 'bacteria' => '—',
+            'nitrates' => '—', 'lead' => '—', 'arsenic' => '—', 'micro' => '—',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => static::flushCatalogCache());
+        static::deleted(fn () => static::flushCatalogCache());
+    }
+
+    public static function flushCatalogCache(): void
+    {
+        \Illuminate\Support\Facades\Cache::forget('catalog.js');
+        \Illuminate\Support\Facades\Cache::forget('catalog.version');
+    }
 }
