@@ -126,4 +126,15 @@ class SiteTest extends TestCase
         \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\InstallerRequestMail::class, fn ($m) => $m->hasTo('info@aquapro.example'));
         $this->assertDatabaseHas('installer_requests', ['email' => 'eva@example.com', 'status' => 'forwarded']);
     }
+
+    public function test_water_quality_by_plz_uses_most_specific_verified_entry(): void
+    {
+        \App\Models\WaterRegion::create(['plz_prefix' => '10', 'city' => 'Berlin', 'hardness_min_dh' => 14, 'hardness_max_dh' => 20, 'source_url' => 'https://example.com/a', 'verified' => true]);
+        \App\Models\WaterRegion::create(['plz_prefix' => '101', 'city' => 'Berlin-Mitte', 'hardness_max_dh' => 18, 'nitrate_mg_l' => 30, 'source_url' => 'https://example.com/b', 'verified' => true]);
+        \App\Models\WaterRegion::create(['plz_prefix' => '10115', 'city' => 'Unchecked', 'hardness_max_dh' => 2, 'source_url' => 'https://example.com/c', 'verified' => false]);
+        $this->assertSame('Berlin-Mitte', \App\Models\WaterRegion::forPlz('10115')->city);
+        $this->get('/wasserqualitaet?plz=10115')->assertOk()->assertSee('Berlin-Mitte')->assertSee('hardness-hart', false)->assertSee('Erhöhter Nitratwert');
+        $this->get('/wasserqualitaet?plz=99999')->assertOk()->assertSee('noch keine geprüften Daten');
+        $this->get('/wasserqualitaet?dh=5')->assertOk()->assertSee('hardness-weich', false);
+    }
 }

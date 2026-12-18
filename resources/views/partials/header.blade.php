@@ -15,7 +15,9 @@
 <a data-de="Wasserwissen" data-en="Water Knowledge" href="/knowledge">Wasserwissen</a>
 <a data-de="Technologien" data-en="Technologies" href="/technologies">Technologien</a>
 <a data-de="Ratgeber" data-en="Guides" href="/articles/reverse-osmosis">Ratgeber</a>
+<a data-de="Wasserqualität &amp; Härte" data-en="Water quality &amp; hardness" href="/wasserqualitaet">Wasserqualität &amp; Härte</a>
 <a data-de="Kostenrechner" data-en="Cost calculator" href="/kostenrechner">Kostenrechner</a>
+<a data-de="Fachbetriebe" data-en="Installers" href="/professionals">Fachbetriebe</a>
 </div>
 </div>
 </nav>
@@ -28,7 +30,7 @@
 </div>
 <div aria-hidden="true" class="mobile-nav-panel">
 <div class="container mobile-nav-inner">
-<a href="/products">Produkte</a><a href="/brands">Marken</a><a href="/compare">Vergleichen</a><a href="/finder">Anlage finden</a><a href="/kostenrechner">Kostenrechner</a><a href="/community">Community</a><a href="/knowledge">Wasserwissen</a><a href="/technologies">Technologien</a>
+<a href="/products">Produkte</a><a href="/brands">Marken</a><a href="/compare">Vergleichen</a><a href="/finder">Anlage finden</a><a href="/kostenrechner">Kostenrechner</a><a href="/wasserqualitaet">Wasserqualität</a><a href="/community">Community</a><a href="/knowledge">Wasserwissen</a><a href="/technologies">Technologien</a>
 </div>
 </div>
 </header>

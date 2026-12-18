@@ -7,6 +7,8 @@
 <url><loc>{{ $site }}/finder</loc></url>
 <url><loc>{{ $site }}/suche</loc></url>
 <url><loc>{{ $site }}/kostenrechner</loc></url>
+<url><loc>{{ $site }}/wasserqualitaet</loc></url>
+<url><loc>{{ $site }}/professionals</loc></url>
 @foreach (\App\Models\Installer::published()->where('sample', false)->get() as $installer)
 <url><loc>{{ $site }}/professionals/{{ $installer->slug }}</loc><lastmod>{{ $installer->updated_at->toDateString() }}</lastmod></url>
 @endforeach
