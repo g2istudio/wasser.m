@@ -41,6 +41,16 @@ class Product extends Model
         return $this->hasMany(Review::class);
     }
 
+    public function replacementFilters(): HasMany
+    {
+        return $this->hasMany(ReplacementFilter::class);
+    }
+
+    public function tco(array $assumptions = []): ?array
+    {
+        return \App\Support\Tco::for($this, $assumptions);
+    }
+
     public function page(): MorphOne
     {
         return $this->morphOne(Page::class, 'pageable');
@@ -96,10 +106,21 @@ class Product extends Model
      */
     public function compareCard(): array
     {
+        $card = $this->baseCompareCard();
+        if ($tco = $this->tco()) {
+            $card['tco'] = $tco;
+        }
+
+        return $card;
+    }
+
+    private function baseCompareCard(): array
+    {
         if ($card = $this->extra['compare_card'] ?? null) {
             if ($this->category) {
                 $card['subcat'] = $card['cat'] ?? null;
                 $card['cat'] = $this->category->name_en;
+                $card['cat_de'] = $this->category->name_de;
             }
 
             return $card;
@@ -112,6 +133,7 @@ class Product extends Model
             'brand' => $this->brand_name,
             'name' => $this->name,
             'cat' => $this->category?->name_en ?? $this->category_label ?? '—',
+            'cat_de' => $this->category?->name_de,
             'price' => $this->price ? number_format($this->price, 0, ',', '.').' €' : '—',
             'priceValue' => $this->price,
             'features' => [],

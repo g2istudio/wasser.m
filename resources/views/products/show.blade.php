@@ -90,5 +90,6 @@
 </aside>
 </div>
 </div>
+@include('products.extras')
 </main>
 @endsection

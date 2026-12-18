@@ -42,6 +42,12 @@ class PageController extends Controller
                 return new Response($page->raw_html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
             }
 
+            if ($page->pageable instanceof Product) {
+                $page->main_html = self::injectBeforeMainEnd($page->main_html, view('products.extras', ['product' => $page->pageable->load('replacementFilters')])->render());
+            }
+            if ($page->path === 'compare') {
+                $page->main_html = str_replace(['zwei oder drei', 'two or three', 'Select two or three'], ['zwei bis vier', 'two to four', 'Select two to four'], $page->main_html);
+            }
             if ($page->path === 'products') {
                 $page->main_html = \App\Support\CatalogGrid::sync($page->main_html);
             }
@@ -58,5 +64,12 @@ class PageController extends Controller
         }
 
         abort(404);
+    }
+
+    private static function injectBeforeMainEnd(string $html, string $block): string
+    {
+        $pos = strripos($html, '</main>');
+
+        return $pos === false ? $html.$block : substr($html, 0, $pos).$block.substr($html, $pos);
     }
 }

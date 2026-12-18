@@ -56,7 +56,7 @@ class DataController extends Controller
     public function catalogJs()
     {
         $js = \Illuminate\Support\Facades\Cache::rememberForever('catalog.js', function () {
-            $cards = Product::published()->with(['brand', 'category'])->orderBy('id')->get()
+            $cards = Product::published()->with(['brand', 'category', 'replacementFilters'])->orderBy('id')->get()
                 ->sortBy(fn (Product $p) => $p->extra['compare_order'] ?? PHP_INT_MAX)
                 ->map->compareCard()->values();
 

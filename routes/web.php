@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DataController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\ToolController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/data/products.json', [DataController::class, 'products']);
@@ -10,6 +11,8 @@ Route::get('/data/categories.json', [DataController::class, 'categories']);
 Route::get('/data/reviews.json', [DataController::class, 'reviews']);
 Route::get('/data/catalog.js', [DataController::class, 'catalogJs']);
 Route::get('/sitemap.xml', [DataController::class, 'sitemap']);
+
+Route::get('/kostenrechner', [ToolController::class, 'costCalculator'])->name('tools.cost');
 
 // Catch-all: every public page (must stay last).
 Route::get('/{path?}', [PageController::class, 'show'])->where('path', '.*');

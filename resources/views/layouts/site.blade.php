@@ -21,6 +21,7 @@
 @foreach ($stylesheets ?? ['/assets/css/core.css', '/assets/css/product.css'] as $css)
 <link rel="stylesheet" href="{{ $css }}?v={{ $v }}">
 @endforeach
+<link rel="stylesheet" href="/assets/css/enhancements.css?v={{ $v }}">
 <link href="/assets/favicon/favicon.ico" rel="icon" sizes="any">
 <link href="/assets/favicon/favicon.svg" rel="icon" type="image/svg+xml">
 <link href="/assets/favicon/favicon-32x32.png" rel="icon" sizes="32x32" type="image/png">

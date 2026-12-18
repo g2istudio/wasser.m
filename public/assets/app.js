@@ -1,11 +1,13 @@
 // Product cards come from the database: /data/catalog.js sets window.WM_PRODUCTS.
 const products=Array.isArray(window.WM_PRODUCTS)?window.WM_PRODUCTS:[];
+const MAX_COMPARE=4;
 
 function storageGet(key,fallback){try{const v=localStorage.getItem(key);return v===null?fallback:v}catch(e){return fallback}}
 function storageSet(key,value){try{localStorage.setItem(key,value)}catch(e){}}
 let selected=[];
 try{selected=JSON.parse(storageGet('wasserCompare','[]'))||[]}catch(e){selected=[]}
-selected=selected.filter(id=>products.some(product=>product.id===id));
+try{const sharedIds=new URLSearchParams(location.search).get('ids');if(sharedIds&&/(^|\/)compare(?:\.html)?\/?$/.test(location.pathname))selected=sharedIds.split(',').map(x=>x.trim()).filter(Boolean)}catch(e){}
+selected=selected.filter((id,i,a)=>products.some(product=>product.id===id)&&a.indexOf(id)===i).slice(0,MAX_COMPARE);
 storageSet('wasserCompare',JSON.stringify(selected));
 const isComparePage=/(^|\/)compare(?:\.html)?\/?$/.test(location.pathname);
 let compareDockActivated=isComparePage;
@@ -15,13 +17,13 @@ const tr=(de,en)=>lang()==='de'?de:en;
 function basePrefix(){const parts=location.pathname.split('/').filter(Boolean);return '../'.repeat(Math.max(0,parts.length-1))}
 function catalogImageSrc(src){return /^https?:\/\//i.test(String(src||''))?src:basePrefix()+src}
 function save(){storageSet('wasserCompare',JSON.stringify(selected));renderDock()}
-function addCompare(id){compareDockActivated=true;compareDockDismissed=false;if(selected.includes(id)){selected=selected.filter(x=>x!==id)}else{if(selected.length>=3){alert(tr('Es können maximal 3 Geräte verglichen werden','You can compare a maximum of 3 devices'));return}selected.push(id)}save()}
+function addCompare(id){compareDockActivated=true;compareDockDismissed=false;if(selected.includes(id)){selected=selected.filter(x=>x!==id)}else{if(selected.length>=MAX_COMPARE){alert(tr(`Es können maximal ${MAX_COMPARE} Geräte verglichen werden`,`You can compare a maximum of ${MAX_COMPARE} devices`));return}selected.push(id)}save()}
 function ensureCompareDock(){
  let dock=document.querySelector('.compare-dock');if(!dock){dock=document.createElement('div');dock.className='compare-dock';document.body.appendChild(dock)}dock.setAttribute('aria-live','polite');
- dock.innerHTML=`<button class="compare-dock-close" type="button" data-compare-close aria-label="${tr('Vergleichsleiste schließen','Close comparison bar')}">×</button><div class="compare-dock-summary"><strong>${tr('Vergleich','Compare')} <span class="count">0/3</span></strong><div class="compare-items"></div></div><button class="btn primary small compare-dock-action" type="button" data-go-compare>${tr('Jetzt vergleichen','Compare now')}</button>`;
+ dock.innerHTML=`<button class="compare-dock-close" type="button" data-compare-close aria-label="${tr('Vergleichsleiste schließen','Close comparison bar')}">×</button><div class="compare-dock-summary"><strong>${tr('Vergleich','Compare')} <span class="count">0/${MAX_COMPARE}</span></strong><div class="compare-items"></div></div><button class="btn primary small compare-dock-action" type="button" data-go-compare>${tr('Jetzt vergleichen','Compare now')}</button>`;
 }
-function renderDock(){ensureCompareDock();const dock=document.querySelector('.compare-dock');if(!dock)return;document.querySelectorAll('[data-compare]').forEach(button=>{const active=selected.includes(button.dataset.compare);button.classList.toggle('is-selected',active);button.setAttribute('aria-pressed',String(active))});if(!selected.length||!compareDockActivated||compareDockDismissed){dock.classList.remove('show');return}dock.classList.add('show');dock.querySelector('.compare-items').innerHTML=selected.map(id=>{const p=products.find(x=>x.id===id);return p?`<div class="compare-mini"><span>${p.brand} ${p.name}</span><button type="button" data-compare-remove="${p.id}" aria-label="${tr('Aus Vergleich entfernen','Remove from comparison')}">×</button></div>`:''}).join('');dock.querySelector('.count').textContent=`${selected.length}/3`}
-function goCompare(){location.href=basePrefix()+'compare'}
+function renderDock(){ensureCompareDock();const dock=document.querySelector('.compare-dock');if(!dock)return;document.querySelectorAll('[data-compare]').forEach(button=>{const active=selected.includes(button.dataset.compare);button.classList.toggle('is-selected',active);button.setAttribute('aria-pressed',String(active))});if(!selected.length||!compareDockActivated||compareDockDismissed){dock.classList.remove('show');return}dock.classList.add('show');dock.querySelector('.compare-items').innerHTML=selected.map(id=>{const p=products.find(x=>x.id===id);return p?`<div class="compare-mini"><span>${p.brand} ${p.name}</span><button type="button" data-compare-remove="${p.id}" aria-label="${tr('Aus Vergleich entfernen','Remove from comparison')}">×</button></div>`:''}).join('');dock.querySelector('.count').textContent=`${selected.length}/${MAX_COMPARE}`}
+function goCompare(){location.href=basePrefix()+'compare'+(selected.length?'?ids='+selected.map(encodeURIComponent).join(','):'')}
 
 function ensureMobileNavigation(){
  document.querySelectorAll('.site-header').forEach(header=>{
@@ -109,7 +111,9 @@ function setupProductsQueryFilter(){
 }
 
 function initComparePage(){
-  const slots=[0,1,2].map(i=>document.getElementById('slot'+i));if(!slots[0])return;
+  if(!document.getElementById('slot0'))return;
+  ensureCompareSlots();
+  const slots=[...Array(MAX_COMPARE).keys()].map(i=>document.getElementById('slot'+i)).filter(Boolean);
 
   const syncClearButton=input=>{
     const clear=input.parentElement.querySelector('.search-clear-btn');
@@ -142,7 +146,7 @@ function initComparePage(){
         const id=el.dataset.id;
         if(selected.includes(id)&&selected[i]!==id)return;
         selected[i]=id;
-        selected=selected.filter(Boolean).slice(0,3);
+        selected=selected.filter(Boolean).slice(0,MAX_COMPARE);
         save();
         refreshSlotValues();
         box.classList.remove('show');
@@ -171,27 +175,74 @@ function initComparePage(){
       if(!box.parentElement.contains(e.target))box.classList.remove('show');
     });
   });
+  window.initCompareRefresh=refreshSlotValues;
   refreshSlotValues();
   renderCompareTable();
 }
+function ensureCompareSlots(){
+ const first=document.querySelector('.compare-slot');if(!first)return;
+ const wrap=first.parentElement;
+ for(let i=0;i<MAX_COMPARE;i++){
+  if(document.getElementById('slot'+i))continue;
+  const slot=first.cloneNode(true);
+  slot.querySelector('b').textContent=`${tr('Produkt','Product')} ${i+1}`;
+  const input=slot.querySelector('input');input.id='slot'+i;input.value='';
+  slot.querySelector('.autocomplete-results').innerHTML='';
+  wrap.appendChild(slot);
+ }
+ wrap.classList.add('compare-page-4');
+ if(!document.getElementById('compareTools')){
+  const tools=document.createElement('div');tools.id='compareTools';tools.className='compare-tools';
+  tools.innerHTML=`<label class="compare-toggle"><input type="checkbox" id="compareOnlyDiff"> ${tr('Nur Unterschiede','Only differences')}</label><label class="compare-toggle"><input type="checkbox" id="compareHideEmpty" checked> ${tr('Leere Zeilen ausblenden','Hide empty rows')}</label><span class="compare-tools-note" id="compareHiddenNote"></span><button type="button" class="btn small" id="compareShare">🔗 ${tr('Link kopieren','Copy link')}</button>`;
+  wrap.insertAdjacentElement('afterend',tools);
+  tools.addEventListener('change',renderCompareTable);
+  tools.querySelector('#compareShare').addEventListener('click',()=>{const url=location.origin+location.pathname+(selected.length?'?ids='+selected.join(','):'');(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>{tools.querySelector('#compareShare').textContent='✓ '+tr('Kopiert','Copied')}).catch(()=>prompt(tr('Link zum Vergleich','Comparison link'),url))});
+ }
+}
+function compareNumber(product,key){
+ if(key==='price')return typeof product.priceValue==='number'?product.priceValue:null;
+ const raw=product[key];if(raw===undefined||raw===null)return null;
+ if(typeof raw==='number')return raw;
+ const str=String(raw).replace(/\s/g,'');const m=str.match(/(\d+(?:[.,]\d+)?)/);if(!m)return null;
+ let n=parseFloat(m[1].replace(',','.'));
+ if(key==='flow'){if(/gpd/i.test(str))n=n*3.785/1440;else if(/l\/h/i.test(str))n=n/60;else if(!/l\/min|lpm/i.test(str))return null}
+ if(key==='warranty'&&/monat|month/i.test(str))n=n/12;
+ return n;
+}
+const compareBetter={price:'min',flow:'max',noise:'min',power:'min',warranty:'max',liter:'min',maint:'min',tco5:'min'};
 function renderCompareTable(){
  const table=document.getElementById('comparison');if(!table)return;
  const ps=selected.map(id=>products.find(p=>p.id===id)).filter(Boolean);
+ if(/(^|\/)compare(?:\.html)?\/?$/.test(location.pathname)){const q=ps.length?'?ids='+ps.map(p=>encodeURIComponent(p.id)).join(','):'';if(location.search!==q)history.replaceState(null,'',location.pathname+q)}
  if(ps.length<2){table.innerHTML=`<div style="padding:25px">${tr('Fügen Sie mindestens zwei Geräte zum Vergleich hinzu.','Add at least two products to compare.')}</div>`;return}
  const rows=[
   [tr('Allgemein','General'),null],[tr('Kategorie','Category'),'cat'],[tr('Preis','Price'),'price'],[tr('Markenland','Brand country'),'country'],
+  [tr('Kosten','Costs'),null],[tr('Kosten pro Liter','Cost per liter'),'liter'],[tr('Jährliche Wartung','Annual maintenance'),'maint'],[tr('Gesamtkosten 5 Jahre','Total cost 5 years'),'tco5'],
   [tr('Bauart','Configuration'),null],[tr('Installation','Installation'),'installation'],[tr('Filterstufen','Filter stages'),'stages'],[tr('Abmessungen','Dimensions'),'dimensions'],
-  [tr('Leistung','Performance'),null],[tr('Durchfluss','Flow rate'),'flow'],[tr('Jährliche Wartung','Annual maintenance'),'maint'],[tr('Kosten pro Liter','Cost per liter'),'liter'],[tr('Membran','Membrane'),'membrane'],
+  [tr('Leistung','Performance'),null],[tr('Durchfluss','Flow rate'),'flow'],[tr('Membran','Membrane'),'membrane'],
   [tr('Filtration','Filtration'),null],['PFAS','pfas'],[tr('Viren','Viruses'),'viruses'],[tr('Bakterien','Bacteria'),'bacteria'],[tr('Nitrate','Nitrates'),'nitrates'],[tr('Blei','Lead'),'lead'],[tr('Arsen','Arsenic'),'arsenic'],[tr('Mikroplastik','Microplastics'),'micro'],
   [tr('Wasserqualität','Water quality'),null],['TDS','tds'],[tr('Remineralisierung','Remineralization'),'remin'],
   [tr('Betrieb','Operation'),null],[tr('Geräuschpegel','Noise'),'noise'],[tr('Stromverbrauch','Power'),'power'],[tr('Garantie','Warranty'),'warranty']
  ];
- const value=(product,key)=>{const current=product[key];const missing=typeof current==='string'&&['not published','nicht veröffentlicht','n/a'].includes(current.trim().toLowerCase());return current===undefined||current===null||current===''||missing?'—':current};
- table.innerHTML=`<table class="compare-table"><thead><tr><th>${tr('Parameter','Parameter')}</th>${ps.map(p=>`<th>${p.brand}<br><strong>${p.name}</strong></th>`).join('')}</tr></thead><tbody>${rows.map(r=>r[1]?`<tr><td>${r[0]}</td>${ps.map(p=>`<td>${value(p,r[1])}</td>`).join('')}</tr>`:`<tr class="group-row"><td colspan="${ps.length+1}">${r[0]}</td></tr>`).join('')}</tbody></table>`
+ const value=(product,key)=>{let current=product[key];if(key==='cat'&&product.cat_de&&lang()==='de')current=product.cat_de;if(key==='tco5'&&product.tco)current=product.tco.total5y_label;if(key==='liter'&&product.tco&&(!current||current==='—'))current=product.tco.per_liter_label;if(key==='maint'&&product.tco&&(!current||current==='—'))current=product.tco.filters_per_year_label;const missing=typeof current==='string'&&['not published','nicht veröffentlicht','n/a','—','-'].includes(current.trim().toLowerCase());return current===undefined||current===null||current===''||missing?'—':current};
+ const onlyDiff=document.getElementById('compareOnlyDiff')?.checked;
+ const hideEmpty=document.getElementById('compareHideEmpty')?.checked;
+ let hidden=0;
+ const visibleRows=[];
+ rows.forEach((r,idx)=>{
+  if(!r[1]){visibleRows.push(r);return}
+  const vals=ps.map(p=>String(value(p,r[1])));
+  if(hideEmpty&&vals.every(v=>v==='—')){hidden++;return}
+  if(onlyDiff&&vals.every(v=>v===vals[0])){hidden++;return}
+  visibleRows.push(r);
+ });
+ const cleaned=visibleRows.filter((r,i)=>r[1]||(visibleRows[i+1]&&visibleRows[i+1][1]));
+ const note=document.getElementById('compareHiddenNote');if(note)note.textContent=hidden?`${hidden} ${tr('Zeilen ausgeblendet','rows hidden')}`:'';
+ const best=key=>{const dir=compareBetter[key];if(!dir)return null;const nums=ps.map(p=>key==='tco5'?(p.tco?p.tco.total5y:null):compareNumber(p,key));const valid=nums.filter(n=>typeof n==='number'&&!isNaN(n));if(valid.length<2)return null;const target=dir==='min'?Math.min(...valid):Math.max(...valid);if(valid.every(n=>n===target))return null;return nums.map(n=>n===target)};
+ const img=p=>p.image?`<img class="compare-thumb" src="${/^https?:/.test(p.image)?p.image:basePrefix()+p.image}" alt="" loading="lazy">`:'';
+ table.innerHTML=`<table class="compare-table compare-cols-${ps.length}"><thead><tr><th>${tr('Parameter','Parameter')}</th>${ps.map(p=>`<th><a href="${basePrefix()+p.url}" class="compare-head-link">${img(p)}<span>${p.brand}</span><strong>${p.name}</strong></a><button type="button" class="compare-remove-col" data-remove-col="${p.id}" aria-label="${tr('Entfernen','Remove')}">×</button></th>`).join('')}</tr></thead><tbody>${cleaned.map(r=>{if(!r[1])return `<tr class="group-row"><td colspan="${ps.length+1}">${r[0]}</td></tr>`;const b=best(r[1]);return `<tr><td>${r[0]}</td>${ps.map((p,i)=>`<td${b&&b[i]?' class="is-best" title="'+tr('Bester Wert','Best value')+'"':''}>${value(p,r[1])}</td>`).join('')}</tr>`}).join('')}</tbody></table>`;
+ table.querySelectorAll('[data-remove-col]').forEach(btn=>btn.addEventListener('click',()=>{selected=selected.filter(id=>id!==btn.dataset.removeCol);save();if(typeof initCompareRefresh==='function')initCompareRefresh();renderCompareTable()}));
 }
-
-
-
 function setupSearchClearButtons(){
   const inputs=[...document.querySelectorAll('.product-search, input[placeholder="Search manufacturer"], input[placeholder="Hersteller suchen"], input[type="search"]')];
   inputs.forEach(input=>{

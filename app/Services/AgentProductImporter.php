@@ -52,6 +52,7 @@ class AgentProductImporter
         if ($existing) {
             // An update never un-publishes a live card or overrides a manual price.
             $existing->fill(array_filter($attributes, fn ($v) => $v !== null))->save();
+            $this->syncFilters($existing, $card);
 
             return [$existing, false];
         }
@@ -61,8 +62,32 @@ class AgentProductImporter
             'legacy_id' => $slug,
             'status' => $status,
         ]);
+        $this->syncFilters($product, $card);
 
         return [$product, true];
+    }
+
+    /** Replacement filters from the card replace earlier agent data; manual entries are kept. */
+    private function syncFilters(Product $product, array $card): void
+    {
+        $filters = array_filter((array) ($card['replacement_filters'] ?? []), fn ($f) => is_array($f) && ! empty($f['name']));
+        if (! $filters) {
+            return;
+        }
+        $product->replacementFilters()->where('origin', 'agent')->delete();
+        foreach ($filters as $f) {
+            $product->replacementFilters()->create([
+                'name' => mb_substr($f['name'], 0, 255),
+                'model_number' => $f['model_number'] ?? null,
+                'filter_type' => $f['filter_type'] ?? null,
+                'lifetime_months' => is_numeric($f['lifetime_months'] ?? null) ? $f['lifetime_months'] : null,
+                'capacity_liters' => is_numeric($f['capacity_liters'] ?? null) ? (int) $f['capacity_liters'] : null,
+                'price' => is_numeric($f['price'] ?? null) ? $f['price'] : null,
+                'currency' => $f['currency'] ?? 'EUR',
+                'source_url' => $f['source_url'] ?? null,
+                'origin' => 'agent',
+            ]);
+        }
     }
 
     private function brand(string $name, array $card): Brand
