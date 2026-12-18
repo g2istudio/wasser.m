@@ -52,4 +52,10 @@ class Brand extends Model
             'logo' => $this->logo,
         ]);
     }
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => Product::flushCatalogCache());
+        static::deleted(fn () => Product::flushCatalogCache());
+    }
 }

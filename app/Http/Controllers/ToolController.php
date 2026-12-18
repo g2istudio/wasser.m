@@ -20,4 +20,9 @@ class ToolController extends Controller
     {
         return view('tools.finder');
     }
+
+    public function search(Request $request, \App\Services\CatalogSearch $search)
+    {
+        return view('tools.search', ['data' => $search->search($request->only(['q', 'cat', 'brand', 'f', 'price_max', 'sort']))]);
+    }
 }

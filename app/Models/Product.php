@@ -165,5 +165,6 @@ class Product extends Model
     {
         \Illuminate\Support\Facades\Cache::forget('catalog.js');
         \Illuminate\Support\Facades\Cache::forget('catalog.version');
+        \Illuminate\Support\Facades\Cache::forget('catalog.search-index');
     }
 }

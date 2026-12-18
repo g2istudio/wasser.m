@@ -12,7 +12,7 @@ RUN composer dump-autoload --optimize --no-dev --classmap-authoritative
 FROM serversideup/php:8.4-fpm-nginx
 
 USER root
-RUN install-php-extensions intl
+RUN install-php-extensions intl gd
 COPY --chown=www-data:www-data --from=vendor /app /var/www/html
 USER www-data
 

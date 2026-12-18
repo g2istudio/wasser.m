@@ -12,6 +12,7 @@ Route::get('/data/reviews.json', [DataController::class, 'reviews']);
 Route::get('/data/catalog.js', [DataController::class, 'catalogJs']);
 Route::get('/sitemap.xml', [DataController::class, 'sitemap']);
 
+Route::get('/suche', [ToolController::class, 'search'])->name('tools.search');
 Route::get('/finder', [ToolController::class, 'finder'])->name('tools.finder');
 Route::get('/kostenrechner', [ToolController::class, 'costCalculator'])->name('tools.cost');
 

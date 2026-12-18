@@ -50,7 +50,16 @@ for i in $(seq 1 60); do
 done
 echo "app: $status"
 
-"${COMPOSE[@]}" exec -T app php artisan wasser:import-legacy
+# Import the legacy site only into an empty database (or when forced):
+# after the first import the database is the source of truth and admin
+# edits must not be overwritten on every deploy.
+count=$("${COMPOSE[@]}" exec -T app php artisan tinker --execute 'echo \App\Models\Product::count();' 2>/dev/null | tr -dc '0-9' || echo 0)
+if [ "${count:-0}" = "0" ] || [ "${WASSER_REIMPORT:-0}" = "1" ]; then
+  "${COMPOSE[@]}" exec -T app php artisan wasser:import-legacy
+else
+  echo "==> database has ${count} products, skipping legacy import (set WASSER_REIMPORT=1 to force)"
+  "${COMPOSE[@]}" exec -T app php artisan wasser:normalize-categories
+fi
 "${COMPOSE[@]}" exec -T app php artisan optimize
 
 code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORT}/")

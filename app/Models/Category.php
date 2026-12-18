@@ -13,4 +13,10 @@ class Category extends Model
     {
         return $this->hasMany(Product::class);
     }
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => Product::flushCatalogCache());
+        static::deleted(fn () => Product::flushCatalogCache());
+    }
 }

@@ -110,6 +110,7 @@ class ImportLegacy extends Command
                 ?? $this->brandIndex[mb_strtolower($p['brand'] ?? '')]
                 ?? $this->brandIndex[Str::slug($p['brand'] ?? '')] ?? null;
 
+            $current = Product::where('slug', $p['slug'])->first();
             Product::updateOrCreate(['slug' => $p['slug']], [
                 'legacy_id' => $p['id'] ?? null,
                 'brand_id' => $brandId,
@@ -121,7 +122,8 @@ class ImportLegacy extends Command
                 'currency' => $p['currency'] ?? 'EUR',
                 'rating' => is_numeric($p['rating'] ?? null) ? $p['rating'] : null,
                 'reviews_count' => (int) ($p['reviews'] ?? 0),
-                'image' => $p['image'] ?? null,
+                // Keep images already moved to our own storage (wasser:localize-images).
+                'image' => str_starts_with((string) $current?->image, 'storage/') ? $current->image : ($p['image'] ?? null),
                 'featured' => (bool) ($p['featured'] ?? false),
                 'source_url' => $p['source'] ?? ($p['url'] ?? null),
                 'specs' => $p['specs'] ?? ($p['specifications'] ?? null),

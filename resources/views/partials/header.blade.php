@@ -20,7 +20,7 @@
 </div>
 </nav>
 <div class="header-tools">
-<a aria-label="Suche" class="icon-btn header-search-link" href="/#site-search">⌕</a>
+<a aria-label="Suche" class="icon-btn header-search-link" href="/suche">⌕</a>
 <div aria-label="Language switcher" class="lang-switch compact"><button data-lang="de" type="button">DE</button><button data-lang="en" type="button">EN</button></div>
 <a class="btn primary compact-compare" href="/compare">⇄ <span data-de="Vergleichen" data-en="Compare">Vergleichen</span></a>
 <button aria-expanded="false" aria-label="Menü öffnen" class="icon-btn mobile-menu-btn" type="button">☰</button>
