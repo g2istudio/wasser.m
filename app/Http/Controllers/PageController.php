@@ -32,7 +32,22 @@ class PageController extends Controller
             return redirect($redirect->to_path, $redirect->status);
         }
 
-        $page = Page::where('path', $path)->first();
+        $page = null;
+        if (app()->getLocale() === 'en') {
+            // Articles with a separate English page ("articles/x-en").
+            $page = Page::where('path', $path === '' ? 'index-en' : $path.'-en')->first();
+        }
+        $page ??= Page::where('path', $path)->first();
+
+        if (app()->getLocale() === 'en' && preg_match('#^articles/(.+)-en$#', $path, $m)) {
+            return redirect('/articles/'.$m[1], 301); // becomes /en/articles/... in LocalizeHtml
+        }
+
+        // English twins of German articles live under /en with the German path.
+        if ($page && app()->getLocale() === 'de' && $page->locale === 'en' && str_ends_with($path, '-en')
+            && Page::where('path', substr($path, 0, -3))->exists()) {
+            return redirect('/en/'.substr($path, 0, -3), 301);
+        }
 
         if ($page && $page->pageable instanceof Product && $page->pageable->status !== Product::STATUS_PUBLISHED) {
             abort(404);

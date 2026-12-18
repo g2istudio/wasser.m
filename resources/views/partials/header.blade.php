@@ -23,7 +23,9 @@
 </nav>
 <div class="header-tools">
 <a aria-label="Suche" class="icon-btn header-search-link" href="/suche">⌕</a>
-<div aria-label="Language switcher" class="lang-switch compact"><button data-lang="de" type="button">DE</button><button data-lang="en" type="button">EN</button></div>
+@php($dePath = preg_replace('#^/en(?=/|$)#', '', request()->getPathInfo()) ?: '/')
+@php($qs = request()->getQueryString() ? '?'.request()->getQueryString() : '')
+<div aria-label="Language switcher" class="lang-switch compact"><a data-lang="de" hreflang="de" href="{{ $dePath.$qs }}">DE</a><a data-lang="en" hreflang="en" href="{{ \App\Support\HtmlLocalizer::enPath($dePath).$qs }}">EN</a></div>
 <a class="btn primary compact-compare" href="/compare">⇄ <span data-de="Vergleichen" data-en="Compare">Vergleichen</span></a>
 <button aria-expanded="false" aria-label="Menü öffnen" class="icon-btn mobile-menu-btn" type="button">☰</button>
 </div>

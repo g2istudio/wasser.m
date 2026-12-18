@@ -14,21 +14,28 @@ Route::get('/data/reviews.json', [DataController::class, 'reviews']);
 Route::get('/data/catalog.js', [DataController::class, 'catalogJs']);
 Route::get('/sitemap.xml', [DataController::class, 'sitemap']);
 
-Route::get('/suche', [ToolController::class, 'search'])->name('tools.search');
-Route::get('/finder', [ToolController::class, 'finder'])->name('tools.finder');
-Route::get('/wasserqualitaet', [\App\Http\Controllers\WaterQualityController::class, 'show'])->name('tools.water');
-Route::get('/kostenrechner', [ToolController::class, 'costCalculator'])->name('tools.cost');
 
-Route::post('/preisalarm', [PriceAlertController::class, 'store'])->middleware('throttle:5,10')
-    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
-Route::get('/preisalarm/bestaetigen/{token}', [PriceAlertController::class, 'confirm']);
-Route::get('/preisalarm/abmelden/{token}', [PriceAlertController::class, 'unsubscribe']);
+// HTML routes exist twice: German at the root, English under /en.
+$pages = function () {
+    Route::get('/suche', [ToolController::class, 'search'])->name('tools.search');
+    Route::get('/finder', [ToolController::class, 'finder'])->name('tools.finder');
+    Route::get('/wasserqualitaet', [\App\Http\Controllers\WaterQualityController::class, 'show'])->name('tools.water');
+    Route::get('/kostenrechner', [ToolController::class, 'costCalculator'])->name('tools.cost');
 
-Route::get('/professionals', [InstallerController::class, 'index'])->name('installers.index');
-Route::get('/professionals/eintragen', [InstallerController::class, 'registerForm']);
-Route::post('/professionals/eintragen', [InstallerController::class, 'register'])->middleware('throttle:3,10');
-Route::post('/professionals/anfrage', [InstallerController::class, 'request'])->middleware('throttle:5,10');
-Route::get('/professionals/{slug}', [InstallerController::class, 'show'])->where('slug', '[a-z0-9-]+');
+    Route::post('/preisalarm', [PriceAlertController::class, 'store'])->middleware('throttle:5,10')
+        ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+    Route::get('/preisalarm/bestaetigen/{token}', [PriceAlertController::class, 'confirm']);
+    Route::get('/preisalarm/abmelden/{token}', [PriceAlertController::class, 'unsubscribe']);
 
-// Catch-all: every public page (must stay last).
-Route::get('/{path?}', [PageController::class, 'show'])->where('path', '.*');
+    Route::get('/professionals', [InstallerController::class, 'index'])->name('installers.index');
+    Route::get('/professionals/eintragen', [InstallerController::class, 'registerForm']);
+    Route::post('/professionals/eintragen', [InstallerController::class, 'register'])->middleware('throttle:3,10');
+    Route::post('/professionals/anfrage', [InstallerController::class, 'request'])->middleware('throttle:5,10');
+    Route::get('/professionals/{slug}', [InstallerController::class, 'show'])->where('slug', '[a-z0-9-]+');
+
+    Route::get('/{path?}', [PageController::class, 'show'])->where('path', '.*');
+};
+
+Route::prefix('en')->name('en.')->middleware(\App\Http\Middleware\LocalizeHtml::class.':en')->group($pages);
+// German routes include the catch-all, so they must come last.
+Route::middleware(\App\Http\Middleware\LocalizeHtml::class.':de')->group($pages);

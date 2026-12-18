@@ -23,7 +23,12 @@ class SiteTest extends TestCase
         $this->get('/products/3m-3mro301')->assertOk()
             ->assertSee('<title>3M 3MRO301 – Daten &amp; technische Angaben</title>', false)
             ->assertSee('application/ld+json', false);
-        $this->get('/articles/reverse-osmosis-en')->assertOk()->assertSee('<html lang="en">', false);
+        $this->get('/articles/reverse-osmosis-en')->assertRedirect('/en/articles/reverse-osmosis');
+        $this->get('/en/articles/reverse-osmosis')->assertOk()->assertSee('<html lang="en">', false)
+            ->assertSee('<link rel="canonical" href="https://wasser.market/en/articles/reverse-osmosis">', false)
+            ->assertSee('hreflang="de" href="https://wasser.market/articles/reverse-osmosis"', false);
+        $this->get('/en/products/3m-3mro301')->assertOk()->assertSee('href="/en/products"', false);
+        $this->get('/')->assertSee('<html lang="de">', false)->assertSee('data-page-lang="de"', false);
     }
 
     public function test_old_urls_redirect_permanently(): void

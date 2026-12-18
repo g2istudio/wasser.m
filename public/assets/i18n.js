@@ -2,7 +2,8 @@ const WASSER_TRANSLATIONS={"Products": "Produkte", "Brands": "Marken", "Compare"
 (function(){
  const key='wasserLang';
  let lang='de';try{lang=localStorage.getItem(key)||'de'}catch(e){}
- const pageLang=document.body?.dataset.pageLang;if(pageLang)lang=pageLang;
+ const pageLang=document.body?.dataset.pageLang;if(pageLang){lang=pageLang;try{localStorage.setItem(key,lang)}catch(e){}}
+ if(lang==='en'&&/^\/en(\/|$)/.test(location.pathname)){document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a||a.target==='_blank')return;let u;try{u=new URL(a.href,location.href)}catch(x){return}if(u.origin!==location.origin||/^\/(en(\/|$)|assets|data|storage|api|admin|preisalarm\/)/.test(u.pathname))return;a.setAttribute('href','/en'+(u.pathname==='/'?'':u.pathname)+u.search+u.hash)},true)}
  document.documentElement.lang=lang;
  function translateNode(n){if(n.nodeType===3){const raw=n.nodeValue;const t=raw.trim();if(lang==='de'&&WASSER_TRANSLATIONS[t]) n.nodeValue=raw.replace(t,WASSER_TRANSLATIONS[t]);}}
  if(lang==='de'){const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=walker.nextNode()){if(!['SCRIPT','STYLE'].includes(n.parentElement?.tagName))translateNode(n)}}
