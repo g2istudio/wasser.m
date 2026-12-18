@@ -1,9 +1,8 @@
-name: Deploy website via FTP
+name: Deploy legacy static site via FTP (disabled)
 
+# The site now runs on Laravel (see deploy/). Automatic FTP upload on push is
+# switched off so merging the Laravel code never overwrites the static host.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 concurrency:

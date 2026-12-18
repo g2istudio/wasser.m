@@ -13,7 +13,7 @@ class Review extends Model
 
     protected function casts(): array
     {
-        return ['verified' => 'boolean'];
+        return ['verified' => 'boolean', 'scores' => 'array', 'pros' => 'array', 'cons' => 'array'];
     }
 
     public function product(): BelongsTo

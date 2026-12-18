@@ -1,0 +1,14 @@
+<?php
+
+use App\Http\Controllers\Api\ProductImportController;
+use App\Http\Controllers\Api\ReviewController;
+use App\Http\Middleware\VerifyAgentSignature;
+use Illuminate\Support\Facades\Route;
+
+// Signed product cards from the Python import agent.
+Route::post('/imports/products', [ProductImportController::class, 'store'])
+    ->middleware([VerifyAgentSignature::class, 'throttle:120,1']);
+
+// Visitor reviews (moderated in the admin panel).
+Route::get('/reviews', [ReviewController::class, 'index'])->middleware('throttle:120,1');
+Route::post('/reviews', [ReviewController::class, 'store'])->middleware('throttle:5,10');
