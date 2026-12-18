@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DataController;
+use App\Http\Controllers\InstallerController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PriceAlertController;
 use App\Http\Controllers\ToolController;
@@ -21,6 +22,12 @@ Route::post('/preisalarm', [PriceAlertController::class, 'store'])->middleware('
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
 Route::get('/preisalarm/bestaetigen/{token}', [PriceAlertController::class, 'confirm']);
 Route::get('/preisalarm/abmelden/{token}', [PriceAlertController::class, 'unsubscribe']);
+
+Route::get('/professionals', [InstallerController::class, 'index'])->name('installers.index');
+Route::get('/professionals/eintragen', [InstallerController::class, 'registerForm']);
+Route::post('/professionals/eintragen', [InstallerController::class, 'register'])->middleware('throttle:3,10');
+Route::post('/professionals/anfrage', [InstallerController::class, 'request'])->middleware('throttle:5,10');
+Route::get('/professionals/{slug}', [InstallerController::class, 'show'])->where('slug', '[a-z0-9-]+');
 
 // Catch-all: every public page (must stay last).
 Route::get('/{path?}', [PageController::class, 'show'])->where('path', '.*');

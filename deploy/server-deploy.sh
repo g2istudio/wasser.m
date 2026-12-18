@@ -62,6 +62,7 @@ else
 fi
 "${COMPOSE[@]}" exec -T app php artisan wasser:backfill-price-history
 "${COMPOSE[@]}" exec -T app php artisan wasser:seed-crawl-sources
+"${COMPOSE[@]}" exec -T app php artisan wasser:seed-installers
 "${COMPOSE[@]}" exec -T app php artisan optimize
 
 code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORT}/")

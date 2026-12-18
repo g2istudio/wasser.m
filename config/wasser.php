@@ -7,6 +7,9 @@ return [
     // Bump to bust browser caches of /assets/*.css and *.js.
     'asset_version' => env('WASSER_ASSET_VERSION', '20261218-laravel1'),
 
+    // Receives installer requests and new installer registrations.
+    'admin_email' => env('WASSER_ADMIN_EMAIL'),
+
     // HMAC credentials for the Python import agent (POST /api/imports/products).
     'import_api' => [
         'key' => env('WASSER_IMPORT_API_KEY'),

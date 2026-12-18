@@ -99,4 +99,31 @@ class SiteTest extends TestCase
             ->assertJsonPath('data.0.reply.author', 'Test Brand')
             ->assertJsonPath('data.0.photos.0', '/storage/'.$review->photos[0]);
     }
+
+    public function test_installer_directory_requests_and_registration(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        config(['wasser.admin_email' => 'admin@example.com']);
+        $this->artisan('wasser:seed-installers')->assertSuccessful();
+        $this->get('/professionals?q=60311')->assertOk()->assertSee('Rhein-Main')->assertDontSee('Elbe WasserService');
+        $this->get('/professionals/elbe')->assertOk()->assertSee('Musterprofil');
+
+        $this->post('/professionals/anfrage', ['installer' => 'elbe', 'name' => 'Max', 'email' => 'max@example.com', 'plz' => '20095', 'need' => 'Wartung / Filterwechsel', 'consent' => '1'])
+            ->assertRedirect();
+        $this->assertDatabaseHas('installer_requests', ['email' => 'max@example.com', 'status' => 'new']);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\InstallerRequestMail::class, fn ($m) => $m->hasTo('admin@example.com'));
+        \Illuminate\Support\Facades\Mail::assertNotSent(\App\Mail\InstallerRequestMail::class, fn ($m) => $m->hasTo('service@elbe-wasser.example'));
+
+        $this->post('/professionals/eintragen', ['name' => 'Aqua Pro', 'city' => 'Köln', 'plz_prefixes' => '50, 51', 'specialties' => ['Umkehrosmose'], 'email' => 'info@aquapro.example', 'consent' => '1'])
+            ->assertRedirect('/professionals/eintragen');
+        $new = \App\Models\Installer::where('name', 'Aqua Pro')->firstOrFail();
+        $this->assertSame('pending', $new->status);
+        $this->assertSame(['50', '51'], $new->plz_prefixes);
+        $this->get('/professionals/'.$new->slug)->assertNotFound();
+
+        $new->update(['status' => 'published', 'verified' => true]);
+        $this->post('/professionals/anfrage', ['installer' => $new->slug, 'name' => 'Eva', 'email' => 'eva@example.com', 'plz' => '50667', 'consent' => '1'])->assertRedirect();
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\InstallerRequestMail::class, fn ($m) => $m->hasTo('info@aquapro.example'));
+        $this->assertDatabaseHas('installer_requests', ['email' => 'eva@example.com', 'status' => 'forwarded']);
+    }
 }

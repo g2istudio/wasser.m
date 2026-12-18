@@ -77,3 +77,19 @@
 .rich-review-card .review-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;color:#667;font-size:13px}
 .rich-review-card .helpful-btn{border:1px solid #cdd6e0;background:#fff;border-radius:14px;padding:3px 10px;cursor:pointer}
 .rich-review-card .helpful-btn.voted{background:#e8f0fe;border-color:#1f6feb}
+
+/* installers */
+.installer-request,.installer-cta{margin:24px 0}
+.installer-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.installer-form label{display:grid;gap:5px;font-size:13px;font-weight:700}
+.installer-form label.check{display:flex;gap:8px;align-items:flex-start;font-weight:500}
+.installer-form label.check input{width:auto;margin-top:3px}
+.installer-form .wide,.installer-form fieldset{grid-column:1/-1}
+.installer-form fieldset{border:1px solid #d6e3ed;border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 18px}
+.installer-form input:not([type=checkbox]),.installer-form select,.installer-form textarea{width:100%;padding:10px 11px;border:1px solid #ccd8e3;border-radius:9px;font:inherit}
+.installer-form button{justify-self:start}
+.installer-form .hp{position:absolute;left:-9999px;width:1px;height:1px}
+.form-success{background:#e6f4ea;color:#0d5323;padding:12px 14px;border-radius:10px;margin-bottom:12px}
+.form-error{background:#fdecea;color:#8a1c14;padding:12px 14px;border-radius:10px;margin-bottom:12px}
+.verified-label{background:#137333}
+@media(max-width:700px){.installer-form{grid-template-columns:1fr}}

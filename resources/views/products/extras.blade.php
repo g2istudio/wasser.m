@@ -51,4 +51,9 @@
 <p><a class="btn small" href="/kostenrechner?product={{ $product->slug }}" data-de="Zum Kostenrechner" data-en="Open cost calculator">Zum Kostenrechner</a> <button class="btn small" type="button" data-compare="{{ $product->compareCard()['id'] }}" data-de="+ Zum Vergleich" data-en="+ Add to compare">+ Zum Vergleich</button></p>
 </section>
 @endif
+<section class="wm-panel" id="einbau">
+<h2 data-de="Einbau &amp; Wartung vom Fachbetrieb" data-en="Installation &amp; maintenance by a professional">Einbau &amp; Wartung vom Fachbetrieb</h2>
+<p data-de="Finden Sie einen Fachbetrieb in Ihrer Nähe, der dieses Gerät installiert und den Filterwechsel übernimmt." data-en="Find a local professional who installs this device and takes care of filter changes.">Finden Sie einen Fachbetrieb in Ihrer Nähe, der dieses Gerät installiert und den Filterwechsel übernimmt.</p>
+<p><a class="btn small" href="/professionals?product={{ $product->slug }}#anfrage" data-de="Angebot für Einbau anfragen" data-en="Request an installation quote">Angebot für Einbau anfragen</a></p>
+</section>
 </div>
