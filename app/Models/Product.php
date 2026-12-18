@@ -78,6 +78,53 @@ class Product extends Model
             : trim($this->brand_name.' '.$this->name);
     }
 
+    /**
+     * Certificates with their source: curated entries (extra.certificates),
+     * agent findings (extra.agent_card.certifications) and standards named in the specs.
+     *
+     * @return list<array{name:string, issuer:?string, url:?string, origin:string}>
+     */
+    public function certificates(): array
+    {
+        $out = [];
+        foreach ($this->extra['certificates'] ?? [] as $c) {
+            if (! empty($c['name'])) {
+                $out[] = ['name' => $c['name'], 'issuer' => $c['issuer'] ?? null, 'url' => $c['url'] ?? null, 'origin' => 'curated'];
+            }
+        }
+        foreach ($this->extra['agent_card']['certifications'] ?? [] as $c) {
+            if (($c['status'] ?? '') !== 'not_found' && ! empty($c['name'] ?? $c['standard'] ?? null)) {
+                $out[] = ['name' => $c['name'] ?? $c['standard'], 'issuer' => $c['issuer'] ?? null, 'url' => $c['url'] ?? $c['source_url'] ?? null, 'origin' => 'agent'];
+            }
+        }
+        $text = '';
+        foreach ($this->specs ?? [] as $k => $v) {
+            if (is_string($v) && preg_match('/zertifi|certif/i', (string) $k)) {
+                $text .= ' '.$v;
+            }
+        }
+        if (preg_match_all('/NSF\/ANSI\s*((?:\d+)(?:\s*(?:,|und|and|&)\s*\d+)*)/i', $text, $m)) {
+            foreach ($m[1] as $nums) {
+                foreach (preg_split('/\s*(?:,|und|and|&)\s*/', $nums) as $n) {
+                    $out[] = ['name' => 'NSF/ANSI '.trim($n), 'issuer' => null, 'url' => $this->source_url, 'origin' => 'manufacturer'];
+                }
+            }
+        }
+        foreach (['DVGW', 'TÜV', 'WQA', 'SGS', 'KTW', 'W 270', 'LGA', 'IAPMO'] as $std) {
+            if (stripos($text, $std) !== false) {
+                $out[] = ['name' => $std, 'issuer' => null, 'url' => $this->source_url, 'origin' => 'manufacturer'];
+            }
+        }
+
+        return array_values(collect($out)->unique(fn ($c) => mb_strtolower($c['name']))->all());
+    }
+
+    /** @return list<array{parameter:string, result:string, lab:?string, date:?string, url:?string}> */
+    public function labResults(): array
+    {
+        return array_values(array_filter($this->extra['lab_results'] ?? [], fn ($r) => ! empty($r['parameter']) && ! empty($r['result'])));
+    }
+
     public function imageUrl(): ?string
     {
         return asset_url($this->image);

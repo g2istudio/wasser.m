@@ -44,6 +44,22 @@ class ProductForm
                 Section::make('Technische Daten')->schema([
                     KeyValue::make('specs')->keyLabel('Merkmal')->valueLabel('Wert')->reorderable(),
                 ]),
+                Section::make('Zertifikate & Laborwerte')->description('Nur mit Quelle (Zertifikatsdatenbank, Prüfbericht).')->collapsible()->schema([
+                    \Filament\Forms\Components\Repeater::make('extra.certificates')->label('Zertifikate')->columns(3)->defaultItems(0)
+                        ->schema([
+                            TextInput::make('name')->label('Norm / Zertifikat')->required()->placeholder('NSF/ANSI 58'),
+                            TextInput::make('issuer')->label('Prüfstelle')->placeholder('NSF, IAPMO, TÜV …'),
+                            TextInput::make('url')->label('Quelle')->url(),
+                        ]),
+                    \Filament\Forms\Components\Repeater::make('extra.lab_results')->label('Laborwerte')->columns(5)->defaultItems(0)
+                        ->schema([
+                            TextInput::make('parameter')->label('Parameter')->required()->placeholder('Blei'),
+                            TextInput::make('result')->label('Ergebnis')->required()->placeholder('99,1 % Reduktion'),
+                            TextInput::make('lab')->label('Labor'),
+                            TextInput::make('date')->label('Datum'),
+                            TextInput::make('url')->label('Quelle')->url(),
+                        ]),
+                ]),
             ]);
     }
 }

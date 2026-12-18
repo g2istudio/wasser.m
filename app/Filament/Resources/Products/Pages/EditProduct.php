@@ -16,4 +16,14 @@ class EditProduct extends EditRecord
             DeleteAction::make(),
         ];
     }
+
+    /** The form edits only some keys of `extra`; keep the rest (compare card, agent data, …). */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        if (array_key_exists('extra', $data)) {
+            $data['extra'] = array_merge($this->record->extra ?? [], (array) $data['extra']);
+        }
+
+        return $data;
+    }
 }

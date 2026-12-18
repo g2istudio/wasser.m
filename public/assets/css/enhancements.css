@@ -107,3 +107,6 @@
 .water-rec{display:grid;gap:6px;padding:14px;border:1px solid #d6e3ed;border-radius:12px;text-decoration:none;color:inherit;background:#fff}
 .water-rec:hover{border-color:#1f6feb}
 .water-rec span{font-size:13px;color:#556}
+.cert-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+.cert-list li{padding:10px 12px;border:1px solid #d6e3ed;border-radius:10px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.cert-list small{color:#667}

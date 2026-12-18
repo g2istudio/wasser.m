@@ -34,8 +34,7 @@ class CatalogSearch
         return collect(Cache::rememberForever('catalog.search-index', function () {
             return Product::published()->with(['brand', 'category', 'replacementFilters'])->get()->map(function (Product $p) {
                 $f = ProductFacts::for($p);
-                $certs = collect($p->extra['agent_card']['certifications'] ?? [])->filter(fn ($c) => ($c['status'] ?? '') !== 'not_found');
-                $f['certified'] = $certs->isNotEmpty();
+                $f['certified'] = $p->certificates() !== [];
                 $f['filter_prices'] = $p->replacementFilters->whereNotNull('price')->isNotEmpty();
                 $card = $p->compareCard();
 

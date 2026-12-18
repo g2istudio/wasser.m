@@ -51,6 +51,29 @@
 <p><a class="btn small" href="/kostenrechner?product={{ $product->slug }}" data-de="Zum Kostenrechner" data-en="Open cost calculator">Zum Kostenrechner</a> <button class="btn small" type="button" data-compare="{{ $product->compareCard()['id'] }}" data-de="+ Zum Vergleich" data-en="+ Add to compare">+ Zum Vergleich</button></p>
 </section>
 @endif
+@php($certs = $product->certificates())
+@php($labs = $product->labResults())
+<section class="wm-panel" id="zertifikate">
+<h2 data-de="Zertifikate &amp; Prüfberichte" data-en="Certificates &amp; test reports">Zertifikate &amp; Prüfberichte</h2>
+@if ($certs)
+<ul class="cert-list">
+@foreach ($certs as $c)
+<li><b>{{ $c['name'] }}</b>@if ($c['issuer']) · {{ $c['issuer'] }}@endif
+<small>@if ($c['origin'] === 'curated')<span data-de="geprüft von WASSER.MARKET" data-en="verified by WASSER.MARKET">geprüft von WASSER.MARKET</span>@else<span data-de="Herstellerangabe" data-en="manufacturer claim">Herstellerangabe</span>@endif @if ($c['url']) · <a href="{{ $c['url'] }}" rel="nofollow noopener" target="_blank" data-de="Quelle" data-en="Source">Quelle</a>@endif</small></li>
+@endforeach
+</ul>
+@else
+<p class="meta" data-de="Für dieses Gerät sind uns keine unabhängigen Zertifikate bekannt. Fragen Sie beim Hersteller nach NSF/ANSI 58 (Umkehrosmose), 42/53 (Aktivkohle) oder DVGW." data-en="We know of no independent certificates for this device. Ask the manufacturer for NSF/ANSI 58 (reverse osmosis), 42/53 (carbon) or DVGW.">Für dieses Gerät sind uns keine unabhängigen Zertifikate bekannt. Fragen Sie beim Hersteller nach NSF/ANSI 58 (Umkehrosmose), 42/53 (Aktivkohle) oder DVGW.</p>
+@endif
+@if ($labs)
+<h3 data-de="Laborwerte" data-en="Lab results">Laborwerte</h3>
+<table class="spec-table">
+@foreach ($labs as $l)
+<tr><td>{{ $l['parameter'] }}</td><td>{{ $l['result'] }}@if (! empty($l['lab']) || ! empty($l['url']))<small> · {{ $l['lab'] ?? '' }}@if (! empty($l['date'])) {{ $l['date'] }}@endif @if (! empty($l['url']))<a href="{{ $l['url'] }}" rel="nofollow noopener" target="_blank" data-de="Quelle" data-en="Source">Quelle</a>@endif</small>@endif</td></tr>
+@endforeach
+</table>
+@endif
+</section>
 <section class="wm-panel" id="einbau">
 <h2 data-de="Einbau &amp; Wartung vom Fachbetrieb" data-en="Installation &amp; maintenance by a professional">Einbau &amp; Wartung vom Fachbetrieb</h2>
 <p data-de="Finden Sie einen Fachbetrieb in Ihrer Nähe, der dieses Gerät installiert und den Filterwechsel übernimmt." data-en="Find a local professional who installs this device and takes care of filter changes.">Finden Sie einen Fachbetrieb in Ihrer Nähe, der dieses Gerät installiert und den Filterwechsel übernimmt.</p>
