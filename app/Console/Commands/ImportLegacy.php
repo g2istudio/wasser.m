@@ -43,6 +43,7 @@ class ImportLegacy extends Command
             $this->importReviews();
             $this->importPages($parser);
         });
+        $this->call('wasser:normalize-categories');
 
         $this->table(['Table', 'Rows'], collect([
             'categories' => Category::count(), 'brands' => Brand::count(), 'products' => Product::count(),
@@ -59,9 +60,7 @@ class ImportLegacy extends Command
 
     private function importCategories(): void
     {
-        foreach ($this->json('categories.json') as $c) {
-            Category::updateOrCreate(['slug' => $c['id']], Arr::only($c, ['name_de', 'name_en', 'icon']));
-        }
+        \App\Support\Taxonomy::ensureCategories();
     }
 
     private function importBrands(): void
@@ -103,7 +102,6 @@ class ImportLegacy extends Command
             }
         }
 
-        $categories = Category::all()->mapWithKeys(fn ($c) => [mb_strtolower($c->name_en) => $c->id]);
         $known = ['id', 'slug', 'brand', 'brandSlug', 'name', 'category', 'price', 'currency', 'rating', 'reviews',
             'image', 'featured', 'specs', 'source', 'url', 'summary'];
 
@@ -117,7 +115,6 @@ class ImportLegacy extends Command
                 'brand_id' => $brandId,
                 'brand_name' => $p['brand'] ?? '',
                 'category_label' => $p['category'] ?? null,
-                'category_id' => $categories[mb_strtolower($p['category'] ?? '')] ?? null,
                 'name' => $p['name'],
                 'summary' => $p['summary'] ?? null,
                 'price' => is_numeric($p['price'] ?? null) ? $p['price'] : null,

@@ -39,7 +39,7 @@ if [ ! -f .env.docker ]; then
 fi
 
 COMPOSE=(docker compose --env-file .env.docker)
-"${COMPOSE[@]}" build app
+docker build --network host -t wasser-market-app:latest .
 "${COMPOSE[@]}" up -d
 
 echo "==> waiting for the app to become healthy"

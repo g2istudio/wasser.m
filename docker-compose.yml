@@ -8,7 +8,10 @@ name: wasser-market
 
 services:
   app:
-    build: .
+    build:
+      context: .
+      # Host network for the build: on the Beget host the Docker bridge has no DNS.
+      network: host
     image: wasser-market-app:latest
     restart: unless-stopped
     env_file: .env.docker

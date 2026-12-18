@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Brand;
-use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -34,7 +33,7 @@ class AgentProductImporter
             'brand_name' => $brand->name,
             'name' => $this->value($card, 'identity.product_name') ?: $model,
             'category_label' => $this->categoryLabel($card['taxonomy'] ?? null),
-            'category_id' => $this->categoryId($card['taxonomy'] ?? null),
+            'category_id' => $existing?->category_id ?? \App\Support\Taxonomy::categoryIdFor($card['taxonomy'] ?? null, $model.' '.($this->value($card, 'system.installation_type') ?? '')),
             'price' => is_numeric($price) ? $price : null,
             'currency' => $this->value($card, 'commercial.currency') ?: 'EUR',
             'image' => Arr::get($card, 'image.url') ?: $existing?->image,
@@ -109,10 +108,4 @@ class AgentProductImporter
         return Str::of($taxonomy)->afterLast('/')->replace(['_', '-'], ' ')->title()->toString();
     }
 
-    private function categoryId(?string $taxonomy): ?int
-    {
-        $label = $this->categoryLabel($taxonomy);
-
-        return $label ? Category::whereRaw('LOWER(name_en) = ?', [mb_strtolower($label)])->value('id') : null;
-    }
 }

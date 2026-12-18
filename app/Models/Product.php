@@ -97,6 +97,11 @@ class Product extends Model
     public function compareCard(): array
     {
         if ($card = $this->extra['compare_card'] ?? null) {
+            if ($this->category) {
+                $card['subcat'] = $card['cat'] ?? null;
+                $card['cat'] = $this->category->name_en;
+            }
+
             return $card;
         }
         $specs = $this->specs ?? [];
@@ -106,7 +111,7 @@ class Product extends Model
             'id' => $this->slug,
             'brand' => $this->brand_name,
             'name' => $this->name,
-            'cat' => $this->category_label ?? '—',
+            'cat' => $this->category?->name_en ?? $this->category_label ?? '—',
             'price' => $this->price ? number_format($this->price, 0, ',', '.').' €' : '—',
             'priceValue' => $this->price,
             'features' => [],

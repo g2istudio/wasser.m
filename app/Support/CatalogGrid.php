@@ -15,7 +15,8 @@ class CatalogGrid
 
     public static function sync(string $html): string
     {
-        $published = Product::published()->with('brand')->get();
+        $html = self::categoryOptions($html);
+        $published = Product::published()->with(['brand', 'category'])->get();
         $liveIds = $published->map(fn (Product $p) => $p->compareCard()['id'])->flip();
 
         $present = [];
@@ -39,5 +40,18 @@ class CatalogGrid
         $pos = $last[1] + strlen($last[0]);
 
         return substr($html, 0, $pos).$missing.substr($html, $pos);
+    }
+
+    /** Category filter options from the unified taxonomy (only categories that have products). */
+    private static function categoryOptions(string $html): string
+    {
+        $options = '<option data-de="Alle Kategorien" data-en="All categories" value="">Alle Kategorien</option>';
+        $cats = \App\Models\Category::withCount(['products' => fn ($q) => $q->published()])->orderBy('sort')->get()
+            ->where('products_count', '>', 0);
+        foreach ($cats as $c) {
+            $options .= "\n".'<option data-de="'.e($c->name_de).'" data-en="'.e($c->name_en).'" value="'.e($c->name_en).'">'.e($c->name_de).' ('.$c->products_count.')</option>';
+        }
+
+        return preg_replace('#(<select id="filterCategory">).*?(</select>)#s', '$1'.str_replace(['\\', '$'], ['\\\\', '\\$'], $options).'$2', $html, 1);
     }
 }
