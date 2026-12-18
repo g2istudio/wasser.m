@@ -56,4 +56,23 @@ class SiteTest extends TestCase
         Review::where('author', 'Anna')->update(['status' => 'approved']);
         $this->getJson('/api/reviews?product_id=pearl')->assertJsonFragment(['name' => 'Anna']);
     }
+
+    public function test_price_alert_double_opt_in_and_drop_notification(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $p = Product::create(['slug' => 'alert-x1', 'brand_name' => 'Test Brand', 'name' => 'X1', 'status' => 'published', 'price' => 500]);
+        $this->assertSame(1, $p->priceHistory()->count());
+
+        $this->postJson('/preisalarm', ['product' => 'alert-x1', 'email' => 'Kunde@Example.com', 'target_price' => 450])->assertOk()->assertJson(['confirmed' => false]);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\PriceAlertConfirm::class);
+        $alert = \App\Models\PriceAlert::firstOrFail();
+        $this->get('/preisalarm/bestaetigen/'.$alert->token)->assertOk();
+        $this->assertNotNull($alert->fresh()->confirmed_at);
+
+        $p->update(['price' => 440]);
+        $this->assertSame(2, $p->priceHistory()->count());
+        $this->artisan('wasser:check-price-alerts')->assertSuccessful();
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\PriceDropped::class);
+        $this->get('/products/alert-x1')->assertOk()->assertSee('price-chart', false);
+    }
 }

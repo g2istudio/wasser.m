@@ -38,6 +38,8 @@ class ProductImportController extends Controller
                 'slug' => $product->slug,
                 'publication_status' => $product->status,
                 'url' => $product->status === Product::STATUS_PUBLISHED ? $product->url() : null,
+                'draft_id' => $importer->lastDraft?->id,
+                'changes_pending_review' => array_keys($importer->lastDraft?->changes ?? []),
             ];
         } catch (\InvalidArgumentException $e) {
             [$status, $body, $product] = [422, ['ok' => false, 'error' => $e->getMessage()], null];

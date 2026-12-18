@@ -1,0 +1,5 @@
+*
+!scripts/agent-runtime/**
+scripts/agent-runtime/.env
+scripts/agent-runtime/data
+**/__pycache__

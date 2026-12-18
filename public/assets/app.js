@@ -683,3 +683,19 @@ function injectHydrogenBrands(){
  ].forEach(brand=>{if(grid.querySelector(`[href="brands/${brand.slug}"]`))return;const card=document.createElement('a');card.className='brand-directory-card';card.href=`brands/${brand.slug}`;card.dataset.brandName=brand.name.toLowerCase();card.dataset.brandCountry=brand.country.toLowerCase();card.innerHTML=`<div class="brand-logo-wrap"><img src="${brand.logo}" alt="${brand.name} Logo" loading="lazy"></div><div class="brand-card-body"><span class="badge">Hydrogen Water</span><h3>${brand.name}</h3><p>${brand.text}</p><span class="brand-meta">${brand.country} · 1 Modell</span><span class="brand-link">Profil ansehen →</span></div>`;grid.appendChild(card)});
 }
 injectHydrogenBrands();
+
+// Price alert form on product pages.
+document.addEventListener('submit', function (e) {
+  const form = e.target.closest && e.target.closest('.price-alert-form');
+  if (!form) return;
+  e.preventDefault();
+  const msg = form.querySelector('.price-alert-msg');
+  const en = (document.documentElement.lang || '').startsWith('en');
+  const fd = new FormData(form);
+  const body = { product: form.dataset.product, email: fd.get('email'), target_price: fd.get('target_price') || null, website: fd.get('website'), locale: en ? 'en' : 'de' };
+  msg.textContent = '…';
+  fetch('/preisalarm', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) })
+    .then(r => r.ok ? r.json() : Promise.reject(r))
+    .then(d => { msg.textContent = d.confirmed ? (en ? 'Price alert updated.' : 'Preisalarm aktualisiert.') : (en ? 'Almost done: please confirm the link in the email we sent you.' : 'Fast geschafft: Bitte bestätigen Sie den Link in der E-Mail, die wir Ihnen geschickt haben.'); form.reset(); })
+    .catch(() => { msg.textContent = en ? 'Please check your email address.' : 'Bitte prüfen Sie die E-Mail-Adresse.'; });
+});

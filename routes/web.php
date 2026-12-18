@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DataController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PriceAlertController;
 use App\Http\Controllers\ToolController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +16,11 @@ Route::get('/sitemap.xml', [DataController::class, 'sitemap']);
 Route::get('/suche', [ToolController::class, 'search'])->name('tools.search');
 Route::get('/finder', [ToolController::class, 'finder'])->name('tools.finder');
 Route::get('/kostenrechner', [ToolController::class, 'costCalculator'])->name('tools.cost');
+
+Route::post('/preisalarm', [PriceAlertController::class, 'store'])->middleware('throttle:5,10')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+Route::get('/preisalarm/bestaetigen/{token}', [PriceAlertController::class, 'confirm']);
+Route::get('/preisalarm/abmelden/{token}', [PriceAlertController::class, 'unsubscribe']);
 
 // Catch-all: every public page (must stay last).
 Route::get('/{path?}', [PageController::class, 'show'])->where('path', '.*');

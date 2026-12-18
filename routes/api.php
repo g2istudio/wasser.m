@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AgentJobController;
 use App\Http\Controllers\Api\FinderController;
 use App\Http\Controllers\Api\ProductImportController;
 use App\Http\Controllers\Api\ReviewController;
@@ -16,3 +17,9 @@ Route::post('/reviews', [ReviewController::class, 'store'])->middleware('throttl
 
 // System finder (quiz) recommendations.
 Route::get('/finder', FinderController::class)->middleware('throttle:60,1');
+
+// Job queue for the agent worker container.
+Route::middleware([VerifyAgentSignature::class])->prefix('agent/jobs')->group(function () {
+    Route::post('/claim', [AgentJobController::class, 'claim']);
+    Route::post('/{job}/report', [AgentJobController::class, 'report']);
+});

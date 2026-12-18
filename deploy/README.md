@@ -25,3 +25,32 @@ docker compose --env-file .env.docker logs -f app
 docker compose --env-file .env.docker exec app php artisan tinker
 docker compose --env-file .env.docker down        # stop (data volumes stay)
 ```
+
+## Parsing agent (worker)
+
+The site queues crawl jobs (admin → *Agent & Preise → Quellen*, schedule every
+15 min). The worker in `Dockerfile.agent` takes jobs through the signed API,
+runs `scripts/agent-runtime/wasser_agent.py`, publishes ready product cards and
+reports logs back (admin → *Agent-Jobs*). New products arrive with status
+`review`; changes to published products arrive as drafts with a diff
+(admin → *Agent-Änderungen*); price changes are applied directly and recorded
+in the price history.
+
+1. In `.env.docker` set `WASSER_IMPORT_API_KEY` and `WASSER_IMPORT_API_SECRET`
+   (random strings), then redeploy.
+2. `cp .env.agent.example .env.agent` and fill the same key/secret plus
+   `BRAVE_SEARCH_API_KEY`, `FIRECRAWL_API_KEY`, `GEMINI_API_KEY`.
+3. `docker compose --env-file .env.docker --profile agent up -d --build agent`
+
+The worker and the `tools` service use the host network because Docker bridge
+containers on the Beget host have no outbound HTTP.
+
+## Local images
+
+    docker compose --env-file .env.docker run --rm tools php artisan wasser:localize-images
+
+## E-mail (price alerts)
+
+Price alerts use double opt-in. Set `MAIL_MAILER=smtp` and `MAIL_HOST`,
+`MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` in
+`.env.docker`; with the default `log` mailer mails only go to the log.

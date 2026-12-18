@@ -60,6 +60,8 @@ else
   echo "==> database has ${count} products, skipping legacy import (set WASSER_REIMPORT=1 to force)"
   "${COMPOSE[@]}" exec -T app php artisan wasser:normalize-categories
 fi
+"${COMPOSE[@]}" exec -T app php artisan wasser:backfill-price-history
+"${COMPOSE[@]}" exec -T app php artisan wasser:seed-crawl-sources
 "${COMPOSE[@]}" exec -T app php artisan optimize
 
 code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORT}/")

@@ -18,14 +18,14 @@ class AgentImportApiTest extends TestCase
     }
 
     /** Same signing scheme as scripts/agent-runtime/sources/wasser_market_api.py */
-    private function send(array $card, string $idempotencyKey, ?string $secret = 'secret', ?int $ts = null)
+    private function send(array $card, string $idempotencyKey, ?string $secret = 'secret', ?int $ts = null, string $path = '/api/imports/products')
     {
         $body = json_encode($card, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $ts = (string) ($ts ?? time());
         $nonce = (string) Str::uuid();
         $sig = hash_hmac('sha256', "{$ts}\n{$nonce}\n{$idempotencyKey}\n".hash('sha256', $body), $secret);
 
-        return $this->call('POST', '/api/imports/products', [], [], [], [
+        return $this->call('POST', $path, [], [], [], [
             'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer key', 'HTTP_IDEMPOTENCY_KEY' => $idempotencyKey,
             'HTTP_X_WASSER_TIMESTAMP' => $ts, 'HTTP_X_WASSER_NONCE' => $nonce,
@@ -64,5 +64,42 @@ class AgentImportApiTest extends TestCase
         $this->send($this->card(), 'k1', 'wrong')->assertStatus(401);
         $this->send($this->card(), 'k2', 'secret', time() - 3600)->assertStatus(401);
         $this->assertSame(0, Product::count());
+    }
+
+    public function test_changes_to_published_products_become_drafts_but_prices_apply(): void
+    {
+        $this->send($this->card(), 'v1')->assertCreated();
+        $product = Product::where('slug', 'acme-water-ro-500')->first();
+        $product->update(['status' => 'published']);
+
+        $card = $this->card();
+        $card['commercial']['current_price']['value'] = 799;
+        $card['performance']['rated_capacity_gpd']['value'] = 600;
+        $this->send($card, 'v2')->assertOk()->assertJson(['changes_pending_review' => ['specs']]);
+
+        $product->refresh();
+        $this->assertEquals(799, $product->price);
+        $this->assertSame('500 GPD', $product->specs['rated_capacity_gpd']);
+        $this->assertSame([899.0, 799.0], $product->priceHistory()->pluck('price')->all());
+
+        $draft = $product->drafts()->where('status', 'pending')->firstOrFail();
+        $draft->apply();
+        $this->assertSame('600 GPD', $product->fresh()->specs['rated_capacity_gpd']);
+    }
+
+    public function test_agent_worker_claims_and_reports_jobs(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Acme', 'slug' => 'acme', 'website' => 'https://acme.example']);
+        $source = \App\Models\CrawlSource::create(['brand_id' => $brand->id, 'name' => 'Acme', 'kind' => 'domain', 'url' => 'https://acme.example', 'frequency_hours' => 24]);
+        $this->artisan('wasser:schedule-crawls')->assertSuccessful();
+        $this->assertSame(1, \App\Models\CrawlJob::where('status', 'queued')->count());
+
+        $job = $this->send([], 'claim-1', path: '/api/agent/jobs/claim')->assertOk()->json('job');
+        $this->assertNotNull($job);
+        $this->assertNull($this->send([], 'claim-2', path: '/api/agent/jobs/claim')->assertOk()->json('job'));
+
+        $this->send(['status' => 'done', 'log' => 'ok', 'stats' => ['found' => 3]], 'report-1', path: '/api/agent/jobs/'.$job['id'].'/report')->assertOk();
+        $this->assertSame('done', $source->fresh()->last_status);
+        $this->send([], 'claim-3', 'wrong', path: '/api/agent/jobs/claim')->assertUnauthorized();
     }
 }

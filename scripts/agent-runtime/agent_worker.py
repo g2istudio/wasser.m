@@ -1,0 +1,94 @@
+"""Long-running worker: takes crawl jobs from Wasser.Market and runs the agent.
+
+Jobs are queued by the site (admin "Quellen" + schedule). For each job the
+worker refreshes the site catalog (duplicate guard), runs the agent command,
+publishes ready cards through the signed import API and reports the result.
+Changes to published products arrive in the admin as drafts with a diff.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.request import urlopen
+
+from sources.wasser_market_api import WasserMarketApiClient
+
+ROOT = Path(__file__).resolve().parent
+ALLOWED = {"discover", "discover-brands", "process", "process-url", "process-pending"}
+POLL_SECONDS = int(os.getenv("WASSER_WORKER_POLL", "60"))
+JOB_TIMEOUT = int(os.getenv("WASSER_WORKER_JOB_TIMEOUT", str(2 * 3600)))
+
+
+def refresh_catalog(client: WasserMarketApiClient) -> None:
+    site = client.base_url.removesuffix("/api")
+    target = Path(os.getenv("WASSER_MARKET_PRODUCTS_JSON", str(ROOT / "data" / "products.json")))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with urlopen(f"{site}/data/products.json", timeout=60) as response:
+        data = json.load(response)
+    if not isinstance(data, list):
+        raise RuntimeError("site catalog is not a list")
+    target.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    os.environ["WASSER_MARKET_PRODUCTS_JSON"] = str(target)
+
+
+def run_agent(args: list[str]) -> tuple[int, str]:
+    proc = subprocess.run([sys.executable, str(ROOT / "wasser_agent.py"), *args], cwd=ROOT,
+                          capture_output=True, text=True, timeout=JOB_TIMEOUT)
+    return proc.returncode, (proc.stdout + ("\n" + proc.stderr if proc.stderr else ""))
+
+
+def handle(client: WasserMarketApiClient, job: dict) -> None:
+    command = [str(part) for part in job.get("command") or []]
+    log: list[str] = []
+    status, stats = "done", {}
+    try:
+        if not command or command[0] not in ALLOWED:
+            raise RuntimeError(f"command not allowed: {command[:1]}")
+        refresh_catalog(client)
+        code, out = run_agent(command)
+        log.append(f"$ {' '.join(command)}\n{out}")
+        if code != 0:
+            status = "failed"
+        else:
+            code, out = run_agent(["publish", "--apply", "--transport", "api", "--limit", "50"])
+            log.append(f"$ publish --apply --transport api\n{out}")
+            try:
+                stats = json.loads(out[out.index("{"):])
+            except ValueError:
+                stats = {}
+            if code != 0:
+                status = "failed"
+    except Exception as error:  # report everything back to the admin
+        status = "failed"
+        log.append(f"{type(error).__name__}: {error}")
+    text = "\n\n".join(log)[-150000:]
+    client.post_json(f"agent/jobs/{job['id']}/report",
+                     {"status": status, "log": text, "stats": stats if isinstance(stats, dict) else {}},
+                     idempotency_key=f"report-{job['id']}")
+    print(f"job {job['id']}: {status}", flush=True)
+
+
+def main() -> int:
+    client = WasserMarketApiClient()
+    once = "--once" in sys.argv
+    while True:
+        try:
+            job = client.post_json("agent/jobs/claim", {}).get("job")
+        except Exception as error:
+            print(f"claim failed: {error}", flush=True)
+            job = None
+        if job:
+            handle(client, job)
+            continue
+        if once:
+            return 0
+        time.sleep(POLL_SECONDS)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

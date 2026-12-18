@@ -1,0 +1,10 @@
+# Parsing agent worker. Runs with network_mode: host (see docker-compose.yml)
+# because the Beget firewall blocks outbound HTTP from bridge containers.
+FROM mcr.microsoft.com/playwright/python:v1.49.0-noble
+WORKDIR /agent
+COPY scripts/agent-runtime/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+COPY scripts/agent-runtime/ ./
+ENV PYTHONUNBUFFERED=1 WASSER_MARKET_PRODUCTS_JSON=/agent/data/products.json
+VOLUME ["/agent/data"]
+CMD ["python", "agent_worker.py"]

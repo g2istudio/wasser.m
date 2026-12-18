@@ -46,6 +46,16 @@ class Product extends Model
         return $this->hasMany(ReplacementFilter::class);
     }
 
+    public function priceHistory(): HasMany
+    {
+        return $this->hasMany(PriceHistory::class)->orderBy('recorded_at');
+    }
+
+    public function drafts(): HasMany
+    {
+        return $this->hasMany(ProductDraft::class);
+    }
+
     public function tco(array $assumptions = []): ?array
     {
         return \App\Support\Tco::for($this, $assumptions);
@@ -157,7 +167,13 @@ class Product extends Model
 
     protected static function booted(): void
     {
-        static::saved(fn () => static::flushCatalogCache());
+        static::saved(function (Product $p) {
+            static::flushCatalogCache();
+            // Price history: first known price and every change.
+            if ($p->price !== null && ($p->wasRecentlyCreated || $p->wasChanged('price'))) {
+                $p->priceHistory()->create(['price' => $p->price, 'currency' => $p->currency ?: 'EUR', 'source' => app()->runningInConsole() ? 'import' : (request()->is('api/*') ? 'agent' : 'admin'), 'recorded_at' => now()]);
+            }
+        });
         static::deleted(fn () => static::flushCatalogCache());
     }
 

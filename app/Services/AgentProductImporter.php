@@ -50,8 +50,7 @@ class AgentProductImporter
         ];
 
         if ($existing) {
-            // An update never un-publishes a live card or overrides a manual price.
-            $existing->fill(array_filter($attributes, fn ($v) => $v !== null))->save();
+            $this->update($existing, array_filter($attributes, fn ($v) => $v !== null));
             $this->syncFilters($existing, $card);
 
             return [$existing, false];
@@ -65,6 +64,48 @@ class AgentProductImporter
         $this->syncFilters($product, $card);
 
         return [$product, true];
+    }
+
+    /** Fields whose agent changes go live at once; everything else needs review on published products. */
+    public const AUTO_APPLY = ['price', 'currency'];
+
+    /** @var \App\Models\ProductDraft|null draft created by the last update() */
+    public ?\App\Models\ProductDraft $lastDraft = null;
+
+    private function update(Product $product, array $attributes): void
+    {
+        $this->lastDraft = null;
+        if ($product->status !== Product::STATUS_PUBLISHED) {
+            $product->fill($attributes)->save();
+
+            return;
+        }
+
+        $changes = [];
+        foreach ($attributes as $field => $new) {
+            if ($field === 'extra') {
+                continue;
+            }
+            $old = $product->{$field};
+            if (is_array($new) || is_array($old) ? json_encode($old) !== json_encode($new) : (string) $old !== (string) $new) {
+                $changes[$field] = [$old, $new];
+            }
+        }
+
+        $auto = array_intersect_key($attributes, array_flip(self::AUTO_APPLY));
+        $auto = array_filter($auto, fn ($v, $k) => isset($changes[$k]), ARRAY_FILTER_USE_BOTH);
+        $extra = $attributes['extra'] ?? $product->extra;
+        $product->fill($auto + ['extra' => array_merge($product->extra ?? [], ['agent_import' => $extra['agent_import'] ?? null])])->save();
+
+        $review = array_diff_key($changes, $auto);
+        if ($review) {
+            $product->drafts()->where('status', 'pending')->update(['status' => 'rejected', 'decided_at' => now()]);
+            $this->lastDraft = $product->drafts()->create([
+                'changes' => $review,
+                'proposed' => array_intersect_key($attributes, $review) + ['extra' => $extra],
+                'status' => 'pending',
+            ]);
+        }
     }
 
     /** Replacement filters from the card replace earlier agent data; manual entries are kept. */
