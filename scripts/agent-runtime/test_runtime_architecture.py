@@ -456,3 +456,7 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         self.assertIsNotNone(synthesize_product_jsonld(html, "https://sws.example.ch/ar12"))
         self.assertFalse(_looks_like_accessory(PageSnapshot(
             url="https://riva.example/kalk-filter-riva-mit-schlauchanschluss-set", title="riva Kalk-Filter Schlauchanschluss-Set", visible_text="")))
+
+    def test_valves_and_adapters_are_accessories(self):
+        from crawler.candidate_worker import _looks_like_accessory
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://riva.example/eckventil-t-stueck", title="Eckventil mit T-Stück", visible_text="")))
