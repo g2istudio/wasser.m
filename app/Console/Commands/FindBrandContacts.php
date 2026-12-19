@@ -18,7 +18,7 @@ class FindBrandContacts extends Command
 
     private const PATHS = ['/impressum', '/kontakt', '/imprint', '/contact', '/pages/contact', '/pages/impressum', '/contact-us', '/'];
 
-    private const PREFERRED = ['presse', 'press', 'marketing', 'info', 'kontakt', 'contact', 'service', 'support', 'hello', 'hallo', 'sales', 'vertrieb'];
+    private const PREFERRED = ['presse', 'press', 'marketing', 'info', 'kontakt', 'contact', 'service', 'kundenservice', 'customer', 'care', 'support', 'help', 'hello', 'hallo', 'sales', 'vertrieb', 'office', 'mail', 'anfrage', 'team', 'shop', 'order'];
 
     public function handle(): int
     {
@@ -48,7 +48,9 @@ class FindBrandContacts extends Command
                 $html = html_entity_decode(str_replace(['[at]', '(at)', ' at '], '@', $res->body()));
                 preg_match_all('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', $html, $m);
                 $emails = collect($m[0])->map(fn ($e) => mb_strtolower(trim($e, '.')))->unique()
-                    ->reject(fn ($e) => preg_match('/\.(png|jpe?g|gif|webp|svg)$|noreply|no-reply|example\.|sentry|wixpress|@2x/', $e));
+                    ->reject(fn ($e) => preg_match('/\.(png|jpe?g|gif|webp|svg)$|noreply|no-reply|example\.|sentry|wixpress|@2x|sponsor|benefit|partner|career|karriere|job|bewerbung|recruit|^hr@|datenschutz|privacy|gdpr|dpo@|invest|abuse|webmaster/', $e))
+                    // personal addresses (firstname.lastname@, jdoe@) are not used
+                    ->reject(fn ($e) => preg_match('/^[a-z]+\.[a-z]+@|^[a-z][a-z]{3,}@/', $e) && ! collect(self::PREFERRED)->contains(fn ($p) => str_starts_with($e, $p)));
                 if ($emails->isEmpty()) {
                     continue;
                 }

@@ -30,7 +30,10 @@ class OutreachRun extends Command
             foreach (Brand::whereNotNull('contact_email')->where('outreach_opt_out', false)->get() as $brand) {
                 $recent = OutreachMessage::where('brand_id', $brand->id)->where(fn ($q) => $q->whereIn('status', ['draft', 'approved'])
                     ->orWhere('created_at', '>', now()->subDays(90)))->exists();
-                if (! $recent && ($msg = $composer->draft($brand))) {
+                // Several brands with one address (same company): one request at a time.
+                $sameAddress = OutreachMessage::where('to_email', $brand->contact_email)->where('brand_id', '!=', $brand->id)
+                    ->where(fn ($q) => $q->whereIn('status', ['draft', 'approved'])->orWhere('created_at', '>', now()->subDays(90)))->exists();
+                if (! $recent && ! $sameAddress && ($msg = $composer->draft($brand))) {
                     if (config('wasser.outreach.auto_send')) {
                         $msg->update(['status' => 'approved']);
                     }
