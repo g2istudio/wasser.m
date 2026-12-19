@@ -159,7 +159,8 @@ class CompanyDiscovery
             }
         }
 
-        $good = $batch->companies()->where('status', 'ready')->count();
+        // a company published one by one (approved) still fills its place in the batch
+        $good = $batch->companies()->whereIn('status', ['ready', 'approved'])->count();
         $crawling = $batch->companies()->where('status', 'crawling')->count();
         $free = $size - $good - $crawling;
         if ($free > 0) {
@@ -172,7 +173,8 @@ class CompanyDiscovery
             }
         }
 
-        $good = $batch->companies()->where('status', 'ready')->count();
+        // a company published one by one (approved) still fills its place in the batch
+        $good = $batch->companies()->whereIn('status', ['ready', 'approved'])->count();
         $exhausted = $crawling === 0 && ! CompanyCandidate::where('status', 'candidate')->exists() && $this->searchExhausted();
         if ($good >= $size || ($exhausted && $good > 0)) {
             $batch->update(['status' => 'ready', 'ready_at' => now()]);

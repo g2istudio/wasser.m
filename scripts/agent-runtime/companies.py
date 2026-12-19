@@ -164,7 +164,8 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
 GENERIC_SITE_TITLES = re.compile(
     r"(?i)^(home|startseite|accueil|inicio|willkommen|welcome|benvenuti|homepage)$|"
     r"\b(depuratore|addolcitori?|osmosis|ósmosis|osmose|osmoseur|adoucisseurs?|wasserfilter|umkehrosmose|"
-    r"water|filtration|fabricante|manufacturer|industriali|commerciali|casa)\b")
+    r"water|filtration|fabricante|manufacturer|industriali|commerciali|casa|tratamiento|traitement|trattamento|"
+    r"wasseraufbereitung|agua|eau|acqua|purificación|purification)\b")
 
 
 def company_name(domain: str, title: str = "", html: str = "") -> str:

@@ -218,6 +218,13 @@ def _looks_like_category(snapshot) -> bool:
     if "product" not in types and re.search(r"\b(kaufen|günstig kaufen|online kaufen|acheter|comprar)\s*$", title.strip()) \
             and not re.search(r"\d", title):
         return True
+    # Grünbeck "/kalkschutz" "Kalkschutz", "/automatikfilter" "Automatikfilter": a one-word class name as the
+    # whole title and address is a section of the site, not a product
+    one = re.sub(r"\s*[|–—-].*$", "", snapshot.title or "").strip().casefold()
+    if re.fullmatch(r"[a-zäöüß]{5,30}", one) and not re.search(r"\d", last) \
+            and re.search(r"(filter|schutz|anlagen?|technik|ung|systeme)$", one) \
+            and one.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue") in {last, last.replace("-", "")}:
+        return True
     # a plural class headline without any number ("Oxidationsfilteranlagen", "Addolcitori professionali serie
     # SVFD duplex", "Adoucisseurs résidentiels"): a section or series page, even with Product markup
     if not re.search(r"\d", title) and re.match(r"^\s*([a-zäöüß]*anlagen|addolcitori|depuratori|osmoseurs|adoucisseurs|"

@@ -868,3 +868,17 @@ class Batch2Round5Test(unittest.TestCase):
             row = repo.product_by_source_url("https://apic.fr/606-x", "APIC")
             repo.rename_product(row["id"], "25L Fleck 5600 SXT")
             self.assertEqual("25L Fleck 5600 SXT", repo.product_by_source_url("https://apic.fr/606-x", "APIC")["model"])
+
+
+class Batch2Round6Test(unittest.TestCase):
+    def test_one_word_section_pages(self):
+        from crawler.candidate_worker import _looks_like_category
+        for url, title in (("https://www.gruenbeck.de/kalkschutz", "Kalkschutz"),
+                           ("https://www.gruenbeck.de/produkte/automatikfilter", "Automatikfilter | Grünbeck"),
+                           ("https://www.gruenbeck.de/feinfilter", "Feinfilter")):
+            self.assertTrue(_looks_like_category(PageSnapshot(url=url, title=title, visible_text="")), url)
+        self.assertFalse(_looks_like_category(PageSnapshot(url="https://x.de/p/evodescale", title="Evodescale", visible_text="")))
+
+    def test_phrase_is_not_a_company_name(self):
+        from companies import company_name
+        self.assertEqual("Agua10", company_name("agua10.com", "Tratamiento de Agua", ""))
