@@ -258,6 +258,20 @@ class CompanyDiscovery
         return $status;
     }
 
+    /** A card arrived late (publish backlog): a company closed as empty becomes ready again. */
+    public function productArrived(?int $brandId): void
+    {
+        if (! $brandId) {
+            return;
+        }
+        foreach (CompanyCandidate::where('brand_id', $brandId)->whereIn('status', ['empty', 'crawling'])->get() as $company) {
+            $this->refreshCounts($company);
+            if ($company->status === 'empty' && $company->fresh()->products_count > 0) {
+                $company->update(['status' => 'ready', 'reason' => null]);
+            }
+        }
+    }
+
     public function refreshCounts(CompanyCandidate $company): void
     {
         if (! $company->brand_id) {

@@ -792,6 +792,25 @@ class ProductRepository:
             )
             return cursor.rowcount
 
+    def _ensure_sent_cards(self, connection) -> None:
+        connection.execute("""CREATE TABLE IF NOT EXISTS sent_cards (
+            canonical_product_id TEXT PRIMARY KEY, content_hash TEXT NOT NULL, sent_at TEXT NOT NULL)""")
+
+    def sent_card_hashes(self) -> dict[str, str]:
+        with self._connect() as connection:
+            self._ensure_sent_cards(connection)
+            rows = connection.execute("SELECT canonical_product_id, content_hash FROM sent_cards").fetchall()
+        return {row["canonical_product_id"]: row["content_hash"] for row in rows}
+
+    def mark_card_sent(self, canonical_product_id: str, content_hash: str) -> None:
+        with self._connect() as connection:
+            self._ensure_sent_cards(connection)
+            connection.execute(
+                "INSERT INTO sent_cards(canonical_product_id, content_hash, sent_at) VALUES (?, ?, datetime('now')) "
+                "ON CONFLICT(canonical_product_id) DO UPDATE SET content_hash=excluded.content_hash, sent_at=excluded.sent_at",
+                (canonical_product_id, content_hash))
+            connection.commit()
+
     def queue_status(self, url: str) -> str | None:
         with self._connect() as connection:
             row = connection.execute("SELECT status FROM url_queue WHERE url=?", (url,)).fetchone()

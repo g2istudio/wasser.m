@@ -292,4 +292,14 @@ class AgentImportApiTest extends TestCase
         $this->assertFalse($service->start($batch, $b));
         $this->assertSame('existing', $b->fresh()->status);
     }
+
+    public function test_late_card_reopens_empty_company_as_ready(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Hydro', 'slug' => 'hydro', 'website' => 'https://hydro.example', 'discovery_status' => 'pending']);
+        $company = \App\Models\CompanyCandidate::create(['domain' => 'hydro.example', 'name' => 'Hydro', 'status' => 'empty', 'brand_id' => $brand->id]);
+        \App\Models\Product::create(['brand_id' => $brand->id, 'name' => 'Hydro RO 5', 'brand_name' => 'Hydro', 'slug' => 'hydro-ro-5', 'status' => \App\Models\Product::STATUS_REVIEW]);
+        app(\App\Services\CompanyDiscovery::class)->productArrived($brand->id);
+        $this->assertSame('ready', $company->fresh()->status);
+        $this->assertSame(1, $company->fresh()->products_count);
+    }
 }

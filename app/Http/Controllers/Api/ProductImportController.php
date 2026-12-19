@@ -31,6 +31,7 @@ class ProductImportController extends Controller
                     ? Product::STATUS_PUBLISHED : Product::STATUS_REVIEW);
             });
             app(\App\Services\FilterMatcher::class)->matchBrand($product->brand_id);
+            app(\App\Services\CompanyDiscovery::class)->productArrived($product->brand_id);
             $status = $created ? 201 : 200;
             $body = [
                 'ok' => true,

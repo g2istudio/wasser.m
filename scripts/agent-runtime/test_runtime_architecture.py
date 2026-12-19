@@ -595,3 +595,19 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         self.assertTrue(_is_navigation_word("Wasseraufbereitung Schweiz"))
         self.assertTrue(_is_navigation_word("Patronenentsalzung"))
         self.assertEqual("en", _page_language(PageSnapshot(url="https://frei.example/en/x", title="", visible_text="")))
+
+    def test_sent_cards_are_remembered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repository = ProductRepository(Path(tmp) / "agent.db")
+            self.assertEqual({}, repository.sent_card_hashes())
+            repository.mark_card_sent("a:1", "h1")
+            repository.mark_card_sent("a:1", "h2")
+            self.assertEqual({"a:1": "h2"}, repository.sent_card_hashes())
+
+    def test_inserts_listing_compatible_systems_and_housing_variants(self):
+        from crawler.candidate_worker import _looks_like_accessory
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://aquasafe.example/wasserbelebung/aktiv-filter", title="Aktiv-Filter",
+                                                           visible_text="Aktiv-Filter Für AS5000 & AS5000FF mit oder ohne Anschluss-Set")))
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://wm.example/p", title="Doppel-Wasserfilter-Gehäuse (Größe M) online kaufen", visible_text="")))
+        self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://aquasafe.example/as5000ff", title="AS5000FF Direktflussanlage",
+                                                            visible_text="Umkehrosmose ohne Tank. Ersatzfilter für AS5000FF erhältlich.")))

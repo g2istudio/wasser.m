@@ -8,6 +8,7 @@ import json
 import os
 import time
 import uuid
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
@@ -60,28 +61,34 @@ class WasserMarketApiClient:
             "User-Agent": "WasserMarketAgent/0.2",
         }
 
-    def post_json(self, path: str, payload: dict, idempotency_key: str | None = None,
-                  timeout: int = 60) -> dict:
-        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        request = Request(f"{self.base_url}/{path.lstrip('/')}", data=body, method="POST",
-                          headers=self.signed_headers(body, idempotency_key or str(uuid.uuid4())))
-        with urlopen(request, timeout=timeout) as response:
-            result = json.load(response)
+    def _send(self, path: str, body: bytes, idempotency_key: str, timeout: int = 60, attempts: int = 4) -> dict:
+        """POST with a fresh signature per attempt; on 429/503 wait for Retry-After and try again."""
+        for attempt in range(attempts):
+            request = Request(f"{self.base_url}/{path.lstrip('/')}", data=body, method="POST",
+                              headers=self.signed_headers(body, idempotency_key))
+            try:
+                with urlopen(request, timeout=timeout) as response:
+                    result = json.load(response)
+                break
+            except HTTPError as error:
+                if error.code not in (429, 503) or attempt == attempts - 1:
+                    raise
+                retry_after = error.headers.get("Retry-After") if error.headers else None
+                try:
+                    wait = min(90, max(1, int(retry_after)))
+                except (TypeError, ValueError):
+                    wait = 15 * (attempt + 1)
+                time.sleep(wait)
         if not isinstance(result, dict):
             raise RuntimeError("Wasser.Market API returned a non-object response")
         return result
 
+    def post_json(self, path: str, payload: dict, idempotency_key: str | None = None,
+                  timeout: int = 60) -> dict:
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        return self._send(path, body, idempotency_key or str(uuid.uuid4()), timeout)
+
     def import_product(self, payload: dict, canonical_product_id: str, card_version: str) -> dict:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         key = f"{canonical_product_id}:{card_version}:{content_hash(payload)}"
-        request = Request(
-            f"{self.base_url}/imports/products",
-            data=body,
-            method="POST",
-            headers=self.signed_headers(body, key),
-        )
-        with urlopen(request, timeout=60) as response:
-            result = json.load(response)
-        if not isinstance(result, dict):
-            raise RuntimeError("Wasser.Market API returned a non-object response")
-        return result
+        return self._send("imports/products", body, key)

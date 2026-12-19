@@ -9,11 +9,11 @@ use Illuminate\Support\Facades\Route;
 
 // Signed product cards from the Python import agent.
 Route::post('/imports/products', [ProductImportController::class, 'store'])
-    ->middleware([VerifyAgentSignature::class, 'throttle:120,1']);
+    ->middleware([VerifyAgentSignature::class, 'throttle:600,1']);
 
 // Replacement filter pages found by the agent; matched to the brand's systems.
 Route::post('/imports/filters', [\App\Http\Controllers\Api\FilterImportController::class, 'store'])
-    ->middleware([VerifyAgentSignature::class, 'throttle:240,1']);
+    ->middleware([VerifyAgentSignature::class, 'throttle:600,1']);
 
 // Visitor reviews (moderated in the admin panel).
 Route::get('/reviews', [ReviewController::class, 'index'])->middleware('throttle:120,1');

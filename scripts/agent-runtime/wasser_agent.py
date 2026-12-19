@@ -321,21 +321,35 @@ def publish(args) -> dict:
             raise RuntimeError(
                 f"Expected exactly one PUBLISH_READY target for {args.brand} {args.model}; found {len(eligible)}"
             )
-    else:
-        eligible = eligible[:args.limit]
+    targeted = bool(args.brand and args.model)
 
     if args.transport == "api" or args.transport == "auto" and os.getenv("WASSER_MARKET_API_URL"):
+        from sources.wasser_market_api import content_hash
         client = WasserMarketApiClient()
-        published = []
+        sent = repository.sent_card_hashes()
+        # only new or changed cards, so the limit never keeps sending the same first rows
+        pending = []
         for row in eligible:
             payload = json.loads(row["product_json"])
             product_id = payload.get("canonical_product_id") or f"{row['brand']}:{row['model']}"
+            digest = content_hash(payload)
+            if targeted or sent.get(product_id) != digest:
+                pending.append((row, payload, product_id, digest))
+        total_pending = len(pending)
+        if not targeted:
+            pending = pending[:args.limit]
+        published = []
+        for row, payload, product_id, digest in pending:
             version = payload.get("schema_version") or "1"
-            if args.apply:
+            if not args.apply:
+                published.append({"canonical_product_id": product_id, "response": {"dry_run": True}})
+                continue
+            try:
                 response = client.import_product(payload, product_id, version)
-            else:
-                response = {"dry_run": True}
-            published.append({"canonical_product_id": product_id, "response": response})
+                repository.mark_card_sent(product_id, digest)
+                published.append({"canonical_product_id": product_id, "response": response})
+            except Exception as error:  # one card must not stop the others
+                published.append({"canonical_product_id": product_id, "error": f"{type(error).__name__}: {error}"[:300]})
         filters = []
         if args.apply:
             if getattr(args, "retry_filters", False):
@@ -350,9 +364,13 @@ def publish(args) -> dict:
                 except Exception as error:
                     repository.mark_filter_offer(offer["url"], "ERROR")
                     filters.append({"url": offer["url"], "error": str(error)[:200]})
+        failed = sum(1 for item in published if item.get("error"))
         return {"transport": "api", "mode": "apply" if args.apply else "dry-run", "products": published,
-                "filters": filters}
+                "filters": filters, "failed": failed,
+                "unsent": total_pending - (len(published) - failed if args.apply else 0)}
 
+    if not targeted:
+        eligible = eligible[:args.limit]
     script = args.site / "scripts" / "agent-auto-publish.ps1"
     command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
                "-Database", str(args.db), "-Limit", str(args.limit)]

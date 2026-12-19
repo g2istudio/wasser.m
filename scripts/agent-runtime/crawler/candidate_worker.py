@@ -69,8 +69,12 @@ def _looks_like_accessory(snapshot) -> bool:
     if re.search(r"(?<![\w-])(kombi|ersatz|aktivkohle|sediment|kalkschutz)?-?(filterelement|filter-element|filtereinsatz|filter element)\b", raw_title):
         return True  # a replacement element, judged by the title only (alb ".../trinkwasserfilter-element-nano" is a system)
     bare_title = re.sub(r"\s*\([^)]*\)", "", re.sub(r"\s+[-–|].*$", "", (snapshot.title or ""))).casefold().strip()
-    if re.search(r"(gehäuse|gehaeuse|housing)$", bare_title) and not re.search(r"\bmit\b", bare_title):
+    if re.search(r"(gehäuse|gehaeuse|housing)\b", bare_title) and not re.search(r"\b(mit|inkl|inklusive|with)\b", bare_title):
         return True  # an empty filter housing ("Doppel-Wasserfilter-Gehäuse")
+    # an insert "Für AS5000 & AS5000FF": the page lists the systems it fits
+    if re.search(r"(?i)\b(für|passend für|geeignet für|kompatibel mit|for)\s+(?:die\s+|modelle?\s+)?[A-Z]{1,5}-?\d{3,}[A-Z]*"
+                 r"(?:\s*(?:&|und|,|/|and)\s*[A-Z]{1,5}-?\d{3,}[A-Z]*)+", snapshot.visible_text or ""):
+        return True
     included = re.search(r"\bmit\s+[\w ]{0,20}?(schlauch|anschluss|kupplung)", f"{title} {text}")
     if WORD_ACCESSORY.search(text) and not SYSTEM_TITLE_WORDS.search(title) and not included:
         return True
