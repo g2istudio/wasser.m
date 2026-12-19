@@ -182,7 +182,8 @@ GENERIC_MODEL_WORDS = {
     "countertop", "reverse", "osmosis", "softener", "enthärtungsanlage", "wasserenthärter", "aktivkohle", "kohle",
     "für", "mit", "and", "und", "the", "for", "küche", "kitchen", "set", "komplett", "komplettset", "trinkwasser",
     "duschfilter", "dusche", "shower", "wohnmobil", "camping", "caravan", "boot", "zubehör", "accessories", "kalkfilter",
-    "wasserfilter", "wohnwagen", "reise", "travel", "outdoor",
+    "wasserfilter", "wohnwagen", "reise", "travel", "outdoor", "dosierung", "dosieranlage", "dosiertechnik",
+    "filtertechnik", "wassertechnik", "produkte", "sortiment", "kategorie", "übersicht", "zubehoer",
 }
 NAVIGATION_WORDS = {
     "start", "startseite", "home", "homepage", "partner", "shop", "produkte", "products", "product", "kontakt",

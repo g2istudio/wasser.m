@@ -40,4 +40,13 @@ def official_site_for_url(url: str, registry: dict[str, dict]) -> dict | None:
         parent = ".".join(labels[start:])
         if parent in registry and len(labels[start:]) >= 2 and labels[start] not in {"co", "com", "org", "net"}:
             return registry[parent]
+    # Sister domain of the same brand: shop.visionaqua.de for vision-aqua.de (distinctive names only).
+    # only the registrable label counts (visionaqua in shop.visionaqua.de), never a deeper sub-domain label
+    registrable = labels[-3] if len(labels) >= 3 and labels[-2] in {"co", "com", "org", "net"} else (labels[-2] if len(labels) >= 2 else "")
+    wanted = {registrable.replace("-", "")} if len(registrable.replace("-", "")) >= 6 else set()
+    if wanted:
+        for registered, site in registry.items():
+            token = registered.split(".")[0].replace("-", "")
+            if len(token) >= 6 and token in wanted:
+                return site
     return None

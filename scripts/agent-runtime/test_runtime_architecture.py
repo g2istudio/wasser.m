@@ -354,3 +354,13 @@ class Batch1FixesRound3Test(unittest.TestCase):
         for title in ("NEU Abwasserschlauch Enthärtungsanlage", "Anschluss-Set 40 cm Schnellkupplung"):
             self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x/p", title=title, visible_text="")), title)
         self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://x/p", title="Trinkwasserfilter inkl. Anschluss-Set", visible_text="")))
+
+
+class SisterDomainTest(unittest.TestCase):
+    def test_brand_shop_on_sister_domain_is_official(self):
+        from crawler.official_sites import official_site_for_url
+        from crawler.candidate_worker import _is_navigation_word
+        registry = {"vision-aqua.de": {"brand": "VISION AQUA"}, "bwt.com": {"brand": "BWT"}}
+        self.assertEqual("VISION AQUA", official_site_for_url("https://shop.visionaqua.de/p/1", registry)["brand"])
+        self.assertIsNone(official_site_for_url("https://bwt-shop-fake.example/p", registry))
+        self.assertTrue(_is_navigation_word("Dosierung"))
