@@ -470,6 +470,22 @@ def extract_commerce_product(url: str, brand: str, model: str,
         and re.search(r"\breverse\s+osmosis\b|\bRO\b", document_title, re.I)
     ):
         title = document_title
+    # Shop titles carry slogans after "|" or "–" ("riva Multi SLIM – Der Duschfilter für …"): keep the product part.
+    parts = re.split(r"\s+[|–—]\s+|\s+-\s+", title or "", maxsplit=1)
+    head = parts[0].strip()
+    tail = parts[1] if len(parts) > 1 else ""
+    slogan = bool(re.search(r"(?i)\b(der|die|das|dein|ihr|ihre|für|jetzt|online|kaufen|shop|bestellen|günstig|"
+                            r"versandkostenfrei|offizieller?|your|buy|official|store)\b", tail)) \
+        or (brand and tail.strip().casefold() == brand.casefold())
+    if tail and slogan and len(head) >= 3 and (not model or model.casefold() in head.casefold()
+                                                or model.casefold() not in (title or "").casefold()):
+        title = head
+    from crawler.candidate_worker import GENERIC_MODEL_WORDS
+    words = re.findall(r"[\wäöüß]+", (title or "").casefold())
+    if document_title and words and all(w in GENERIC_MODEL_WORDS for w in words):
+        doc_head = re.split(r"\s+[|–—]\s+|\s+-\s+", document_title, maxsplit=1)[0].strip()
+        if doc_head and (not model or model.casefold() in doc_head.casefold()):
+            title = doc_head  # JSON-LD name "Duschfilter" says nothing; the page title names the product
     image = _primary_image(node, soup, source)
     documents = _json_documents(soup)
     logo = _brand_logo(documents, soup, source)

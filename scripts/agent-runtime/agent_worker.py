@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import threading
 import sys
 import time
 from pathlib import Path
@@ -25,6 +26,11 @@ JOB_TIMEOUT = int(os.getenv("WASSER_WORKER_JOB_TIMEOUT", str(2 * 3600)))
 
 
 def refresh_catalog(client: WasserMarketApiClient) -> None:
+    with CATALOG_LOCK:
+        _refresh_catalog(client)
+
+
+def _refresh_catalog(client: WasserMarketApiClient) -> None:
     site = client.base_url.removesuffix("/api")
     target = Path(os.getenv("WASSER_MARKET_PRODUCTS_JSON", str(ROOT / "data" / "products.json")))
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -47,9 +53,26 @@ def refresh_catalog(client: WasserMarketApiClient) -> None:
     os.environ["WASSER_EXTRA_OFFICIAL_SITES"] = str(official)
 
 
+# Per-command limits: one hung page or AI call must not hold the queue for hours.
+COMMAND_TIMEOUTS = {
+    "contacts": int(os.getenv("WASSER_TIMEOUT_CONTACTS", "300")),
+    "vet-companies": int(os.getenv("WASSER_TIMEOUT_VET", "900")),
+    "discover-brands": int(os.getenv("WASSER_TIMEOUT_DISCOVER_BRANDS", "900")),
+    "discover": int(os.getenv("WASSER_TIMEOUT_DISCOVER", "1500")),
+    "process-pending": int(os.getenv("WASSER_TIMEOUT_PROCESS", "1500")),
+    "publish": int(os.getenv("WASSER_TIMEOUT_PUBLISH", "600")),
+}
+CATALOG_LOCK = threading.Lock()
+
+
 def run_agent(args: list[str]) -> tuple[int, str]:
-    proc = subprocess.run([sys.executable, str(ROOT / "wasser_agent.py"), *args], cwd=ROOT,
-                          capture_output=True, text=True, timeout=JOB_TIMEOUT)
+    timeout = min(COMMAND_TIMEOUTS.get(args[0] if args else "", JOB_TIMEOUT), JOB_TIMEOUT)
+    try:
+        proc = subprocess.run([sys.executable, str(ROOT / "wasser_agent.py"), *args], cwd=ROOT,
+                              capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        out = error.stdout.decode() if isinstance(error.stdout, bytes) else (error.stdout or "")
+        return 124, f"{out}\nTimeout after {timeout} s: {' '.join(args[:3])}"
     return proc.returncode, (proc.stdout + ("\n" + proc.stderr if proc.stderr else ""))
 
 
@@ -126,26 +149,45 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
     print(f"job {job['id']}: {status}", flush=True)
 
 
+def worker_loop(client: WasserMarketApiClient, once: bool, max_jobs: int, name: str) -> None:
+    done = 0
+    while True:
+        if max_jobs and done >= max_jobs:
+            return
+        try:
+            job = client.post_json("agent/jobs/claim", {}).get("job")
+        except Exception as error:
+            print(f"[{name}] claim failed: {error}", flush=True)
+            job = None
+        if job:
+            try:
+                handle(client, job)
+            except Exception as error:  # a failed report must not kill the thread
+                print(f"[{name}] job {job.get('id')} crashed: {error}", flush=True)
+            done += 1
+            continue
+        if once:
+            return
+        time.sleep(POLL_SECONDS)
+
+
 def main() -> int:
     client = WasserMarketApiClient()
     once = "--once" in sys.argv
     max_jobs = int(sys.argv[sys.argv.index("--max-jobs") + 1]) if "--max-jobs" in sys.argv else 0
-    done = 0
-    while True:
-        if max_jobs and done >= max_jobs:
-            return 0
-        try:
-            job = client.post_json("agent/jobs/claim", {}).get("job")
-        except Exception as error:
-            print(f"claim failed: {error}", flush=True)
-            job = None
-        if job:
-            handle(client, job)
-            done += 1
-            continue
-        if once:
-            return 0
-        time.sleep(POLL_SECONDS)
+    # Several companies at once (different domains: the site never hands out two jobs of one source).
+    concurrency = max(1, int(os.getenv("WASSER_WORKER_CONCURRENCY", "1")))
+    if concurrency == 1:
+        worker_loop(client, once, max_jobs, "w1")
+        return 0
+    threads = [threading.Thread(target=worker_loop, args=(WasserMarketApiClient(), once, max_jobs, f"w{i + 1}"), daemon=True)
+               for i in range(concurrency)]
+    for index, thread in enumerate(threads):
+        thread.start()
+        time.sleep(2 * index)  # stagger the first claims
+    for thread in threads:
+        thread.join()
+    return 0
 
 
 if __name__ == "__main__":

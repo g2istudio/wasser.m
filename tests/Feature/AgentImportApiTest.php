@@ -254,4 +254,18 @@ class AgentImportApiTest extends TestCase
         \App\Models\CrawlJob::where('crawl_source_id', $source->id)->orderByDesc('id')->first()->update(['stats' => ['remaining' => 4], 'command' => ['process-pending', '--domain', 'https://alb.example']]);
         $this->assertSame('crawling', app(\App\Services\CompanyDiscovery::class)->progress($company->fresh()));
     }
+
+    public function test_parallel_workers_never_get_two_jobs_of_one_site(): void
+    {
+        $a = \App\Models\CrawlSource::create(['name' => 'A', 'kind' => 'domain', 'url' => 'https://a.example']);
+        $b = \App\Models\CrawlSource::create(['name' => 'B', 'kind' => 'domain', 'url' => 'https://b.example']);
+        \App\Models\CrawlJob::create(['crawl_source_id' => $a->id, 'status' => 'running', 'started_at' => now(), 'command' => ['discover', '--brand', 'A']]);
+        \App\Models\CrawlJob::create(['crawl_source_id' => $a->id, 'status' => 'queued', 'command' => ['contacts', '--domain', 'https://a.example']]);
+        $jobB = \App\Models\CrawlJob::create(['crawl_source_id' => $b->id, 'status' => 'queued', 'command' => ['discover', '--brand', 'B']]);
+        $this->assertSame($jobB->id, $this->send([], 'pw1', path: '/api/agent/jobs/claim')->json('job.id'));
+        $this->assertNull($this->send([], 'pw2', path: '/api/agent/jobs/claim')->json('job'));
+        // a job hung for hours does not block its site forever
+        \App\Models\CrawlJob::where('crawl_source_id', $a->id)->where('status', 'running')->update(['started_at' => now()->subHours(3)]);
+        $this->assertNotNull($this->send([], 'pw3', path: '/api/agent/jobs/claim')->json('job'));
+    }
 }

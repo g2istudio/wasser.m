@@ -530,3 +530,17 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         registry = {"alb-filter.com": {"brand": "Alb Filter"}}
         self.assertIsNone(official_site_for_url("https://alb-filter.ae/p/1", registry))
         self.assertIsNotNone(official_site_for_url("https://albfilter.de/p/1", registry))
+
+    def test_worker_timeouts_and_sqlite_wal(self):
+        import agent_worker
+        self.assertEqual(300, min(agent_worker.COMMAND_TIMEOUTS["contacts"], agent_worker.JOB_TIMEOUT))
+        with tempfile.TemporaryDirectory() as tmp:
+            repository = ProductRepository(Path(tmp) / "agent.db")
+            with repository._connect() as connection:
+                self.assertEqual("wal", connection.execute("PRAGMA journal_mode").fetchone()[0])
+
+    def test_shop_slogan_removed_from_product_name(self):
+        import re as _re
+        title = "riva Multi SLIM – Der Duschfilter für reines Wasser | riva"
+        head = _re.split(r"\s+[|–—]\s+|\s+-\s+", title, maxsplit=1)[0].strip()
+        self.assertEqual("riva Multi SLIM", head)

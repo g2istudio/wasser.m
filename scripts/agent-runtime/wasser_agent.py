@@ -228,7 +228,12 @@ async def process_pending(repository, meter, args) -> dict:
         # Classify discovered URLs (system vs. cartridge/accessory, duplicates) first.
         preflight = []
         requeued = repository.requeue_rate_limited()
-        candidates = prioritize_urls(repository.queued_urls(limit=max(args.limit * 20, 200), domain=getattr(args, "domain", None)))
+        queued = repository.queued_urls(limit=max(args.limit * 20, 200), domain=getattr(args, "domain", None))
+        candidates = prioritize_urls(queued)
+        # URLs that are never products (datasheets, policies, files) must leave the queue, otherwise
+        # "remaining" never reaches zero and follow-up jobs run idle (Burkhalter datenblaetter_*).
+        for url in set(queued) - set(candidates):
+            repository.update_queue_status(url, "SKIPPED", "Not a product path")
         throttled: set[str] = set()
         for url in candidates[: max(args.limit * 3, 20)]:
             host = urlsplit(url).netloc

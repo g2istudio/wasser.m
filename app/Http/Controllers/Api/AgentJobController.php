@@ -18,10 +18,19 @@ class AgentJobController extends Controller
             // Then the companies of the running discovery batch, then routine re-crawls of known brands.
             $batchSources = \App\Models\CompanyCandidate::where('status', 'crawling')->whereNotNull('crawl_source_id')->pluck('crawl_source_id')->all();
             $query = CrawlJob::where('status', 'queued');
+            // Parallel workers: never two jobs of one site at once (politeness per domain),
+            // and only one source-less job (company search, shared search API quota) at a time.
+            $runningSources = CrawlJob::where('status', 'running')->where('started_at', '>', now()->subHours(2))->whereNotNull('crawl_source_id')->pluck('crawl_source_id')->all();
+            if ($runningSources) {
+                $query->where(fn ($q) => $q->whereNull('crawl_source_id')->orWhereNotIn('crawl_source_id', $runningSources));
+            }
+            if (CrawlJob::where('status', 'running')->where('started_at', '>', now()->subHours(2))->whereNull('crawl_source_id')->exists()) {
+                $query->whereNotNull('crawl_source_id');
+            }
             $query->orderByRaw('CASE WHEN crawl_source_id IS NULL THEN 0 '
                 .($batchSources ? 'WHEN crawl_source_id IN ('.implode(',', array_map('intval', $batchSources)).') THEN 1 ' : '')
                 .'ELSE 2 END');
-            $job = $query->orderBy('id')->lockForUpdate()->first();
+            $job = $query->orderBy('id')->lock('for update skip locked')->first();
             $job?->update(['status' => 'running', 'started_at' => now()]);
 
             return $job;

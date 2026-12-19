@@ -504,8 +504,14 @@ class ProductRepository:
             return [dict(row) for row in connection.execute(query, tuple(params)).fetchall()]
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, factory=ClosingConnection)
+        # several worker threads/processes share this file: wait for locks instead of failing
+        connection = sqlite3.connect(self.path, factory=ClosingConnection, timeout=60)
         connection.row_factory = sqlite3.Row
+        try:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA busy_timeout=60000")
+        except sqlite3.DatabaseError:
+            pass
         return connection
 
     def save(self, record: ProductRecord) -> None:
