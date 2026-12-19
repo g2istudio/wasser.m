@@ -93,7 +93,7 @@ Issues: {json.dumps(issues, ensure_ascii=False)}
 
 Use only the fragments below. Evidence must be copied verbatim from them. Do not invent values.
 Every resolution and unmapped attribute must include the exact SOURCE URL printed above its evidence.
-If a conflict cannot be resolved from product/variant/market context, place it in unresolved_conflicts.
+If a conflict cannot be resolved from product/variant/market context, place it in unresolved_conflicts as "field: value A vs value B". A conflict means two different values for the same field; never list fields that are merely missing or not found.
 Unknown attributes must be preserved in unmapped_attributes; proposing a field does not change schema.
 
 FRAGMENTS:

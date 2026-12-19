@@ -142,7 +142,8 @@ NON_PRODUCT_PATH_TERMS = (
     "jobs", "privacy", "datenschutz", "policy", "policies", "terms", "agb", "impressum", "imprint", "cookie",
     "contact", "kontakt", "about", "ueber-uns", "uber-uns", "account", "login", "cart", "warenkorb",
     "checkout", "faq", "support", "download", "manual", "warranty", "garantie", "event", "recipe", "rezept",
-    "glossar", "lexikon", "wissen", "ratgeber", "journal", "stories",
+    "glossar", "lexikon", "wissen", "ratgeber", "journal", "stories", "datenblatt", "datenblaetter",
+    "datasheet", "referenzen", "referenz", "projekte", "projekt",
 )
 
 PRODUCT_HINT_TERMS = (
@@ -189,6 +190,10 @@ def _catalog_score(label: str, url: str) -> int:
         return -1
     score = sum(3 for term in CATALOG_TERMS if term in label.lower())
     score += sum(2 for term in CATALOG_PATH_TERMS if term in url.lower())
+    path = urlparse(url).path.lower()
+    # "/osmoseanlagen-1", "/umkehrosmoseanlagen": the path names a product class even if the menu label is an image
+    score += 2 if any(term in path for term in ("osmose", "wasserfilter", "filteranlage", "enthaert", "enthärt",
+                                                "produkte", "products", "anlagen", "systeme", "filter")) else 0
     if any(term in text for term in ("replacement", "accessories", "parts")):
         score -= 5
     return score
@@ -205,8 +210,11 @@ async def discover_catalogs(home_url: str, limit: int = 12) -> list[CatalogCandi
         anchors = await page.locator("a[href]").evaluate_all(
             "elements => elements.map(element => ({href: element.href, label: (element.innerText || element.getAttribute('aria-label') || '').trim()}))"
         )
+        final_url = page.url or home_url
         await browser.close()
 
+    # the brand domain may redirect to the shop (krusta → krusta-wasserfilter.de): links are on the final host
+    home_url = final_url
     host = urlparse(home_url).netloc.lower()
     by_url: dict[str, CatalogCandidate] = {}
     for anchor in anchors:
@@ -234,12 +242,32 @@ async def discover_catalogs(home_url: str, limit: int = 12) -> list[CatalogCandi
 async def discover_site_product_urls(home_url: str, catalog_limit: int = 12) -> tuple[list[CatalogCandidate], list[str]]:
     catalogs = await discover_catalogs(home_url, limit=catalog_limit)
     urls: set[str] = set()
+    catalog_urls = {catalog.url.rstrip("/") for catalog in catalogs}
     for catalog in catalogs:
         try:
             urls.update(await discover_product_urls(catalog.url))
         except Exception:
             continue  # one broken catalog page must not stop discovery
+    # Catalogs with sub-sections (HAWAKO /produkte/…): one more level below the sections found
+    if len(urls) < 8:
+        sections = [url for url in prioritize_urls(sorted(urls)) if not _canonical_product_url(url)
+                    and url.rstrip("/") not in catalog_urls][:8]
+        for section in sections:
+            try:
+                deeper = await discover_product_urls(section)
+            except Exception:
+                continue
+            urls.update(deeper)
+    # Product links straight on the home page or in the catalogs themselves (trinkklar /osmoseanlagen-1/infinity-basic/)
+    urls.update(url for url in catalog_urls if _looks_like_product_path(url))
     return catalogs, prioritize_urls(sorted(urls))
+
+
+def _looks_like_product_path(url: str) -> bool:
+    path = urlparse(url).path.strip("/").lower()
+    parts = [part for part in path.split("/") if part]
+    return len(parts) >= 2 and url_priority(url) in {0, 1} and any(
+        term in parts[0] for term in ("osmose", "filter", "anlagen", "produkt", "product", "shop", "wasser"))
 
 
 async def discover_product_urls(catalog_url: str) -> list[str]:
@@ -253,6 +281,10 @@ async def discover_product_urls(catalog_url: str) -> list[str]:
         hrefs = await page.locator("a[href]").evaluate_all(
             "elements => elements.map(element => element.href)"
         )
+        main_hrefs = await page.locator("main a[href], #content a[href], .content a[href], article a[href]").evaluate_all(
+            "elements => elements.map(element => element.href)"
+        )
+        catalog_url = page.url or catalog_url
         await browser.close()
 
     catalog_host = urlparse(catalog_url).netloc.lower()
@@ -284,6 +316,16 @@ async def discover_product_urls(catalog_url: str) -> list[str]:
             and not any(term in clean_path.lower() for term in NAVIGATION_EXCLUSIONS)
         ):
             fallback_urls.add(parsed._replace(query="", fragment="").geturl().rstrip("/"))
+    if not urls and not fallback_urls:
+        # products linked from the catalog body at another path (asana /umkehrosmoseanlagen → /produkt-x):
+        # water-related same-host links from the main content, never the menu
+        for href in main_hrefs:
+            url = urldefrag(urljoin(catalog_url, href))[0]
+            parsed = urlparse(url)
+            clean = parsed._replace(query="", fragment="").geturl().rstrip("/")
+            if parsed.netloc.lower() == catalog_host and clean != catalog_url.rstrip("/") and url_priority(clean) in {0, 1}:
+                fallback_urls.add(clean)
+        fallback_urls = set(sorted(fallback_urls)[:40])
     return sorted(urls or fallback_urls)
 
 

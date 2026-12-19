@@ -502,3 +502,17 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
                                     lookup=_lookup, keyword_text="Molekularmembran 600 GPD für Camping")
         self.assertEqual("Membrane Filtration", found[0])
         self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://riva.example/wasserwirbler", title="riva Wasserwirbler", visible_text="")))
+
+    def test_missing_fields_are_not_conflicts(self):
+        from crawler.worker import real_conflicts
+        missing = ["physical.dimensions_raw", "system.installation_type"]
+        details = ["physical.dimensions_raw", "system.installation_type", "performance.rated_capacity",
+                   "installation type not found on page", "performance.rated_capacity: 200 GPD vs 500 GPD"]
+        self.assertEqual(["performance.rated_capacity: 200 GPD vs 500 GPD"], real_conflicts(details, missing))
+
+    def test_discovery_paths(self):
+        from crawler.discovery import _looks_like_product_path, url_priority, _catalog_score
+        self.assertTrue(_looks_like_product_path("https://trinkklar.example/osmoseanlagen-1/infinity-basic"))
+        self.assertFalse(_looks_like_product_path("https://trinkklar.example/osmoseanlagen-1"))
+        self.assertIsNone(url_priority("https://burkhalter.example/datenblaetter_umkehrosmose_ro200"))
+        self.assertGreaterEqual(_catalog_score("", "https://asana.example/umkehrosmoseanlagen"), 2)

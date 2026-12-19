@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+import json
+import re
 import os
 
 from crawler.candidate_worker import (
@@ -217,6 +219,34 @@ async def _enrich_missing(repository, meter: RuntimeMeter | None, *, brand: str,
     meter.event("ENRICHMENT_COMPLETED", "enrichment", product_id,
                 {"sources": len(sources), "applied": applied, "issues": issues})
     return result, usage
+
+
+FIELD_PATH = re.compile(r"^[a-z_]+(\.[a-z_]+)+$")
+
+
+def real_conflicts(details: list, missing: list | tuple = ()) -> list:
+    """Only true conflicts (two different values for one field). The model sometimes lists merely
+    missing fields ("physical.dimensions_raw") as conflicts; those must not hold a product back."""
+    missing_set = {str(m).strip() for m in missing or ()}
+    result = []
+    for item in details or []:
+        if isinstance(item, str):
+            text = item.strip()
+            field = text.split(":", 1)[0].strip()
+            if not text or text in missing_set or field in missing_set and len(text) <= len(field) + 30 \
+                    or FIELD_PATH.match(text) or re.search(r"(?i)\b(missing|not found|not available|nicht gefunden|fehlt)\b", text):
+                continue
+            result.append(item)
+        elif isinstance(item, dict):
+            values = item.get("values") or item.get("candidates") or []
+            if isinstance(values, list):
+                distinct = {json.dumps(v.get("value") if isinstance(v, dict) else v, sort_keys=True, default=str) for v in values}
+                if len(distinct) < 2:
+                    continue
+            elif str(item.get("field") or "") in missing_set and not values:
+                continue
+            result.append(item)
+    return result
 
 
 async def process_url(
@@ -509,8 +539,10 @@ async def process_url(
                     semantic_issues.extend(
                         f"unmapped attribute: {item.original_name}" for item in product.unmapped_attributes[:20]
                     )
-            except BudgetExceeded:
-                raise
+            except BudgetExceeded as budget_error:
+                # AI budget of this job is spent: keep what the page itself proves instead of losing the page
+                if meter:
+                    meter.event("ENRICHMENT_SKIPPED_BUDGET", "enrichment", product_id, {"error": str(budget_error)})
             except Exception as enrichment_error:
                 if meter:
                     meter.event("ENRICHMENT_FAILED", "enrichment", product_id,
@@ -524,14 +556,12 @@ async def process_url(
             return WorkResult(url, "NEEDS_REVIEW", detail)
 
         persisted = persist_product_facts(repository, product_id, product, platform)
-        unresolved = bool(
-            semantic_result and semantic_result.get("unresolved_conflicts")
-            or enrichment_result and enrichment_result.get("unresolved_conflicts")
+        unresolved_details = real_conflicts(
+            list((semantic_result or {}).get("unresolved_conflicts") or [])
+            + list((enrichment_result or {}).get("unresolved_conflicts") or []),
+            publication.missing,
         )
-        unresolved_details = list(
-            (semantic_result or {}).get("unresolved_conflicts") or
-            (enrichment_result or {}).get("unresolved_conflicts") or []
-        )
+        unresolved = bool(unresolved_details)
         if unresolved_details:
             repository.audit(
                 meter.job_id if meter else None,
@@ -568,6 +598,10 @@ async def process_url(
             detail += f"; missing={','.join(publication.missing)}"
         repository.update_queue_status(url, "SAVED", detail)
         return WorkResult(url, "SAVED", detail)
+    except BudgetExceeded as error:
+        # not the page's fault: back to the queue for the next job
+        repository.update_queue_status(url, "QUEUED", f"Budget: {error}"[:1000])
+        raise
     except Exception as error:
         detail = f"{type(error).__name__}: {error}"
         repository.update_queue_status(url, "ERROR", detail[:1000])
