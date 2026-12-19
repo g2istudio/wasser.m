@@ -199,10 +199,15 @@ SERVICE_PAGE_SEGMENTS = {
     "assistenza", "azienda", "chi-siamo", "chisiamo", "contatti", "contatto", "carrello", "categorie", "categoria",
     "newsletter", "newsletter-modulo", "installazioni", "condizioni", "spedizioni", "privacy", "index",
     "qui-sommes-nous", "contactez-nous", "over-ons", "klantenservice", "panier", "carrito", "contacto",
-    "servicios", "services", "nuestros-productos", "productos", "our-products", "prodotti", "produits", "produkte",
-    "inicio", "home", "frequently", "work", "join", "technical-service", "trolley", "cart", "faq", "faqs",
+    "frequently", "work", "join", "technical-service", "trolley", "cart", "faq", "faqs",
     "cerca", "diventa", "ricerca", "concessionario", "concessionari", "rivenditori", "distributori", "lavora-con-noi",
 }
+
+
+# section names that only count as the LAST segment ("/nuestros-productos/" is a section,
+# "/nuestros-productos/descalcificadores/descalcificador-x" and "/portfolio/home-water-connect/" are products)
+SECTION_LAST_SEGMENTS = {"servicios", "services", "nuestros-productos", "productos", "our-products", "prodotti", "produits",
+                         "produkte", "inicio", "home"}
 
 
 def _looks_like_service_page(snapshot) -> bool:
@@ -210,6 +215,8 @@ def _looks_like_service_page(snapshot) -> bool:
     path = re.sub(r"https?://[^/]+", "", snapshot.url).split("?")[0].casefold()
     segments = [re.sub(r"\.(php|html?|aspx?)$", "", part) for part in path.split("/") if part]
     if any(seg in SERVICE_PAGE_SEGMENTS or seg.split("-")[0] in SERVICE_PAGE_SEGMENTS - {"index"} for seg in segments):
+        return True
+    if segments and segments[-1] in SECTION_LAST_SEGMENTS:
         return True
     head = (snapshot.title or "").split("|", 1)[0].split(" - ", 1)[0].strip().casefold()
     return head in {"chi siamo", "contatti", "contattaci", "assistenza", "azienda", "qui sommes-nous", "contact",

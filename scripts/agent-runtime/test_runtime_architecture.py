@@ -1164,3 +1164,12 @@ class WaveFixesTest(unittest.TestCase):
             open(path, "w").write(json.dumps([{"id": 1, "brand": "Bbagua", "name": "Bbagua EUR 35"}]))
             self.assertIsNotNone(find_existing_site_product("Bbagua", "EUR 35", path))
             self.assertIsNone(find_existing_site_product("Bbagua", "EUR 50", path))
+
+    def test_products_inside_sections_stay_products(self):
+        from crawler.candidate_worker import _looks_like_category
+        snap = lambda url, title: PageSnapshot(url=url, title=title, visible_text="")
+        for url, title in (("https://durlem.be/portfolio/home-water-connect/", "Home Water Connect"),
+                           ("https://depuralba.com/nuestros-productos/descalcificadores/descalcificador-depura-250/", "Descalcificador Depura 250"),
+                           ("https://depuralba.com/nuestros-productos/descalcificadores/descalcificador-mini-lcd/", "Descalcificador Mini LCD"),
+                           ("https://depuralba.com/nuestros-productos/descalcificadores/descalcificador-nssr-160/", "Descalcificador NSSR 160")):
+            self.assertFalse(_looks_like_category(snap(url, title)), url)
