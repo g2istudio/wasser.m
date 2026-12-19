@@ -166,14 +166,20 @@ class AgentProductImporter
                 }
             }
 
+            $unit = '(?:monat\w*|months?|mths?|mos?\.?|mon\.?)(?![a-zäöü])';
             if (preg_match('/lebensdauer|wechsel|standzeit|lifetime|lifespan|life\b|austausch|replace/iu', $name)
                 && preg_match('/filter|kartusche|membran|cartridge|membrane/iu', $text)
-                && preg_match_all('/(\d+(?:[.,]\d+)?)\s*(?:-\s*\d+\s*)?(monat|month|mon\.?\b)/iu', $value.' '.($u['unit'] ?? ''), $mm)) {
+                && preg_match_all('/(?:([A-Za-z0-9][A-Za-z0-9\-\/\.]*[A-Za-z0-9])\s*[:=]?\s*)?(\d+(?:[.,]\d+)?)\s*(?:-\s*\d+\s*)?'.$unit.'/iu', $value.' '.($u['unit'] ?? ''), $mm, PREG_SET_ORDER)) {
                 $label = preg_replace('/(lebensdauer|wechselintervall|standzeit|\(.*?\))/iu', '', $name);
-                $label = trim(preg_replace('/\b(wechsel|lifetime|lifespan|life|austausch|replacement|ersatz)\b/iu', '', $label), " :-–");
-                foreach ($mm[1] as $i => $months) {
-                    $lifetimes[] = ['name' => ($label !== '' && ! preg_match('/^filter$/iu', $label) ? $label : 'Ersatzfilter').(count($mm[1]) > 1 ? ' '.($i + 1) : ''),
-                        'lifetime_months' => (float) str_replace(',', '.', $months), 'source_url' => $url];
+                $label = trim(preg_replace('/\b(des|der|die|of|the|wechsel|lifetime|lifespan|life|austausch|replacement|ersatz)\b/iu', '', $label), " :-–");
+                $label = $label !== '' && ! preg_match('/^filters?$/iu', $label) ? $label : 'Ersatzfilter';
+                foreach ($mm as $i => $hit) {
+                    $code = $hit[1] ?? '';
+                    $isCode = $code !== '' && preg_match('/\d/', $code) && preg_match('/[A-Za-z]/', $code);
+                    $lifetimes[] = [
+                        'name' => $isCode ? $code : $label.(count($mm) > 1 ? ' '.($i + 1) : ''),
+                        'model_number' => $isCode ? $code : null,
+                        'lifetime_months' => (float) str_replace(',', '.', $hit[2]), 'source_url' => $url];
                 }
             }
         }

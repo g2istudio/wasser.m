@@ -11,6 +11,25 @@ import uuid
 from urllib.request import Request, urlopen
 
 
+VOLATILE_KEYS = {"checked_at", "fetched_at", "extracted_at", "retrieved_at", "generated_at",
+                 "updated_at", "created_at", "imported_at", "last_seen_at", "observed_at"}
+
+
+def _stable(value):
+    if isinstance(value, dict):
+        return {k: _stable(v) for k, v in sorted(value.items()) if k not in VOLATILE_KEYS}
+    if isinstance(value, list):
+        return [_stable(v) for v in value]
+    return value
+
+
+def content_hash(payload: dict) -> str:
+    """Hash of the card without check dates: same data = same key (replay), new data = new import."""
+    import hashlib
+    blob = json.dumps(_stable(payload), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
+
+
 class WasserMarketApiClient:
     def __init__(self, base_url: str | None = None, api_key: str | None = None,
                  api_secret: str | None = None):
@@ -54,7 +73,7 @@ class WasserMarketApiClient:
 
     def import_product(self, payload: dict, canonical_product_id: str, card_version: str) -> dict:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        key = f"{canonical_product_id}:{card_version}"
+        key = f"{canonical_product_id}:{card_version}:{content_hash(payload)}"
         request = Request(
             f"{self.base_url}/imports/products",
             data=body,

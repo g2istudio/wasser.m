@@ -63,7 +63,7 @@ class AgentImportApiTest extends TestCase
     {
         $card = $this->card() + ['unmapped_attributes' => [
             ['original_name' => 'Zertifizierungen', 'value' => 'NSF/ANSI 58 und 372', 'source_url' => 'https://acme.example/ro-500'],
-            ['original_name' => 'Filterlebensdauer', 'value' => '6 Monate / 24 Monate'],
+            ['original_name' => 'lebensdauer des filters', 'value' => 'G5P700-CF 6 Mths G5P700-RO 24 Mths'],
             ['original_name' => 'Farbe', 'value' => 'weiß'],
         ]];
         $this->send($card, 'acme:ro-500:unmapped')->assertCreated();
@@ -72,7 +72,7 @@ class AgentImportApiTest extends TestCase
         $names = array_column($product->certificates(), 'name');
         $this->assertContains('NSF/ANSI 58', $names);
         $this->assertContains('NSF/ANSI 372', $names);
-        $this->assertSame([6.0, 24.0], $product->replacementFilters()->orderBy('lifetime_months')->pluck('lifetime_months')->all());
+        $this->assertSame(['G5P700-CF' => 6.0, 'G5P700-RO' => 24.0], $product->replacementFilters()->orderBy('lifetime_months')->pluck('lifetime_months', 'name')->all());
     }
 
     public function test_bad_signature_and_stale_timestamp_are_rejected(): void
