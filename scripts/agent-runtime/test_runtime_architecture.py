@@ -338,3 +338,19 @@ class Batch1FixesRound2Test(unittest.TestCase):
             repository = ProductRepository(Path(tmp) / "agent.db")
             repository.enqueue_urls(["https://shop.visionaqua.de/p/1"], "seed")
             self.assertEqual(["https://shop.visionaqua.de/p/1"], repository.queued_urls(domain="https://vision-aqua.de"))
+
+
+class Batch1FixesRound3Test(unittest.TestCase):
+    def test_queue_scope_for_hyphenated_domains(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repository = ProductRepository(Path(tmp) / "agent.db")
+            repository.enqueue_urls(["https://alb-filter.com/p/1", "https://www.wm-aquatec.de/p/2", "https://h2-lourdes.com/p/3"], "seed")
+            self.assertEqual(["https://alb-filter.com/p/1"], repository.queued_urls(domain="https://alb-filter.com"))
+            self.assertEqual(["https://www.wm-aquatec.de/p/2"], repository.queued_urls(domain="wm-aquatec.de"))
+            self.assertEqual(["https://h2-lourdes.com/p/3"], repository.queued_urls(domain="https://www.h2-lourdes.com"))
+
+    def test_hose_and_connection_sets_for_softeners_are_accessories(self):
+        from crawler.candidate_worker import _looks_like_accessory
+        for title in ("NEU Abwasserschlauch Enthärtungsanlage", "Anschluss-Set 40 cm Schnellkupplung"):
+            self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x/p", title=title, visible_text="")), title)
+        self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://x/p", title="Trinkwasserfilter inkl. Anschluss-Set", visible_text="")))

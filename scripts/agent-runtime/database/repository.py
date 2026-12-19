@@ -692,9 +692,9 @@ class ProductRepository:
             labels = host.split(".")
             base = ".".join(labels[-3:]) if len(labels) >= 3 and labels[-2] in {"co", "com", "org", "net"} else ".".join(labels[-2:])
             token = base.split(".")[0].replace("-", "")
-            pattern = f"%{token[:4]}%" if len(token) >= 4 else f"%{base}%"
+            pattern = f"%{token}%" if len(token) >= 4 else f"%{base.replace('-', '')}%"
             rows = connection.execute(
-                "SELECT url FROM url_queue WHERE status='QUEUED' AND url LIKE ? ORDER BY id",
+                "SELECT url FROM url_queue WHERE status='QUEUED' AND REPLACE(url, '-', '') LIKE ? ORDER BY id",
                 (pattern,),
             ).fetchall()
         out = []

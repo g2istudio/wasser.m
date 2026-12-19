@@ -42,13 +42,13 @@ ACCESSORY_TITLE_URL_TERMS = (
     "weiteres jahr",
     "additional year",
     "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
-    "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset", "anschlussset",
+    "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
 )
 
 
-WORD_ACCESSORY = re.compile(r"(?:schlauch|schläuche|(?<![\w])hoses?)(?![\w])", re.I)
-SYSTEM_TITLE_WORDS = re.compile(r"(?i)trinkwasserfilter|wasserfilter|osmose|filtersystem|filteranlage|water filter|enthärtung")
+WORD_ACCESSORY = re.compile(r"(?:schlauch|schläuche|(?<![\w])hoses?|anschluss ?set|anschlussset|schnellkupplung)(?![\w])", re.I)
+SYSTEM_TITLE_WORDS = re.compile(r"(?i)trinkwasserfilter|wasserfilter|osmose|filtersystem|filteranlage|water filter")
 
 
 def _looks_like_accessory(snapshot) -> bool:
@@ -56,7 +56,8 @@ def _looks_like_accessory(snapshot) -> bool:
     if any(term in text for term in ACCESSORY_TITLE_URL_TERMS):
         return True
     # a hose on its own is an accessory; "Trinkwasserfilter … mit Schlauchanschluss" is a system
-    if WORD_ACCESSORY.search(text) and not SYSTEM_TITLE_WORDS.search(snapshot.title or ""):
+    title = (snapshot.title or "").casefold().replace("-", " ")
+    if WORD_ACCESSORY.search(text) and not SYSTEM_TITLE_WORDS.search(title):
         return True
     title = snapshot.title.casefold()
     # "… Filter für G2 Serie", "Filter for G3 series", "Filterset", "Kartusche"
