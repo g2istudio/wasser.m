@@ -23,7 +23,7 @@ def classify_technology(
     *,
     find_quote: QuoteFinder,
     lookup: Lookup,
-    visible_keywords: bool = False,
+    keyword_text: str | None = None,
 ) -> tuple[str, str] | None:
     quote = find_quote(
         scoped_text, "reverse osmosis", "umkehrosmose", "osmoseanlage", "RO membrane", "RO filtration"
@@ -69,9 +69,12 @@ def classify_technology(
             return value, quote
     # Pages with real product structured data (articles are already rejected) may name the
     # technology only in the body text.
-    if visible_keywords:
+    if keyword_text:
+        quote = find_quote(keyword_text, "Umkehrosmose", "Osmoseanlage", "Osmose-Anlage", "reverse osmosis")
+        if quote:
+            return "Reverse Osmosis", quote
         for value, terms in KEYWORD_TECHNOLOGIES:
-            quote = find_quote(visible_text, *terms)
+            quote = find_quote(keyword_text, *terms)
             if quote:
                 return value, quote
     return None

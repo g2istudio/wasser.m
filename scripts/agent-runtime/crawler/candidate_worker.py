@@ -48,7 +48,8 @@ ACCESSORY_TITLE_URL_TERMS = (
 
 
 WORD_ACCESSORY = re.compile(r"(?:schlauch|schläuche|(?<![\w])hoses?|anschluss ?set|anschlussset|schnellkupplung)(?![\w])", re.I)
-SYSTEM_TITLE_WORDS = re.compile(r"(?i)trinkwasserfilter|wasserfilter|osmose|filtersystem|filteranlage|water filter")
+SYSTEM_TITLE_WORDS = re.compile(r"(?i)trinkwasserfilter|wasserfilter|osmose|filtersystem|filteranlage|water filter|"
+                                r"kalkfilter|duschfilter|kombifilter|untertischfilter")
 
 
 def _looks_like_accessory(snapshot) -> bool:
@@ -57,7 +58,8 @@ def _looks_like_accessory(snapshot) -> bool:
         return True
     # a hose on its own is an accessory; "Trinkwasserfilter … mit Schlauchanschluss" is a system
     title = (snapshot.title or "").casefold().replace("-", " ")
-    if WORD_ACCESSORY.search(text) and not SYSTEM_TITLE_WORDS.search(title):
+    included = re.search(r"\bmit\s+[\w ]{0,20}?(schlauch|anschluss|kupplung)", title)
+    if WORD_ACCESSORY.search(text) and not SYSTEM_TITLE_WORDS.search(title) and not included:
         return True
     title = snapshot.title.casefold()
     # "… Filter für G2 Serie", "Filter for G3 series", "Filterset", "Kartusche"
@@ -219,6 +221,34 @@ def _is_navigation_word(value: str | None) -> bool:
     return bool(words) and all(w in GENERIC_MODEL_WORDS for w in words)
 
 
+def _strip_brand_prefix(text: str, brand: str | None) -> str:
+    text = re.sub(r"[®™©]", "", text)
+    text = re.sub(r"(?i)^the\s+", "", text).strip()
+    if brand:
+        text = re.sub(rf"(?i)^{re.escape(brand)}\s*", "", text).strip()
+    return re.split(r"\s+[|–—-]\s+|\s+\|", text, maxsplit=1)[0].strip()
+
+
+def _extend_family_word(value: str, brand: str | None, snapshot) -> str:
+    """A lone family word ("Multi", "ALVA") is extended by the words after it in the product name or
+    the page title ("Multi SLIM", "ALVA MEXLife"), so different products of one family don't merge."""
+    names = [_jsonld_product_name(snapshot) or "", (snapshot.title or "").split("|", 1)[0]]
+    for raw in names:
+        name = _strip_brand_prefix(raw, brand)
+        match = re.search(rf"(?i)(?<![\w-]){re.escape(value)}((?:\s+[\w.+-]+){{1,4}})", name)
+        if not match:
+            continue
+        tail = []
+        for word in match.group(1).split():
+            low = word.casefold()
+            if low in GENERIC_MODEL_WORDS or low in COMPANY_WORDS or low in {"mit", "with", "für", "for"}:
+                break
+            tail.append(word)
+        if tail:
+            return " ".join([value, *tail[:3]])
+    return value
+
+
 def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | None:
     """Normalize a model name: no trademark signs, no leading "The" or brand, code from parentheses,
     and a lone family word ("InterFlo") extended by the product name ("InterFlo QuadPro SST")."""
@@ -238,23 +268,7 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
         return code.group(1)
     value = re.sub(r"\s+", " ", value).strip(" -–|,")
     if snapshot is not None and value and " " not in value and not re.search(r"\d", value):
-        name = _jsonld_product_name(snapshot) or ""
-        name = re.sub(r"[®™©]", "", name)
-        name = re.sub(r"(?i)^the\s+", "", name).strip()
-        if brand:
-            name = re.sub(rf"(?i)^{re.escape(brand)}\s*", "", name).strip()
-        name = re.split(r"\s+[|–—-]\s+", name, maxsplit=1)[0].strip()
-        if name.casefold().startswith(value.casefold() + " ") and len(name.split()) <= 5:
-            value = name
-        else:
-            # "Duschfilter Multi Slim" for model "Multi": take the words after the family word,
-            # so different products of one family don't merge into one model.
-            match = re.search(rf"(?i)(?<![\w-]){re.escape(value)}((?:\s+[\w.+-]+){{1,3}})", name)
-            if match:
-                tail = [w for w in match.group(1).split() if w.casefold() not in GENERIC_MODEL_WORDS]
-                tail = tail[:3]
-                if tail and not any(w.casefold() in COMPANY_WORDS for w in tail):
-                    value = " ".join([value, *tail])
+        value = _extend_family_word(value, brand, snapshot)
     return value or None
 
 

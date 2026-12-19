@@ -9,7 +9,8 @@ from html import unescape
 
 CART_WORDS = re.compile(r"(?i)in den warenkorb|warenkorb legen|add to cart|ajouter au panier|aggiungi al carrello|"
                         r"añadir al carrito|in winkelwagen|jetzt kaufen|buy now|kaufen</")
-PRICE = re.compile(r"(\d{1,3}(?:[.\s]\d{3})*(?:,\d{2})|\d+(?:\.\d{2}))\s*(?:€|EUR)|(?:€|EUR)\s*(\d{1,3}(?:[.\s]\d{3})*(?:,\d{2})|\d+(?:\.\d{2}))")
+_NUM = r"(\d{1,3}(?:[.'’\s]\d{3})*(?:[.,]\d{2}|\.–|,-)|\d+(?:[.,]\d{2}))"
+PRICE = re.compile(_NUM + r"\s*(€|EUR|CHF|Fr\.)|(€|EUR|CHF|Fr\.)\s*" + _NUM)
 
 
 def _meta(html: str, prop: str) -> str | None:
@@ -39,7 +40,13 @@ def _price_number(text: str | None) -> float | None:
     value = text.strip().replace("\xa0", " ")
     if re.fullmatch(r"\d+(?:\.\d+)?", value):
         return float(value)
-    value = value.replace(" ", "").replace(".", "").replace(",", ".")
+    value = re.sub(r"[\s'’]", "", value).replace(".–", "").replace(",-", "")
+    if re.search(r",\d{2}$", value):
+        value = value.replace(".", "").replace(",", ".")
+    elif re.search(r"\.\d{2}$", value):
+        value = value.replace(",", "")
+    else:
+        value = value.replace(".", "").replace(",", "")
     try:
         return float(re.sub(r"[^\d.]", "", value))
     except ValueError:
@@ -47,10 +54,16 @@ def _price_number(text: str | None) -> float | None:
 
 
 def has_product_jsonld(json_ld: list[str]) -> bool:
-    return any(re.search(r'"@type"\s*:\s*\[?[^\]]*"Product"', raw or "") for raw in json_ld)
+    return any(re.search(r'"@type"\s*:\s*(?:\[[^\]]*)?"Product"', raw or "") for raw in json_ld)
 
 
-def synthesize_product_jsonld(html: str) -> str | None:
+def _currency(token: str | None) -> str | None:
+    if not token:
+        return None
+    return "EUR" if token in {"€", "EUR"} else "CHF"
+
+
+def synthesize_product_jsonld(html: str, url: str | None = None) -> str | None:
     if not html:
         return None
     microdata = re.search(r'itemtype=["\']https?://schema\.org/Product["\']', html, re.I)
@@ -58,17 +71,29 @@ def synthesize_product_jsonld(html: str) -> str | None:
     h1 = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.I | re.S)
     h1_text = unescape(re.sub(r"<[^>]+>", " ", h1.group(1))).strip() if h1 else ""
     h1_text = re.sub(r"\s+", " ", h1_text)
-    cart = bool(CART_WORDS.search(html))
-    if not (microdata or og_product or (cart and h1_text)):
+    # one product page has one or two cart buttons; a category page or a big "related" block has many
+    cart_count = len(CART_WORDS.findall(html))
+    cart = 1 <= cart_count <= 3
+    title_name = _meta(html, "og:title")
+    if not title_name:
+        t = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+        title_name = unescape(t.group(1)).strip() if t else ""
+    title_name = re.split(r"\s+[|–—-]\s+", title_name or "", maxsplit=1)[0].strip()
+    if not (microdata or og_product or (cart and (h1_text or title_name))):
         return None
 
-    name = (_itemprop(html, "name") if microdata else None) or _meta(html, "og:title") or h1_text
+    name = (_itemprop(html, "name") if microdata else None) or (_meta(html, "og:title") if og_product else None) \
+        or h1_text or title_name
     price = _price_number(_itemprop(html, "price") or _meta(html, "product:price:amount") or _meta(html, "og:price:amount"))
+    currency = _itemprop(html, "priceCurrency") or _meta(html, "product:price:currency")
     if price is None and (cart or og_product):
         body = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", html, flags=re.I | re.S)
         match = PRICE.search(unescape(re.sub(r"<[^>]+>", " ", body)))
-        price = _price_number(match.group(1) or match.group(2)) if match else None
-    currency = _itemprop(html, "priceCurrency") or _meta(html, "product:price:currency") or ("EUR" if price else None)
+        if match:
+            price = _price_number(match.group(1) or match.group(4))
+            currency = currency or _currency(match.group(2) or match.group(3))
+    if price is not None and not currency:
+        currency = "CHF" if re.search(r"\bCHF\b", html) or (url and re.search(r"\.ch(/|$)", url.split("?")[0])) else "EUR"
     image = (_itemprop(html, "image") if microdata else None) or _meta(html, "og:image")
     sku = _itemprop(html, "sku") or _itemprop(html, "mpn")
     brand = _itemprop(html, "brand") or _meta(html, "product:brand")
@@ -86,5 +111,5 @@ def synthesize_product_jsonld(html: str) -> str | None:
     if brand:
         node["brand"] = {"@type": "Brand", "name": brand[:80]}
     if price is not None:
-        node["offers"] = {"@type": "Offer", "price": price, "priceCurrency": currency or "EUR"}
+        node["offers"] = {"@type": "Offer", "price": price, "priceCurrency": currency}
     return json.dumps(node, ensure_ascii=False)

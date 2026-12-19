@@ -119,6 +119,17 @@ def detect_platform(html: str, headers: dict[str, str] | None = None) -> str:
     return "generic-jsonld"
 
 
+def _main_text(soup: BeautifulSoup) -> str:
+    """Page text without menus, header, footer and sidebars (a menu item "Enthärtungsanlage"
+    must not set the technology of a reverse osmosis product)."""
+    copy = BeautifulSoup(str(soup), "html.parser")
+    for node in copy.select("nav, header, footer, aside, script, style, noscript, [role=navigation], "
+                            ".menu, .navigation, .breadcrumb, .related, .upsells, .cross-sells"):
+        node.decompose()
+    main = copy.select_one("main, [role=main], article, .product, #content") or copy
+    return re.sub(r"\s+", " ", main.get_text(" ")).strip()
+
+
 def _walk_json(value: object) -> Iterable[dict]:
     if isinstance(value, dict):
         yield value
@@ -481,7 +492,7 @@ def extract_commerce_product(url: str, brand: str, model: str,
     technology = classify_technology(
         source, scoped_text, page_visible_text, page.snapshot.evidence_text, specs,
         find_quote=_find_quote, lookup=_lookup,
-        visible_keywords=node.get("_source") != "html",
+        keyword_text=_main_text(soup) if node.get("_source") != "html" else None,
     )
     technology_quote = technology[1] if technology and technology[0] == "Reverse Osmosis" else ""
     if technology:

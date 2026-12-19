@@ -412,17 +412,37 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
                             json_ld=['{"@graph":[{"@type":"Article"},{"@type":"WebPage"}]}'])
         self.assertTrue(_looks_like_article(post))
 
-    def test_body_keywords_allowed_for_real_products_and_family_models_split(self):
-        from crawler.candidate_worker import clean_model
+    def test_live_page_regressions(self):
+        import json
+        from crawler.candidate_worker import _looks_like_accessory, clean_model
+        from crawler.html_product import synthesize_product_jsonld
         from extractor.category_rules import classify_technology
-        from extractor.commerce_parser import _find_quote, _lookup
-        found = classify_technology("https://aquasafe.example/as5000ff", "AS5000FF Direktflussanlage", "Mit Aktivkohle Block.", "", {},
-                                    find_quote=_find_quote, lookup=_lookup, visible_keywords=True)
-        self.assertIsNotNone(found)
-        self.assertIn("Aktivkohle", found[1])
-        snap = PageSnapshot(url="https://riva.example/duschfilter-riva-multi-slim", title="Duschfilter riva Multi Slim", visible_text="",
-                            json_ld=['{"@type":"Product","name":"Duschfilter riva Multi Slim"}'])
-        self.assertEqual("Multi Slim", clean_model("Multi", "riva", snap))
-        snap2 = PageSnapshot(url="https://riva.example/multi", title="Untertisch-Trinkwasserfilter Multi", visible_text="",
-                             json_ld=['{"@type":"Product","name":"riva Untertisch-Trinkwasserfilter Multi"}'])
-        self.assertEqual("Multi", clean_model("Multi", "riva", snap2))
+        from extractor.commerce_parser import _find_quote, _lookup, _main_text
+        from bs4 import BeautifulSoup
+        # AQUASAFE: "Enthärtungsanlage" in the menu, "Umkehrosmose-Anlage" in the product text
+        soup = BeautifulSoup('<nav><a>Enthärtungsanlage</a></nav><main><h1>AS5000FF Direktflussanlage</h1>'
+                             '<p>Diese Umkehrosmose-Anlage arbeitet ohne Tank.</p></main><footer>Enthärter</footer>', "html.parser")
+        found = classify_technology("https://aquasafe.example/as5000ff", "AS5000FF Direktflussanlage", soup.get_text(" "), "", {},
+                                    find_quote=_find_quote, lookup=_lookup, keyword_text=_main_text(soup))
+        self.assertEqual("Reverse Osmosis", found[0])
+        # riva: generic JSON-LD name, real name in the title; glued brand "rivaALVA"
+        snap = PageSnapshot(url="https://riva.example/duschfilter-riva-multi-slim", title="riva Multi SLIM – Duschfilter", visible_text="",
+                            json_ld=['{"@type":"Product","name":"Duschfilter"}'])
+        self.assertEqual("Multi SLIM", clean_model("Multi", "riva", snap))
+        snap = PageSnapshot(url="https://riva.example/multi", title="riva Multi – Trinkwasserfilter Untertisch", visible_text="",
+                            json_ld=['{"@type":"Product","name":"Trinkwasserfilter Untertisch"}'])
+        self.assertEqual("Multi", clean_model("Multi", "riva", snap))
+        snap = PageSnapshot(url="https://riva.example/mexlife-kombifilter", title="rivaALVA MEXLife Trinkwasserfilter - riva", visible_text="",
+                            json_ld=['{"@type":"Product","name":"Trinkwasserfilter"}'])
+        self.assertEqual("ALVA MEXLife", clean_model("ALVA", "riva", snap))
+        self.assertFalse(_looks_like_accessory(PageSnapshot(
+            url="https://riva.example/kalkfilter-riva-mit-schlauchanschluss-set", title="Kalkfilter riva mit Schlauchanschluss-Set", visible_text="")))
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x.example/schlauch-set", title="Schlauch-Set 1/4 Zoll", visible_text="")))
+        # Swiss Water Systems: no h1, no microdata, og:type article, cart button, CHF price
+        html = ('<head><meta property="og:type" content="article"><meta property="og:title" content="Campingfilter 12 Volt SWS-CA-12 - Swiss Water Systems">'
+                '</head><body><div class="price">CHF 1\'290.00</div><button>In den Warenkorb</button></body>')
+        node = json.loads(synthesize_product_jsonld(html, "https://sws.example.ch/campingfilter"))
+        self.assertEqual("Campingfilter 12 Volt SWS-CA-12", node["name"])
+        self.assertEqual((1290.0, "CHF"), (node["offers"]["price"], node["offers"]["priceCurrency"]))
+        listing = "<title>Filter</title>" + "<button>In den Warenkorb</button>" * 12
+        self.assertIsNone(synthesize_product_jsonld(listing))

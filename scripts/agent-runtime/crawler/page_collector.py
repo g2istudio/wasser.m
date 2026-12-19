@@ -68,7 +68,7 @@ async def collect_page(url: str, max_visible_chars: int = 30_000) -> PageSnapsho
         text = "\n".join(line.strip() for line in text.splitlines() if line.strip())[:max_visible_chars]
         from crawler.html_product import has_product_jsonld, synthesize_product_jsonld
         if not has_product_jsonld(scripts):
-            synthetic = synthesize_product_jsonld(raw)
+            synthetic = synthesize_product_jsonld(raw, url)
             if synthetic:
                 scripts.append(synthetic)
         if len(text) >= 500 and (scripts or re.search(r"product|produkt|filter|osmos", text, re.I)):
@@ -131,7 +131,7 @@ async def collect_page(url: str, max_visible_chars: int = 30_000) -> PageSnapsho
         raw_browser = await page.content()
         from crawler.html_product import has_product_jsonld, synthesize_product_jsonld
         if not has_product_jsonld(json_ld):
-            synthetic = synthesize_product_jsonld(raw_browser)
+            synthetic = synthesize_product_jsonld(raw_browser, page.url)
             if synthetic:
                 json_ld.append(synthetic)
         snapshot = PageSnapshot(

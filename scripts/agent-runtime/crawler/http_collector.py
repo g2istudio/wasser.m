@@ -23,7 +23,7 @@ def collect_page_http(url: str, max_visible_chars: int = 30_000) -> PageSnapshot
     ]
     from crawler.html_product import has_product_jsonld, synthesize_product_jsonld
     if not has_product_jsonld(json_ld):
-        synthetic = synthesize_product_jsonld(response.text)
+        synthetic = synthesize_product_jsonld(response.text, str(response.url))
         if synthetic:
             json_ld.append(synthetic)
     for node in soup.select("script, style, noscript, svg"):
