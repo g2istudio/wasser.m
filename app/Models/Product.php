@@ -56,6 +56,19 @@ class Product extends Model
         return $this->hasMany(ProductDraft::class);
     }
 
+    /** "1.062 CHF", "299 €": the amount in this product's own currency. */
+    public function money(float|int|string|null $amount, int $decimals = 0): string
+    {
+        return number_format((float) $amount, $decimals, ',', '.').' '.self::currencySymbol($this->currency);
+    }
+
+    public static function currencySymbol(?string $currency): string
+    {
+        $code = strtoupper(trim((string) $currency));
+
+        return $code === '' || $code === 'EUR' ? '€' : (['GBP' => '£', 'USD' => '$'][$code] ?? $code);
+    }
+
     public function tco(array $assumptions = []): ?array
     {
         return \App\Support\Tco::for($this, $assumptions);
@@ -204,7 +217,7 @@ class Product extends Model
             'name' => $this->name,
             'cat' => $this->category?->name_en ?? $this->category_label ?? '—',
             'cat_de' => $this->category?->name_de,
-            'price' => $this->price ? number_format($this->price, 0, ',', '.').' €'.(($this->extra['price_excl_vat'] ?? false) ? ' zzgl. MwSt.' : '') : '—',
+            'price' => $this->price ? $this->money($this->price).(($this->extra['price_excl_vat'] ?? false) ? ' zzgl. MwSt.' : '') : '—',
             'priceValue' => $this->price,
             'features' => [],
             'image' => preg_match('#^https?://#', $this->photo()) ? $this->photo() : ltrim($this->photo(), '/'),

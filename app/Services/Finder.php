@@ -147,6 +147,7 @@ class Finder
             'category_de' => $p->category?->name_de,
             'category_en' => $p->category?->name_en,
             'price' => $p->price,
+            'currency' => strtoupper($p->currency ?: 'EUR'),
             'image' => $p->imageUrl(),
             'tco' => $card['tco'] ?? null,
             'score' => round($score, 1),

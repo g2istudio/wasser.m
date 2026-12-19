@@ -45,7 +45,7 @@ class VersusController extends Controller
         $cards = [$a->compareCard(), $b->compareCard()];
         foreach ([$a, $b] as $i => $p) {
             if ($p->price) {
-                $cards[$i]['price'] = number_format((float) $p->price, 0, ',', '.').' '.($p->currency === 'EUR' || ! $p->currency ? '€' : $p->currency);
+                $cards[$i]['price'] = $p->money($p->price).(($p->extra['price_excl_vat'] ?? false) ? ' zzgl. MwSt.' : '');
             }
             foreach ($cards[$i] as $k => $v) {
                 $cards[$i][$k] = is_string($v) ? (['Yes' => 'Ja', 'No' => 'Nein', 'Filter-dependent' => 'Filterabhängig'][$v] ?? $v) : $v;

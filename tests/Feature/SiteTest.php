@@ -214,4 +214,15 @@ class SiteTest extends TestCase
             ->assertSee('data-brand-country="belgium"', false)->assertSee('Belgien · 1 Modell');
         $this->get('/brands/durlem')->assertSee('Belgien')->assertSee('1 Wasseraufbereitungs-System mit');
     }
+
+    public function test_prices_keep_their_currency(): void
+    {
+        $p = \App\Models\Product::create(['slug' => 'osmodyn-duo', 'brand_name' => 'Osmodyn', 'name' => 'Duo', 'status' => 'published', 'price' => 1062, 'currency' => 'CHF']);
+        $this->assertSame('1.062 CHF', $p->compareCard()['price']);
+        $this->assertSame('1.062 CHF', $p->money(1062));
+        $p->update(['currency' => 'GBP', 'extra' => ['price_excl_vat' => true]]);
+        $this->assertSame('1.062 £ zzgl. MwSt.', $p->fresh()->compareCard()['price']);
+        $this->assertNull(\App\Support\Tco::for($p->fresh()));
+        $this->assertSame('€', \App\Models\Product::currencySymbol(null));
+    }
 }

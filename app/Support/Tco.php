@@ -23,7 +23,8 @@ class Tco
         $a = array_merge(self::DEFAULTS, $assumptions);
         $filters = $product->relationLoaded('replacementFilters') ? $product->replacementFilters : $product->replacementFilters()->get();
         $filterYear = $filters->map->costPerYear()->filter()->sum();
-        if ($product->price === null || $filterYear <= 0) {
+        // water and power costs are German euro prices: a CHF/USD/GBP price cannot be added to them
+        if ($product->price === null || $filterYear <= 0 || strtoupper($product->currency ?: 'EUR') !== 'EUR') {
             return null;
         }
 

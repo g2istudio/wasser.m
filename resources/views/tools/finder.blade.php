@@ -72,7 +72,7 @@
   document.getElementById('finderBack').addEventListener('click',()=>{if(step){step--;draw()}});
   function card(r){
     const img=r.image?`<img src="${esc(r.image)}" alt="${esc(r.brand+' '+r.name)}" loading="lazy">`:'';
-    const price=r.price?new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(r.price):t('Preis auf Anfrage','Price on request');
+    const price=r.price?new Intl.NumberFormat('de-DE',{style:'currency',currency:r.currency||'EUR',maximumFractionDigits:0}).format(r.price):t('Preis auf Anfrage','Price on request');
     return `<div class="finder-card">${img}<span class="wm-badge ok">${r.match}% ${t('passend','match')}</span><span class="wm-badge">${esc(t(r.category_de,r.category_en))}</span><h3><a href="${esc(r.url)}">${esc(r.brand)} ${esc(r.name)}</a></h3><div class="price">${price}</div>${r.tco?`<div class="wm-note">${t('5 Jahre gesamt','5 years total')}: ${esc(r.tco.total5y_label)} · ${esc(r.tco.per_liter_label)}</div>`:''}<ul class="why">${r.why.map(w=>`<li>✓ ${esc(t(w[0],w[1]))}</li>`).join('')}${r.minus.map(w=>`<li style="color:#a05a00">• ${esc(t(w[0],w[1]))}</li>`).join('')}</ul><a class="btn small" href="${esc(r.url)}">${t('Details','Details')}</a> <button type="button" class="btn small" data-compare="${esc(r.id)}">+ ${t('Vergleich','Compare')}</button></div>`;
   }
   function run(){
