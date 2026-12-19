@@ -12,7 +12,8 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 
-from crawler.discovery import discover_site_product_urls
+from crawler.candidate_worker import preflight_url
+from crawler.discovery import discover_site_product_urls, is_likely_system_url
 from crawler.official_sites import canonical_domain, load_official_registry, official_site_for_url
 from crawler.sitemap import discover_sitemap_product_urls
 from crawler.worker import process_url, run_batch
@@ -169,7 +170,15 @@ async def process_pending(repository, meter, args) -> dict:
             results.append(await process_url(repository, url, meter=meter, force=args.force))
             repository.update_job(meter.job_id, "RUNNING", url)
     else:
+        # Classify discovered URLs (system vs. cartridge/accessory, duplicates) first.
+        preflight = []
+        candidates = [u for u in repository.queued_urls(limit=max(args.limit * 10, 50)) if is_likely_system_url(u)]
+        for url in candidates[: max(args.limit * 3, 20)]:
+            meter.consume("http", "requests", 1, metadata={"url": url, "purpose": "preflight"})
+            preflight.append(preflight_url(repository, url, str(ROOT / "config" / "official_brand_domains.json")).__dict__)
         results = await run_batch(repository, min(args.limit, args.max_products), meter=meter, force=args.force)
+        return {"job_id": meter.job_id, "preflight": preflight, "results": [item.__dict__ for item in results],
+                "usage": repository.usage_totals(meter.job_id)}
     return {"job_id": meter.job_id, "results": [item.__dict__ for item in results],
             "usage": repository.usage_totals(meter.job_id)}
 

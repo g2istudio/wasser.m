@@ -34,6 +34,13 @@ def refresh_catalog(client: WasserMarketApiClient) -> None:
         raise RuntimeError("site catalog is not a list")
     target.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     os.environ["WASSER_MARKET_PRODUCTS_JSON"] = str(target)
+    with urlopen(f"{site}/data/brands.json", timeout=60) as response:
+        brands = json.load(response)
+    sites = [{"domain": b["website"], "brand": b["name"], "evidence_url": f"{site}/brands/{b.get('slug', '')}"}
+             for b in brands if isinstance(b, dict) and b.get("website") and b.get("name")]
+    official = target.parent / "official_sites.json"
+    official.write_text(json.dumps(sites, ensure_ascii=False), encoding="utf-8")
+    os.environ["WASSER_EXTRA_OFFICIAL_SITES"] = str(official)
 
 
 def run_agent(args: list[str]) -> tuple[int, str]:
@@ -46,26 +53,42 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
     command = [str(part) for part in job.get("command") or []]
     log: list[str] = []
     status, stats = "done", {}
+
+    def parsed(out: str) -> dict:
+        try:
+            value = json.loads(out[out.index("{"):])
+            return value if isinstance(value, dict) else {}
+        except ValueError:
+            return {}
+
     try:
         if not command or command[0] not in ALLOWED:
             raise RuntimeError(f"command not allowed: {command[:1]}")
         refresh_catalog(client)
         code, out = run_agent(command)
         log.append(f"$ {' '.join(command)}\n{out}")
-        if code == 0 and command[0] in {"discover", "discover-brands"}:
-            # Discovery only queues product URLs; extract them before publishing.
-            limit = os.getenv("WASSER_WORKER_PROCESS_LIMIT", "10")
-            code, out = run_agent(["process-pending", "--limit", limit])
-            log.append(f"$ process-pending --limit {limit}\n{out}")
+        stats["discovered"] = parsed(out).get("product_urls")
+        if code == 0 and command[0] in {"discover", "discover-brands", "process-pending"}:
+            if command[0] != "process-pending":
+                # Discovery only queues product URLs; classify and extract them before publishing.
+                limit = os.getenv("WASSER_WORKER_PROCESS_LIMIT", "10")
+                code, out = run_agent(["process-pending", "--limit", limit])
+                log.append(f"$ process-pending --limit {limit}\n{out}")
+            result = parsed(out)
+            pre = [item.get("status") for item in result.get("preflight", [])]
+            stats["preflight"] = {s: pre.count(s) for s in sorted(set(pre))}
+            stats["processed"] = len(result.get("results", []))
+            if code == 0 and pre and not stats["processed"] and pre.count("ERROR") == len(pre):
+                code = 1
+                log.append("All candidate pages failed in preflight.")
         if code != 0:
             status = "failed"
         else:
             code, out = run_agent(["publish", "--apply", "--transport", "api", "--limit", "50"])
             log.append(f"$ publish --apply --transport api\n{out}")
-            try:
-                stats = json.loads(out[out.index("{"):])
-            except ValueError:
-                stats = {}
+            published = parsed(out)
+            stats["published"] = len(published.get("products", []) or [])
+            stats["publish"] = {k: v for k, v in published.items() if k != "products"}
             if code != 0:
                 status = "failed"
     except Exception as error:  # report everything back to the admin

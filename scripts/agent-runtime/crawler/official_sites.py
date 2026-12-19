@@ -1,3 +1,4 @@
+import os
 import json
 from pathlib import Path
 from urllib.parse import urlparse
@@ -18,6 +19,14 @@ def load_official_registry(path: str | Path) -> dict[str, dict]:
         if not domain or not site.get("brand") or not site.get("evidence_url"):
             raise ValueError("Every official site needs domain, brand, and evidence_url")
         registry[domain] = site
+    # Brand websites maintained in the Wasser.Market admin (written by agent_worker.py).
+    extra = os.getenv("WASSER_EXTRA_OFFICIAL_SITES")
+    if extra and Path(extra).is_file():
+        for site in json.loads(Path(extra).read_text(encoding="utf-8")):
+            domain = canonical_domain(str(site.get("domain", "")))
+            if domain and site.get("brand") and domain not in registry:
+                registry[domain] = {"domain": domain, "brand": site["brand"],
+                                    "evidence_url": site.get("evidence_url") or f"https://{domain}/"}
     return registry
 
 
