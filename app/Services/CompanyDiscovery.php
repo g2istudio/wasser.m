@@ -112,6 +112,7 @@ class CompanyDiscovery
             $status = match (true) {
                 ! empty($hit['known']) || $known->has($domain) => 'existing',
                 $isBrand && ($nk = self::nameKey((string) ($vet['brand_name'] ?? ''))) && $knownNames->has($nk) => 'existing',
+                ! self::european($domain, (string) ($vet['country'] ?? '')) => 'rejected',
                 ! $vet || ($vet['kind'] ?? 'unknown') === 'unknown' => 'unvetted',
                 $isBrand => 'candidate',
                 default => 'rejected',
@@ -448,6 +449,21 @@ class CompanyDiscovery
             }
         }
         $batch->update(['notified_at' => now()]);
+    }
+
+    /** The portal covers European companies: a .mx shop or a seat in CN is out of scope. */
+    public static function european(string $domain, string $country = ''): bool
+    {
+        $europe = ['AT', 'BE', 'BG', 'CH', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GB', 'UK', 'GR', 'HR', 'HU', 'IE', 'IS', 'IT',
+            'LI', 'LT', 'LU', 'LV', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'];
+        $country = strtoupper(trim($country));
+        if (strlen($country) === 2 && ! in_array($country, $europe, true)) {
+            return false;
+        }
+        $tld = strtolower((string) Str::afterLast($domain, '.'));
+        $neutral = ['com', 'net', 'org', 'eu', 'io', 'co', 'info', 'shop', 'store', 'biz', 'example', 'test'];
+
+        return in_array($tld, $neutral, true) || in_array(strtoupper($tld), $europe, true);
     }
 
     /** "Krusta GmbH" and "KRUSTA" are one company. */

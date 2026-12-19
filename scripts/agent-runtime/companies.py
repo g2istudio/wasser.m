@@ -153,9 +153,29 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
         reason = f"own brand in markup: {bool(own)}, manufacturer wording: {maker}, brand name on page: {token_hits}x"
     else:
         kind, conf, reason = "unknown", 0.3, "not enough signals"
-    name = (own[0] if own else re.split(r"\s+[|–—:-]\s+", title or "")[0].strip()) or domain.split(".")[0].title()
+    name = own[0] if own else company_name(domain, title, html)
     return {"kind": kind, "sells_own_water_treatment_systems": kind in {"manufacturer", "brand"}, "brand_name": name[:80],
             "confidence": round(conf, 2), "reason": reason[:240], "method": "rules"}
+
+
+GENERIC_SITE_TITLES = re.compile(
+    r"(?i)^(home|startseite|accueil|inicio|willkommen|welcome|benvenuti|homepage)$|"
+    r"\b(depuratore|addolcitori?|osmosis|ósmosis|osmose|osmoseur|adoucisseurs?|wasserfilter|umkehrosmose|"
+    r"water|filtration|fabricante|manufacturer|industriali|commerciali|casa)\b")
+
+
+def company_name(domain: str, title: str = "", html: str = "") -> str:
+    """og:site_name, else the page title if it reads like a name, else the domain label ("Home",
+    "Depuratore acqua casa" or "Ósmosis Inversa" are page titles, not company names)."""
+    site = re.search(r'<meta[^>]+property=["\']og:site_name["\'][^>]+content=["\']([^"\']{2,60})', html or "", re.I) \
+        or re.search(r'<meta[^>]+content=["\']([^"\']{2,60})["\'][^>]+property=["\']og:site_name["\']', html or "", re.I)
+    if site and not GENERIC_SITE_TITLES.search(site.group(1).strip()):
+        return unescape(site.group(1).strip())
+    head = re.split(r"\s+[|–—:-]\s+", title or "")[0].strip()
+    if head and len(head.split()) <= 3 and not GENERIC_SITE_TITLES.search(head):
+        return head
+    label = domain.lower().removeprefix("www.").split(".")[0]
+    return " ".join(part.capitalize() for part in label.split("-") if part) or domain
 
 
 def vet_company(domain: str, title: str, description: str, gemini=None, known_brands: list[str] | None = None) -> dict:
@@ -190,6 +210,8 @@ def vet_company(domain: str, title: str, description: str, gemini=None, known_br
         text, _usage = gemini.generate_json(prompt, COMPANY_SCHEMA)
         result = json.loads(text)
         result["method"] = "gemini"
+        if not result.get("brand_name") or GENERIC_SITE_TITLES.search(str(result.get("brand_name"))):
+            result["brand_name"] = company_name(domain, title, html)
     except Exception as error:
         # e.g. "User location is not supported": fall back to rules instead of leaving the company unvetted
         if "location is not supported" in str(error).lower() or "403" in str(error):

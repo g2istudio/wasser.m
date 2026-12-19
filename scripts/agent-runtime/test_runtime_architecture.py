@@ -710,3 +710,16 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
             self.assertEqual("UV Disinfection", classify_technology(
                 "https://gewapur.example/gw300-kompakt-uv-wasserfilter-hr60", "GW300 Kompakt Osmose-Vorstufe", "", "", {},
                 find_quote=_find_quote, lookup=_lookup)[0])
+
+    def test_batch2_round3(self):
+        from companies import company_name
+        from crawler.candidate_worker import _looks_like_category
+        self.assertEqual("Addolcitori Northstar", company_name("addolcitori-northstar.it", "Home", ""))
+        self.assertEqual("Depursistemitalia", company_name("depursistemitalia.it", "Depuratore acqua casa", ""))
+        self.assertEqual("North Star", company_name("north-star.fr", "", '<meta property="og:site_name" content="North Star">'))
+        for url, title in (("https://north-star.fr/adoucisseurs-residentiels_1012173.html", "Adoucisseurs résidentiels"),
+                           ("https://eau-naturelle.example/osmoseur/", "Osmoseur"),
+                           ("https://boegli.example/entsalzungsanlagen/", "Entsalzungsanlage kaufen")):
+            self.assertTrue(_looks_like_category(PageSnapshot(url=url, title=title, visible_text="")), url)
+        self.assertFalse(_looks_like_category(PageSnapshot(url="https://north-star.fr/adoucisseur-d-eau-nsc-14l_1012891.html",
+                                                           title="Adoucisseur d'eau NSC 14L", visible_text="")))

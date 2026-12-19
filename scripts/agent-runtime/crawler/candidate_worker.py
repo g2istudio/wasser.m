@@ -184,7 +184,18 @@ def _looks_like_category(snapshot) -> bool:
     types = _jsonld_types(snapshot)
     if types & {"collectionpage", "itemlist", "offercatalog"} and "product" not in types:
         return True
+    last = path.rstrip("/").rsplit("/", 1)[-1]
+    last = re.sub(r"_\d+(\.html?)?$|\.html?$", "", last)
+    # "/osmoseur/", "/entsalzungsanlagen/", "adoucisseurs-residentiels_1012173.html": a product class, not a product
+    if re.fullmatch(r"(osmoseur|osmoseurs|adoucisseur|adoucisseurs|purificateurs?|osmoseanlagen?|umkehrosmoseanlagen|"
+                    r"entsalzungsanlagen?|wasserfilter|enthärtungsanlagen|enthaertungsanlagen|addolcitori|depuratori)"
+                    r"(-[a-z]+)?", last) and not re.search(r"\d", last):
+        return True
     title = snapshot.title.split("|", 1)[0].casefold()
+    # "Entsalzungsanlage kaufen": a shop's category headline
+    if "product" not in types and re.search(r"\b(kaufen|günstig kaufen|online kaufen|acheter|comprar)\s*$", title.strip()) \
+            and not re.search(r"\d", title):
+        return True
     # Plural headline without any product structured data: "Osmoseanlagen mit Leitungsanschluss"
     return "product" not in types and bool(re.match(r"^(osmoseanlagen|wasserfilter|umkehrosmoseanlagen|filteranlagen|wasserspender)\b", title))
 
@@ -391,6 +402,11 @@ def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
     model = clean_model(model, brand, snapshot)
     if _is_navigation_word(model):
         model = None
+    if model and re.fullmatch(r"(?i)\d+(\.html?)?", model.strip()):
+        model = None  # "1012173.HTML": a page id
+    if model and re.match(r"(?i)^(d-eau|d|l|de|du|la|le)-", model):
+        model = re.sub(r"(?i)^(d-eau|d|l|de|du|la|le)-", "", model)  # "D-EAU-NSC-14L" from adoucisseur-d-eau-nsc-14l
+        model = re.sub(r"^([A-Z]+)-(\d)", r"\1 \2", model)
     if not model:
         # last resort: a distinctive one-word product slug (/products/evodescale)
         slug = re.sub(r"https?://[^/]+", "", snapshot.url).rstrip("/").rsplit("/", 1)[-1]

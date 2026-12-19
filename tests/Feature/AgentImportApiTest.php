@@ -329,4 +329,16 @@ class AgentImportApiTest extends TestCase
         $this->assertSame(2, \App\Models\Product::count());
         $this->assertSame('', \App\Services\AgentProductImporter::urlKey('https://www.aqua-global.example/'));
     }
+
+    public function test_non_european_candidates_are_rejected(): void
+    {
+        $vet = ['kind' => 'manufacturer', 'sells_own_water_treatment_systems' => true, 'confidence' => 0.9];
+        app(\App\Services\CompanyDiscovery::class)->ingestCandidates([
+            ['domain' => 'agua-example.mx', 'vet' => $vet + ['brand_name' => 'Agua MX', 'country' => 'MX']],
+            ['domain' => 'xjyco.com', 'vet' => $vet + ['brand_name' => 'XJY', 'country' => 'CN']],
+            ['domain' => 'eau-example.fr', 'vet' => $vet + ['brand_name' => 'Eau', 'country' => 'FR']],
+        ], 'ALL', 'fr', 'q');
+        $this->assertSame(['agua-example.mx' => 'rejected', 'eau-example.fr' => 'candidate', 'xjyco.com' => 'rejected'],
+            \App\Models\CompanyCandidate::orderBy('domain')->pluck('status', 'domain')->all());
+    }
 }
