@@ -1034,7 +1034,7 @@ class SitemapDiscoveryFixesTest(unittest.TestCase):
                 raise OSError("404")
             return files[url].encode(), "text/xml"
         with mock.patch.object(sm, "_download", side_effect=fake):
-            return sm.discover_sitemap_product_urls_sync(home)
+            return sm.discover_sitemap_product_urls_sync(home, pages_fallback=True)
 
     def _urlset(self, *urls):
         return "<urlset xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'>" + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>"

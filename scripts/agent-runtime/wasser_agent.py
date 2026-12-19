@@ -187,6 +187,10 @@ async def discover_products(repository, meter, args) -> dict:
             if not found:
                 meter.consume("http", "requests", 1, metadata={"url": root, "purpose": "catalog"})
                 _, found = await discover_site_product_urls(root, catalog_limit=args.max_depth * 2)
+            if not found:
+                # no product URLs and no catalogue (eurofontanilla, aquasain): water pages from the sitemap
+                from crawler.sitemap import discover_sitemap_pages
+                found = await discover_sitemap_pages(root)
         except Exception as error:  # unreachable host, bad certificate, ...: try the next root
             root_errors.append({"root": root, "error": f"{type(error).__name__}: {error}"[:300]})
             continue

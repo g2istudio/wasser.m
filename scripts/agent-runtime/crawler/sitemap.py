@@ -73,7 +73,7 @@ def _robots_sitemaps(home_url: str) -> list[str]:
             for match in re.findall(r"(?im)^sitemap:\s*(\S+)", text)]
 
 
-def discover_sitemap_product_urls_sync(home_url: str, max_sitemaps: int = 30) -> list[str]:
+def discover_sitemap_product_urls_sync(home_url: str, max_sitemaps: int = 30, pages_fallback: bool = False) -> list[str]:
     """Read sitemap indexes recursively and return canonical product pages."""
     parsed = urlparse(home_url)
     origin = f"{parsed.scheme or 'https'}://{parsed.netloc}"
@@ -119,7 +119,7 @@ def discover_sitemap_product_urls_sync(home_url: str, max_sitemaps: int = 30) ->
                 canonical = urlparse(clean)._replace(query="").geturl().rstrip("/")
             if canonical and url_priority(canonical) is not None:
                 products.add(canonical)
-    if not products and pages:
+    if pages_fallback and not products and pages:
         # no product URLs at all: water-related pages are opened and judged by their content (Product JSON-LD,
         # system wording); class pages are rejected there
         return prioritize_urls(sorted(pages))[:40]
@@ -128,3 +128,8 @@ def discover_sitemap_product_urls_sync(home_url: str, max_sitemaps: int = 30) ->
 
 async def discover_sitemap_product_urls(home_url: str, max_sitemaps: int = 30) -> list[str]:
     return await asyncio.to_thread(discover_sitemap_product_urls_sync, home_url, max_sitemaps)
+
+
+async def discover_sitemap_pages(home_url: str, max_sitemaps: int = 30) -> list[str]:
+    """Water-related pages from the sitemap; used only when neither product URLs nor the catalogue found anything."""
+    return await asyncio.to_thread(discover_sitemap_product_urls_sync, home_url, max_sitemaps, True)
