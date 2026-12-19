@@ -206,6 +206,29 @@ def url_priority(url: str) -> int | None:
     return 2
 
 
+LANG_PREFIX = re.compile(r"^/([a-z]{2}(?:[-_][a-z]{2})?)(?=/)", re.I)
+LANGS = {"de", "en", "fr", "it", "es", "nl", "pt", "pl", "cs", "sk", "hu", "da", "sv", "fi", "no", "ro", "el", "ca", "eu"}
+
+
+def one_language(urls) -> list[str]:
+    """A shop in several languages (/en/…, /pt-pt/…, /es/…) gives every product once per language: keep one.
+    Pages without a language prefix (the shop's default language) win; else German, English, then the largest group."""
+    groups: dict[str, list[str]] = {}
+    for url in urls:
+        match = LANG_PREFIX.match(urlparse(url).path)
+        lang = match.group(1).lower().replace("_", "-") if match and match.group(1)[:2].lower() in LANGS else ""
+        groups.setdefault(lang, []).append(url)
+    if len(groups) <= 1:
+        return list(urls)
+    if groups.get("") and len(groups[""]) >= 3:
+        keep = ""
+    else:
+        prefixed = {k: v for k, v in groups.items() if k}
+        keep = next((k for pref in ("de", "en") for k in prefixed if k.split("-")[0] == pref),
+                    max(prefixed, key=lambda k: len(prefixed[k])))
+    return [url for url in urls if url in set(groups[keep]) or (keep and url in set(groups.get("", [])))]
+
+
 def prioritize_urls(urls) -> list[str]:
     ranked = [(url_priority(url), index, url) for index, url in enumerate(dict.fromkeys(urls))]
     return [url for rank, _, url in sorted(item for item in ranked if item[0] is not None)]

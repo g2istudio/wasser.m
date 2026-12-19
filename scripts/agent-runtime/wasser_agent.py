@@ -198,7 +198,8 @@ async def discover_products(repository, meter, args) -> dict:
             if not host.endswith("." + root_host) and _name_token(host) == _name_token(root_host) \
                     and add_official_alias(host, args.brand, root):
                 accepted_hosts.add(host)
-        found = [u for u in prioritize_urls(found)
+        from crawler.discovery import one_language
+        found = [u for u in one_language(prioritize_urls(found))
                  if any(urlsplit(u).netloc.lower().removeprefix("www.").endswith(h) for h in accepted_hosts)]
         accepted_for_root = []
         remaining = max(0, args.max_products - len(products))

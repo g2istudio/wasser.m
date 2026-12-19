@@ -329,6 +329,11 @@ class CompanyDiscovery
         $stats = (array) ($job->stats ?? []);
         $command = (array) ($job->command ?? []);
 
+        // Gemini out of credits: the agent falls back to rules; Agent live says so
+        $text = (string) $job->log.' '.json_encode($stats);
+        if (preg_match('/(prepayment credits are depleted|AI unavailable: [^"]*(402|depleted|quota|billing))/i', $text, $ai)) {
+            Cache::put('discovery.ai_blocked', mb_substr($ai[0], 0, 160).' ('.now()->format('d.m. H:i').' UTC)', now()->addHours(6));
+        }
         if (($command[0] ?? null) === 'discover-brands' && self::transientFailure($job)) {
             // no credits or rate limited: no new searches for six hours, the reason shows on Agent live
             preg_match('/[^\n]*(402|429|Payment Required|insufficient|credits|Too Many Requests)[^\n]*/i', (string) $job->log, $m);

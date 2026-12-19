@@ -73,6 +73,8 @@ ACCESSORY_TITLE_URL_TERMS = (
     "installationsservice", "testomat", "messgerät", "testgerät", "teststreifen", "trinkflasche", "flasche", "bottle", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
     "wechselpad", "wartungs set", "wartungsset", "austauschaktion", "anschluss set für", "anschlussset für", "travel anschluss", "wasserwirbler", "wirbler", "verwirbler", "reinigungsmittel", "aquastop", "wasserstop", "leckage", "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
     "nachfüllung", "nachfuellung", "nachfüllpack", "refill", "rechange", "ricambio", "ricambi", "recambio",
+    "onthardingszout", "harscleaner", "condenshoes", "filterpatroon", "filter patron", "keukenkraan", "manómetro",
+    "manometro", "kit acople", "siliphos", "regeneratiezout", "zoutblokken", "zouttabletten",
     "desinfektionslösung", "desinfektionsloesung", "mischbettharz", "ionenaustauscherharz", "regeneriersalz",
     "salztabletten", "calcite", "kg sack", "l sack", " sack ", "nachfüllharz", "filtermaterial", "filtermedium",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
@@ -118,7 +120,7 @@ def _looks_like_accessory(snapshot) -> bool:
             and not re.search(r"\b(mit|inkl|inklusive|with)\b", title_now):
         return True
     # spare parts named first ("Bypass", "Cabinet", "Portafiltro 10\"", "Wash Ball"), not "Adoucisseur … avec by-pass"
-    if re.match(r"\s*(by-?pass|cabinet|portafiltro|porta filtro|porte-?filtre|wash ?ball|vaso|bombola|cartuccia|"
+    if re.match(r"\s*(membraan|membrane|membrana|voorfilter|nafilter|zout|entrada|by-?pass|cabinet|portafiltro|porta filtro|porte-?filtre|wash ?ball|vaso|bombola|cartuccia|"
                 r"cartouche|valvola|vanne|tête de vanne|testata|resina|résine|resin|sale|sel|salt|tablet|pastiglie)\b",
                 title_now) and not SYSTEM_TITLE_WORDS.search(title_now.split(" ", 1)[-1] if " " in title_now else ""):
         return True
@@ -325,7 +327,9 @@ def _model_from_official_title(snapshot, brand: str | None, property_model: str 
         ro_model = re.match(r"(?i)^(RO\s*\d+(?:\s+[A-Z][A-Z0-9.+-]*)?)\b", before_dash)
         if ro_model:
             return re.sub(r"\s+", " ", ro_model.group(1)).upper()
-        first = re.match(r"([A-Za-z0-9][A-Za-z0-9.+-]*)\b", before_dash)
+        # "Kit O'Pure", "Pack Pur'O 5": the leading sales word is skipped, the apostrophe stays in the name
+        before_dash = re.sub(r"(?i)^((kit|pack|set|lot|bundle|combo|promo)\s+)+", "", before_dash).strip() or before_dash
+        first = re.match(r"([A-Za-z0-9][A-Za-z0-9.+'’-]*[A-Za-z0-9]|[A-Za-z0-9])", before_dash)
         if first and first.group(1).casefold() not in {
             "reverse", "umkehrosmose", "umkehrosmoseanlage", "osmoseanlage", "wasserfilter"
         }:
@@ -365,7 +369,7 @@ GENERIC_MODEL_WORDS = {
     "depuratore", "depuratori", "addolcitore", "addolcitori", "acqua", "filtro", "filtri", "osmosi", "inversa",
     "membrane", "membrana", "rechange", "ricambio", "waterfilter", "waterontharder",
     "filtre", "filtres", "fontaine", "fontaines", "carafe", "carafes", "purificateurs", "système", "systeme", "robinet",
-    "douche", "cartouche", "appareil", "station", "pichet", "gourde",
+    "douche", "cartouche", "appareil", "station", "pichet", "gourde", "kit", "pack", "lot", "bundle", "combo",
 }
 NAVIGATION_WORDS = {
     "start", "startseite", "home", "homepage", "partner", "shop", "produkte", "products", "product", "kontakt",
@@ -409,7 +413,7 @@ def _extend_family_word(value: str, brand: str | None, snapshot) -> str:
     names = [_jsonld_product_name(snapshot) or "", (snapshot.title or "").split("|", 1)[0]]
     for raw in names:
         name = _strip_brand_prefix(raw, brand)
-        match = re.search(rf"(?i)(?<![\w-]){re.escape(value)}((?:\s+[\w.+-]+){{1,4}})", name)
+        match = re.search(rf"(?i)(?<![\w-]){re.escape(value)}((?:\s+[\w.+'’-]+){{1,4}})", name)
         if not match:
             continue
         tail = []
@@ -590,6 +594,16 @@ def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
         if re.fullmatch(r"[a-z][a-z0-9]{4,24}", slug or "") and slug not in GENERIC_MODEL_WORDS \
                 and not _is_navigation_word(slug) and normalized_identity_part(slug) != normalized_identity_part(brand or ""):
             model = slug.capitalize()
+    if brand and model:
+        # "Naturewater by WilTec" + "Naturewater 50801": the brand's own words are not the model
+        for word in sorted({w for w in re.findall(r"[\wäöüß]+", brand) if len(w) >= 4}, key=len, reverse=True):
+            model = re.sub(rf"(?i)^{re.escape(word)}\s+", "", model).strip() or model
+    if model is None or re.fullmatch(r"\d{4,}", model or ""):
+        h1 = re.search(r"<h1\b[^>]*>(.*?)</h1>", snapshot.raw_content or "", re.I | re.S)
+        code = re.search(r"\b[A-Z]{2,}(?:-[A-Z0-9]+)*-[A-Z]*\d[A-Z0-9]*(?:-[A-Z0-9]+)*\b",
+                         unescape(re.sub(r"<[^>]+>", " ", h1.group(1))) if h1 else "")
+        if code:
+            model = code.group(0)  # WilTec article 50801 -> H1 "SOFT-C1", "NW-RO50-NP35"
     if not model:
         model = _model_from_slug(snapshot.url, brand)  # "adoucisseur-apic-zetes-22l" -> "Zetes 22L"
     elif not re.search(r"\d", model):
@@ -629,7 +643,8 @@ def _page_language(snapshot) -> str:
 FOREIGN_BRANDS = ("BWT", "Kinetico", "Culligan", "Grünbeck", "Gruenbeck", "Judo", "Brita", "ELGA", "PURELAB", "Hidro-Water",
                   "Hidrowater", "IPS", "Swiss Aqua Technologies", "Pentair", "Aquaphor", "EcoWater", "Atlas Filtri", "Everpure",
                   "3M", "Waterdrop", "Vontron", "Filmtec", "Osmio", "Kalyxx", "Water Pik", "Philips", "Laica", "Hydropure",
-                  "Robosoft", "CEASA", "Watermark", "Waterhome", "Aquatrol", "Cillit")
+                  "Robosoft", "CEASA", "Watermark", "Waterhome", "Aquatrol", "Cillit", "Ecosoft", "PWG", "AQV",
+                  "Aqualine", "EWO", "Puretap")
 BRAND_OWNERS = {"Everpure": ("Pentair",), "PURELAB": ("ELGA", "Veolia"), "ELGA": ("Veolia",), "Kalyxx": ("IPS",),
                 "Fleck": ("Pentair",), "Autotrol": ("Pentair",), "Filmtec": ("DuPont", "Dow")}
 VALVE_BRANDS = ("Autotrol", "Fleck", "Clack", "Canature", "Runxin")  # foreign only as the first word ("Autotrol 255")

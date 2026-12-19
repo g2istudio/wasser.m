@@ -11,6 +11,9 @@
     @endphp
 
     <div wire:poll.5s style="display:grid;gap:16px;">
+        @if($aiBlocked)
+            <div style="{{ $box }}border-color:#d97706;color:#d97706;">KI (Gemini) nicht verfügbar, Agent arbeitet nur mit Regeln: {{ $aiBlocked }}</div>
+        @endif
         @if($searchBlocked)
             <div style="{{ $box }}border-color:#dc2626;color:#dc2626;">Suche pausiert: {{ $searchBlocked }}</div>
         @endif

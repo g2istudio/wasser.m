@@ -227,7 +227,7 @@ def vet_company(domain: str, title: str, description: str, gemini=None, known_br
             result["brand_name"] = company_name(domain, title, html)
     except Exception as error:
         # e.g. "User location is not supported": fall back to rules instead of leaving the company unvetted
-        if "location is not supported" in str(error).lower() or "403" in str(error):
+        if any(m in str(error).lower() for m in ("location is not supported", "403", "402", "depleted", "quota", "billing")):
             _AI_BLOCKED = True  # do not try again for every company of this run
         result = rule_vet(domain, title, description, html, known_brands)
         result["reason"] = (result.get("reason", "") + f" (AI unavailable: {str(error)[:80]})")[:240]

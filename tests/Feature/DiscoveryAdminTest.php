@@ -81,6 +81,8 @@ class DiscoveryAdminTest extends TestCase
         $this->assertStringStartsWith('search paused', (string) $svc->keepSearching());
 
         $this->actingAs(User::factory()->create(['is_admin' => true]));
-        $this->get('/admin/agent-live')->assertOk()->assertSee('Suche pausiert');
+        $svc->afterJob(\App\Models\CrawlJob::create(['status' => 'done', 'finished_at' => now(), 'command' => ['vet-companies', '--domains', 'a.example'],
+            'log' => '429/402: Your prepayment credits are depleted']));
+        $this->get('/admin/agent-live')->assertOk()->assertSee('Suche pausiert')->assertSee('KI (Gemini) nicht verfügbar');
     }
 }

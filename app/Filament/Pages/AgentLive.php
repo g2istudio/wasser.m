@@ -103,6 +103,7 @@ class AgentLive extends Page
             'failedLastHour' => CrawlJob::where('status', 'failed')->where('finished_at', '>=', now()->subHour())->count(),
             'batchSize' => (int) config('wasser.discovery.batch_size'),
             'searchBlocked' => \App\Services\CompanyDiscovery::searchBlocked(),
+            'aiBlocked' => \Illuminate\Support\Facades\Cache::get('discovery.ai_blocked'),
         ];
     }
 }

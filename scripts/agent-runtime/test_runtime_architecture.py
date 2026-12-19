@@ -1001,3 +1001,25 @@ class Batch3DealerRound2Test(unittest.TestCase):
         self.assertIsNone(foreign_brand(snap("https://depuralba.com/p/plus", "Ósmosis inversa Plus"), "Depuralba"))
         for path in ("cerca-un-concessionario", "diventa-un-concessionario", "ricerca-e-sviluppo"):
             self.assertTrue(_looks_like_category(snap(f"https://www.ecowater.it/{path}", "Ecowater")), path)
+
+
+class Batch3Round3Test(unittest.TestCase):
+    def test_one_language_per_shop(self):
+        from crawler.discovery import one_language
+        urls = ["https://bbagua.com/en/p/a", "https://bbagua.com/en/p/b", "https://bbagua.com/pt-pt/p/a2", "https://bbagua.com/pt-pt/p/b2"]
+        self.assertEqual(urls[:2], one_language(urls))
+        mixed = ["https://x.es/p/a", "https://x.es/p/b", "https://x.es/p/c", "https://x.es/en/p/a", "https://x.es/fr/p/a"]
+        self.assertEqual(mixed[:3], one_language(mixed))
+        self.assertEqual(["https://x.de/p/a"], one_language(["https://x.de/p/a"]))
+
+    def test_names_with_apostrophes_kits_and_article_numbers(self):
+        from crawler.candidate_worker import _model_from_official_title, resolve_identity
+        snap = PageSnapshot(url="https://durlem.be/p/kit-opure", title="Kit O'Pure fontaine", visible_text="")
+        self.assertEqual("O'Pure", _model_from_official_title(snap, "Durlem", None))
+
+    def test_dutch_and_spanish_spare_parts(self):
+        from crawler.candidate_worker import _looks_like_accessory, foreign_brand
+        for title in ("Membraan 75 GPD", "Onthardingszout 25 kg", "Harscleaner 1 l", "Voorfilter sediment", "Kit acople manómetro",
+                      "Entrada 3/8", "Siliphos-Kartusche", "Keukenkraan RVS"):
+            self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x.nl/p/a", title=title, visible_text="")), title)
+        self.assertEqual("Ecosoft", foreign_brand(PageSnapshot(url="https://aqua-at-home.nl/p/e", title="Ecosoft RObust 1000", visible_text=""), "Aqua at Home"))
