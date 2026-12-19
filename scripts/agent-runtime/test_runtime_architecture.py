@@ -225,3 +225,17 @@ class CompanyDiscoveryHelpersTest(unittest.TestCase):
         self.assertTrue(looks_like_replacement_filter(snapshot))
         offer = filter_offer(snapshot, "AquaOne")
         self.assertEqual(("Ersatzfilter-Set RO 7", "FS-7", 49.9, 12), (offer["name"], offer["model_number"], offer["price"], offer["lifetime_months"]))
+
+
+class IdentityAndRegistryFixesTest(unittest.TestCase):
+    def test_subdomains_of_registered_brand_domains_are_official(self):
+        from crawler.official_sites import official_site_for_url
+        registry = {"philips.com": {"brand": "Philips"}}
+        self.assertEqual("Philips", official_site_for_url("https://usa.philips.com/p/1", registry)["brand"])
+        self.assertIsNone(official_site_for_url("https://philips.com.evil.example/p", registry))
+
+    def test_menu_words_are_not_models(self):
+        from crawler.candidate_worker import _is_navigation_word
+        self.assertTrue(_is_navigation_word("Start"))
+        self.assertTrue(_is_navigation_word("Partner"))
+        self.assertFalse(_is_navigation_word("Quella Life"))

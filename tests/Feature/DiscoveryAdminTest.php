@@ -29,6 +29,8 @@ class DiscoveryAdminTest extends TestCase
         $this->get('/admin/discovery-batches/'.$batch->id.'/edit')->assertOk()->assertSee('Partie freigeben');
         $this->get('/admin/company-candidates')->assertOk()->assertSee('shop.example');
         $this->get('/admin/brands/'.$brand->id.'/edit')->assertOk();
+        \App\Models\FilterOffer::create(['brand_id' => $brand->id, 'url_hash' => sha1('u'), 'url' => 'https://aquaone.example/f', 'name' => 'Set RO 7', 'pending_product_ids' => [1]]);
+        $this->get('/admin/filter-offers')->assertOk()->assertSee('Set RO 7');
 
         \Livewire\Livewire::test(\App\Filament\Resources\DiscoveryBatches\RelationManagers\CompaniesRelationManager::class,
             ['ownerRecord' => $batch, 'pageClass' => \App\Filament\Resources\DiscoveryBatches\Pages\EditDiscoveryBatch::class])

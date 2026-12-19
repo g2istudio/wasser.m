@@ -719,6 +719,11 @@ class ProductRepository:
             rows = connection.execute("SELECT payload FROM filter_offers WHERE status='NEW' LIMIT ?", (limit,)).fetchall()
         return [json.loads(row["payload"]) for row in rows]
 
+    def retry_filter_offers(self) -> int:
+        """Offers rejected by an older site version go out again with the next publish."""
+        with self._connect() as connection:
+            return connection.execute("UPDATE filter_offers SET status='NEW' WHERE status='ERROR'").rowcount
+
     def mark_filter_offer(self, url: str, status: str) -> None:
         with self._connect() as connection:
             connection.execute("UPDATE filter_offers SET status=?, updated_at=CURRENT_TIMESTAMP WHERE url=?", (status, url))

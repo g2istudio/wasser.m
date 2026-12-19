@@ -195,6 +195,16 @@ class AgentImportApiTest extends TestCase
         $this->get('/data/brands.json')->assertSee('AquaOne');
         $this->get('/products/aquaone-ro-7')->assertOk()->assertDontSee('vertrieb@aquaone.example')->assertDontSee('+49301234567');
 
+        // a filter for a published system waits for confirmation; numeric SKU is accepted
+        $this->send(['brand' => 'AquaOne', 'name' => 'Membran RO 7', 'url' => 'https://aquaone.example/p/membran', 'model_number' => 7001,
+            'text' => 'Ersatzmembran für RO 7'], 'f2', path: '/api/imports/filters')->assertOk()->assertJson(['matched_products' => 0]);
+        $offer = \App\Models\FilterOffer::where('name', 'Membran RO 7')->firstOrFail();
+        $this->assertSame([$ro7->id], $offer->pending_product_ids);
+        $this->assertSame('7001', $offer->model_number);
+        $this->assertSame(1, $ro7->replacementFilters()->count());
+        app(\App\Services\FilterMatcher::class)->confirmPending($offer);
+        $this->assertSame(2, $ro7->replacementFilters()->count());
+
         // next tick opens batch 2
         $this->artisan('wasser:discovery')->assertSuccessful();
         $this->assertSame(2, \App\Models\DiscoveryBatch::max('number'));

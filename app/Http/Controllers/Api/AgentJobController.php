@@ -14,7 +14,9 @@ class AgentJobController extends Controller
     public function claim(): JsonResponse
     {
         $job = DB::transaction(function () {
-            $job = CrawlJob::where('status', 'queued')->orderBy('id')->lockForUpdate()->first();
+            // Company searches (no source) go first so new candidates do not wait behind long brand crawls.
+            $job = CrawlJob::where('status', 'queued')->orderByRaw('CASE WHEN crawl_source_id IS NULL THEN 0 ELSE 1 END')
+                ->orderBy('id')->lockForUpdate()->first();
             $job?->update(['status' => 'running', 'started_at' => now()]);
 
             return $job;

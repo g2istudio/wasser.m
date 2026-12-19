@@ -301,7 +301,11 @@ def publish(args) -> dict:
             published.append({"canonical_product_id": product_id, "response": response})
         filters = []
         if args.apply:
+            if getattr(args, "retry_filters", False):
+                repository.retry_filter_offers()
             for offer in repository.new_filter_offers(100):
+                if offer.get("model_number") is not None:
+                    offer["model_number"] = str(offer["model_number"])
                 try:
                     response = client.post_json("/imports/filters", offer)
                     repository.mark_filter_offer(offer["url"], "SENT")
@@ -400,6 +404,7 @@ def parser() -> argparse.ArgumentParser:
     pub = sub.add_parser("publish")
     pub.add_argument("--status", choices=["PUBLISH_READY"], default="PUBLISH_READY")
     pub.add_argument("--limit", type=int, default=10)
+    pub.add_argument("--retry-filters", action="store_true", help="send filter offers in ERROR state again")
     pub.add_argument("--brand")
     pub.add_argument("--model")
     pub.add_argument("--apply", action="store_true")

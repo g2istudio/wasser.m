@@ -11,7 +11,7 @@ class FilterOffer extends Model
 
     protected function casts(): array
     {
-        return ['price' => 'float', 'lifetime_months' => 'float'];
+        return ['price' => 'float', 'lifetime_months' => 'float', 'pending_product_ids' => 'array'];
     }
 
     public function brand(): BelongsTo

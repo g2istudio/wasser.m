@@ -12,6 +12,9 @@ class FilterImportController extends Controller
 {
     public function store(Request $request, FilterMatcher $matcher): JsonResponse
     {
+        if (is_numeric($request->input('model_number'))) {
+            $request->merge(['model_number' => (string) $request->input('model_number')]);
+        }
         $data = $request->validate([
             'brand' => ['required', 'string', 'max:255'],
             'name' => ['required', 'string', 'max:500'],

@@ -164,12 +164,25 @@ def _canonical_official_brand(url: str, extracted: str | None, registry: dict[st
 
 
 
+NAVIGATION_WORDS = {
+    "start", "startseite", "home", "homepage", "partner", "shop", "produkte", "products", "product", "kontakt",
+    "contact", "about", "service", "news", "blog", "menu", "menü", "account", "login", "anmelden", "suche", "search",
+    "warenkorb", "cart", "angebote", "sale", "neu", "new", "accueil", "inicio", "home page", "willkommen", "welcome",
+}
+
+
+def _is_navigation_word(value: str | None) -> bool:
+    return bool(value) and value.strip().casefold() in NAVIGATION_WORDS
+
+
 def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
     """Brand and model from a product page; shared by preflight and extraction."""
     brand, model = identify_snapshot(snapshot)
     brand = _canonical_official_brand(snapshot.url, brand, registry)
     model = _model_from_visible_properties(snapshot) or model
     model = _model_from_official_title(snapshot, brand, model)
+    if _is_navigation_word(model):
+        model = None  # a menu item ("Start", "Partner"), not a model
     if not model or not re.search(r"\d", model):
         code = _model_code(snapshot)
         name = _jsonld_product_name(snapshot)
@@ -178,8 +191,11 @@ def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
         name = re.split(r"\s+[|–—-]\s+", name or "", maxsplit=1)[0].strip()
         if code:
             model = code
-        elif name and len(name.split()) <= 6 and normalized_identity_part(name) != normalized_identity_part(brand or ""):
+        elif name and len(name.split()) <= 6 and normalized_identity_part(name) != normalized_identity_part(brand or "") \
+                and not _is_navigation_word(name):
             model = name
+    if _is_navigation_word(model):
+        model = None
     return brand, model
 
 

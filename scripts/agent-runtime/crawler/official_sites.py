@@ -32,4 +32,12 @@ def load_official_registry(path: str | Path) -> dict[str, dict]:
 
 def official_site_for_url(url: str, registry: dict[str, dict]) -> dict | None:
     domain = canonical_domain(url)
-    return registry.get(domain)
+    if domain in registry:
+        return registry[domain]
+    # Sub-domains of a registered brand domain (usa.philips.com, water.viomi.com) belong to the brand.
+    labels = domain.split(".")
+    for start in range(1, len(labels) - 1):
+        parent = ".".join(labels[start:])
+        if parent in registry and len(labels[start:]) >= 2 and labels[start] not in {"co", "com", "org", "net"}:
+            return registry[parent]
+    return None

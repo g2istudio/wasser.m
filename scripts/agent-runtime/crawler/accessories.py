@@ -63,7 +63,7 @@ def filter_offer(snapshot, brand: str | None) -> dict | None:
         "brand": brand,
         "name": name[:250],
         "url": snapshot.url,
-        "model_number": (product.get("sku") or product.get("mpn") or None),
+        "model_number": str(product.get("sku") or product.get("mpn") or "").strip()[:250] or None,
         "price": price,
         "currency": offers.get("priceCurrency") or "EUR",
         "lifetime_months": lifetime,
