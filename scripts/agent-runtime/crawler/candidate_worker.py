@@ -41,15 +41,22 @@ ACCESSORY_TITLE_URL_TERMS = (
     "ersatzfilter",
     "weiteres jahr",
     "additional year",
-    "schlauch", "hose", "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
+    "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
     "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset", "anschlussset",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
 )
 
 
+WORD_ACCESSORY = re.compile(r"(?:schlauch|schläuche|(?<![\w])hoses?)(?![\w])", re.I)
+SYSTEM_TITLE_WORDS = re.compile(r"(?i)trinkwasserfilter|wasserfilter|osmose|filtersystem|filteranlage|water filter|enthärtung")
+
+
 def _looks_like_accessory(snapshot) -> bool:
     text = f"{snapshot.title} {snapshot.url}".casefold().replace("-", " ")
     if any(term in text for term in ACCESSORY_TITLE_URL_TERMS):
+        return True
+    # a hose on its own is an accessory; "Trinkwasserfilter … mit Schlauchanschluss" is a system
+    if WORD_ACCESSORY.search(text) and not SYSTEM_TITLE_WORDS.search(snapshot.title or ""):
         return True
     title = snapshot.title.casefold()
     # "… Filter für G2 Serie", "Filter for G3 series", "Filterset", "Kartusche"
@@ -173,6 +180,8 @@ GENERIC_MODEL_WORDS = {
     "osmoseanlage", "umkehrosmoseanlage", "umkehrosmose", "osmose", "water", "filtration", "drinking", "under", "sink",
     "countertop", "reverse", "osmosis", "softener", "enthärtungsanlage", "wasserenthärter", "aktivkohle", "kohle",
     "für", "mit", "and", "und", "the", "for", "küche", "kitchen", "set", "komplett", "komplettset", "trinkwasser",
+    "duschfilter", "dusche", "shower", "wohnmobil", "camping", "caravan", "boot", "zubehör", "accessories", "kalkfilter",
+    "wasserfilter", "wohnwagen", "reise", "travel", "outdoor",
 }
 NAVIGATION_WORDS = {
     "start", "startseite", "home", "homepage", "partner", "shop", "produkte", "products", "product", "kontakt",
@@ -202,7 +211,8 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
     if not model:
         return model
     from urllib.parse import unquote
-    value = re.sub(r"[®™©]", "", unquote(model)).strip()
+    value = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), unquote(model))
+    value = re.sub(r"[®™©]", "", value).strip()
     value = re.sub(r"(?i)\bc2ae\b|\be284a2\b", "", value).strip()
     value = re.sub(r"(?i)^the\s+", "", value)
     if brand:

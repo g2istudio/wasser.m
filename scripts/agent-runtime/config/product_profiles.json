@@ -2,60 +2,153 @@
   "profiles": [
     {
       "name": "reverse_osmosis",
-      "terms": ["reverse osmosis", "umkehrosmose", " ro "],
+      "terms": [
+        "reverse osmosis",
+        "umkehrosmose",
+        " ro "
+      ],
       "required": [
-        ["system.installation_type"],
-        ["filtration.advertised_stage_count"],
-        ["performance.rated_capacity_gpd", "performance.dispensing_flow_lpm"]
+        [
+          "system.installation_type"
+        ],
+        [
+          "filtration.advertised_stage_count"
+        ],
+        [
+          "performance.rated_capacity_gpd",
+          "performance.dispensing_flow_lpm"
+        ]
       ],
       "minimum_publishable_evidence_fields": 4
     },
     {
       "name": "water_softener",
-      "terms": ["water soft", "ion exchange"],
-      "required": [["system.installation_type"]],
+      "terms": [
+        "water soft",
+        "ion exchange"
+      ],
+      "required": [
+        [
+          "system.installation_type"
+        ]
+      ],
       "minimum_publishable_evidence_fields": 2
     },
     {
       "name": "water_dispenser",
-      "terms": ["water dispenser"],
-      "required": [["system.installation_type"]],
+      "terms": [
+        "water dispenser"
+      ],
+      "required": [
+        [
+          "system.installation_type"
+        ]
+      ],
       "minimum_publishable_evidence_fields": 2
     },
     {
       "name": "water_filtration",
-      "terms": ["water filtration"],
+      "terms": [
+        "water filtration"
+      ],
       "required": [
-        ["system.installation_type"],
-        ["filtration.advertised_stage_count"]
+        [
+          "system.installation_type"
+        ],
+        [
+          "filtration.advertised_stage_count"
+        ]
       ],
       "minimum_publishable_evidence_fields": 2
     },
     {
       "name": "whole_house",
-      "terms": ["whole house"],
+      "terms": [
+        "whole house"
+      ],
       "required": [
-        ["system.installation_type"],
-        ["filtration.advertised_stage_count"],
-        ["performance.dispensing_flow_lpm"]
+        [
+          "system.installation_type"
+        ],
+        [
+          "filtration.advertised_stage_count"
+        ],
+        [
+          "performance.dispensing_flow_lpm"
+        ]
       ],
       "minimum_publishable_evidence_fields": 4
     },
     {
       "name": "under_sink",
-      "terms": ["under sink", "undersink"],
+      "terms": [
+        "under sink",
+        "undersink"
+      ],
       "required": [
-        ["system.installation_type"],
-        ["filtration.advertised_stage_count"]
+        [
+          "system.installation_type"
+        ],
+        [
+          "filtration.advertised_stage_count"
+        ]
       ],
       "minimum_publishable_evidence_fields": 4
+    },
+    {
+      "name": "activated_carbon",
+      "terms": [
+        "activated carbon",
+        "aktivkohle",
+        "carbon block",
+        "kohleblock"
+      ],
+      "required": [
+        [
+          "system.installation_type"
+        ]
+      ],
+      "minimum_publishable_evidence_fields": 2
+    },
+    {
+      "name": "ultrafiltration",
+      "terms": [
+        "ultrafiltration",
+        "hohlfaser",
+        "hollow fib"
+      ],
+      "required": [
+        [
+          "system.installation_type"
+        ]
+      ],
+      "minimum_publishable_evidence_fields": 2
+    },
+    {
+      "name": "uv_disinfection",
+      "terms": [
+        "uv disinfection",
+        "uv-c",
+        "uv-entkeimung",
+        "uv steril"
+      ],
+      "required": [
+        [
+          "system.installation_type"
+        ]
+      ],
+      "minimum_publishable_evidence_fields": 2
     },
     {
       "name": "generic_system",
       "terms": [],
       "required": [
-        ["system.installation_type"],
-        ["filtration.advertised_stage_count"]
+        [
+          "system.installation_type"
+        ],
+        [
+          "filtration.advertised_stage_count"
+        ]
       ],
       "minimum_publishable_evidence_fields": 4
     }

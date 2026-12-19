@@ -308,3 +308,33 @@ class Batch1FixesTest(unittest.TestCase):
         from crawler.candidate_worker import _looks_like_accessory
         for title in ("AQUASAFE Ablaufschlauch 2 m", "Geschenkgutschein 50 €"):
             self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x/p", title=title, visible_text="")), title)
+
+
+class Batch1FixesRound2Test(unittest.TestCase):
+    def test_carbon_filters_get_a_real_profile(self):
+        from extractor.taxonomy import profile_for
+        from models.product import WaterFilterProduct
+        product = WaterFilterProduct()
+        product.identity.product_name = ProductValue(value="Alb Filter Active Untertisch")
+        product.system.technology = ProductValue(value="Activated Carbon Filtration")
+        self.assertEqual("activated_carbon", profile_for(product)["name"])
+
+    def test_hose_connection_systems_are_not_accessories(self):
+        from crawler.candidate_worker import _looks_like_accessory
+        system = PageSnapshot(url="https://riva.example/riva-trinkwasserfilter-multi-inkl-flexiblem-schlauchanschluss-set",
+                              title="riva Trinkwasserfilter Multi inkl. flexiblem Schlauchanschluss-Set", visible_text="")
+        self.assertFalse(_looks_like_accessory(system))
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x/p/schlauch-2m", title="Schlauch 2 m", visible_text="")))
+        self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://x/p/those", title="Those who filter", visible_text="")))
+
+    def test_more_generic_names_and_escapes(self):
+        from crawler.candidate_worker import _is_navigation_word, clean_model
+        for bad in ("Duschfilter", "Wasserfilter Wohnmobil", "Zubehör"):
+            self.assertTrue(_is_navigation_word(bad), bad)
+        self.assertEqual("Zubehör", clean_model("Zubeh\\u00f6r", None))
+
+    def test_queue_scope_ignores_hyphens(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repository = ProductRepository(Path(tmp) / "agent.db")
+            repository.enqueue_urls(["https://shop.visionaqua.de/p/1"], "seed")
+            self.assertEqual(["https://shop.visionaqua.de/p/1"], repository.queued_urls(domain="https://vision-aqua.de"))

@@ -691,8 +691,8 @@ class ProductRepository:
             host = domain.split("://", 1)[-1].split("/", 1)[0].lower().removeprefix("www.")
             labels = host.split(".")
             base = ".".join(labels[-3:]) if len(labels) >= 3 and labels[-2] in {"co", "com", "org", "net"} else ".".join(labels[-2:])
-            token = base.split(".")[0]
-            pattern = f"%{token}%" if len(token) >= 4 else f"%{base}%"
+            token = base.split(".")[0].replace("-", "")
+            pattern = f"%{token[:4]}%" if len(token) >= 4 else f"%{base}%"
             rows = connection.execute(
                 "SELECT url FROM url_queue WHERE status='QUEUED' AND url LIKE ? ORDER BY id",
                 (pattern,),
@@ -700,7 +700,7 @@ class ProductRepository:
         out = []
         for row in rows:
             url_host = row["url"].split("://", 1)[-1].split("/", 1)[0].lower().removeprefix("www.")
-            if url_host == host or url_host.endswith("." + base) or url_host == base or (len(token) >= 4 and token in url_host):
+            if url_host == host or url_host.endswith("." + base) or url_host == base or (len(token) >= 4 and token in url_host.replace("-", "")):
                 out.append(row["url"])
             if len(out) >= limit:
                 break
