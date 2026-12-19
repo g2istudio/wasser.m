@@ -44,6 +44,10 @@ class Taxonomy
         'commercial ro' => 'commercial', 'industrial ro' => 'commercial', 'commercial water system' => 'commercial',
         'membrane bioreactor' => 'commercial', 'aquarium ro' => 'commercial',
         'ro membrane' => 'components', 'filter housing' => 'components', 'sediment filter' => 'components',
+        // agent profile labels (category_label "Water Filtration", "Under Sink", "Uv Disinfection", ...)
+        'water filtration' => 'drinking-water-filters', 'ultrafiltration' => 'drinking-water-filters',
+        'membrane filtration' => 'drinking-water-filters', 'activated carbon filtration' => 'drinking-water-filters',
+        'under sink' => '?us', 'uv disinfection' => 'whole-house',
     ];
 
     public static function ensureCategories(): void
@@ -68,6 +72,9 @@ class Taxonomy
             }
 
             return null;
+        }
+        if ($slug === '?us') {
+            return preg_match('/osmos|\\bRO\\b|reverse/i', $context) ? 'under-sink-ro' : 'drinking-water-filters';
         }
         if ($slug === '?ro') {
             return preg_match('/countertop|tabletop|auftisch|carafe|free-?standing|stand/i', $context) ? 'countertop-ro' : 'under-sink-ro';

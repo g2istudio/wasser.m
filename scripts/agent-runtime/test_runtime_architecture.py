@@ -889,3 +889,33 @@ class CompanyNamePhraseTest(unittest.TestCase):
         from companies import company_name
         self.assertEqual("Eau Naturelle", company_name("eau-naturelle.fr", "Eau Naturelle", ""))
         self.assertEqual("Agua10", company_name("agua10.com", "Tratamiento de Agua", ""))
+
+
+class Batch3SelectionTest(unittest.TestCase):
+    def _snap(self, url, title, jsonld=None):
+        import json as _json
+        return PageSnapshot(url=url, title=title, visible_text="", json_ld=[_json.dumps(jsonld)] if jsonld else [])
+
+    def test_dealer_products_are_foreign(self):
+        from crawler.candidate_worker import foreign_brand
+        self.assertEqual("BWT", foreign_brand(self._snap("https://aquadux.es/p/perla", "Descalcificador BWT Perla Silk"), "Aquadux"))
+        self.assertEqual("Kinetico", foreign_brand(self._snap("https://aquadux.es/p/k5", "Kinetico K5"), "Aquadux"))
+        self.assertEqual("Autotrol", foreign_brand(self._snap("https://aquadux.es/p/a", "Autotrol 255 Logix"), "Aquadux"))
+        self.assertEqual("ELGA", foreign_brand(self._snap("https://rheno-purewater.ch/p/q", "PURELAB Quest",
+                                                          {"@type": "Product", "name": "PURELAB Quest", "brand": "ELGA"}), "Rheno Purewater"))
+        self.assertIsNone(foreign_brand(self._snap("https://apic.fr/606-adoucisseur-25l-fleck-5600-sxt", "APIC 25L Fleck 5600 SXT"), "APIC"))
+        self.assertIsNone(foreign_brand(self._snap("https://www.bwt.com/de/p/perla", "BWT Perla Silk"), "BWT"))
+        self.assertIsNone(foreign_brand(self._snap("https://apic.fr/p", "APIC Zetes",
+                                                   {"@type": "Product", "name": "Zetes", "brand": "APIC France"}), "APIC"))
+
+    def test_city_pages_news_and_spare_parts(self):
+        from crawler.candidate_worker import _looks_like_category, _looks_like_article, _looks_like_accessory
+        self.assertTrue(_looks_like_category(self._snap("https://scalebuster.es/andalucia/descalcificador-marbella/", "Descalcificador en Marbella | ScaleBuster")))
+        self.assertTrue(_looks_like_article(self._snap("https://scalebuster.es/actualidad/cal-en-casa/", "La cal en casa")))
+        for title in ("Bypass", "Cabinet", "Portafiltro 10\"", "Wash Ball"):
+            self.assertTrue(_looks_like_accessory(self._snap("https://x.it/p/a", title)), title)
+        self.assertFalse(_looks_like_accessory(self._snap("https://apic.fr/p/a", "Adoucisseur APIC 25L avec by-pass")))
+
+    def test_d_eau_is_not_a_model_code(self):
+        from crawler.candidate_worker import _model_code
+        self.assertIsNone(_model_code(self._snap("https://apic.fr/148-adoucisseur-d-eau-22l-thetis.html", "Adoucisseur Thetis")))

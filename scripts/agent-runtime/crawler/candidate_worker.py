@@ -8,7 +8,7 @@ from crawler.politeness import RateLimited
 from crawler.catalog_guard import find_existing_site_product, find_site_product_by_url, normalized_identity_part
 from crawler.discovery import classify_snapshot, identify_snapshot
 from crawler.http_collector import collect_page_http
-from crawler.page_collector import PageSnapshot
+from crawler.page_collector import PageSnapshot, product_json_ld_documents
 from crawler.official_sites import load_official_registry, official_site_for_url
 from database.repository import ProductRepository
 
@@ -115,6 +115,11 @@ def _looks_like_accessory(snapshot) -> bool:
     if re.search(r"\b(vorfilter|nachfilter|keimsperre|ersatzkartusche|ersatzpatrone)\b", title_now) \
             and not re.search(r"\b(mit|inkl|inklusive|with)\b", title_now):
         return True
+    # spare parts named first ("Bypass", "Cabinet", "Portafiltro 10\"", "Wash Ball"), not "Adoucisseur … avec by-pass"
+    if re.match(r"\s*(by-?pass|cabinet|portafiltro|porta filtro|porte-?filtre|wash ?ball|vaso|bombola|cartuccia|"
+                r"cartouche|valvola|vanne|tête de vanne|testata|resina|résine|resin|sale|sel|salt|tablet|pastiglie)\b",
+                title_now) and not SYSTEM_TITLE_WORDS.search(title_now.split(" ", 1)[-1] if " " in title_now else ""):
+        return True
     # a tap on its own is an accessory; "Umkehrosmose mit 3-Wege-Armatur" is a system
     if re.search(r"(wasserhahn|armatur|mischbatterie|faucet)", raw_title) and not SYSTEM_TITLE_WORDS.search(raw_title) \
             and not re.search(r"\b(mit|inkl|inklusive|with)\b", raw_title):
@@ -167,7 +172,7 @@ def _jsonld_product_name(snapshot) -> str | None:
     return None
 
 
-ARTICLE_PATH = re.compile(r"/(blog|blogs|news|magazin|magazine|ratgeber|wissen|glossar|lexikon|artikel|article|articles|journal|beitrag|beitraege|presse|faq|stories)(/|$)", re.I)
+ARTICLE_PATH = re.compile(r"/(actualidad|noticias|actualites|actualités|notizie|novita|aktuelles|blog|blogs|news|magazin|magazine|ratgeber|wissen|glossar|lexikon|artikel|article|articles|journal|beitrag|beitraege|presse|faq|stories)(/|$)", re.I)
 
 
 def _looks_like_article(snapshot) -> bool:
@@ -197,8 +202,16 @@ def _looks_like_service_page(snapshot) -> bool:
                     "kontakt", "über uns", "about us", "impressum", "carrello", "warenkorb", "panier"}
 
 
+CITY_LANDING = re.compile(r"(?i)^\s*(descalcificador(?:es)?|ósmosis inversa|osmosis inversa|adoucisseurs?|osmoseurs?|"
+                          r"addolcitor[ei]|depurator[ei]|wasserenthärter|enthärtungsanlagen?|water softeners?|"
+                          r"wasserfilter|osmoseanlagen?)\s+(en|in|à|a|a la|al|bei|für|for|per)\s+[A-ZÁÉÍÓÚÀÈÌÒÙÄÖÜ]")
+
+
 def _looks_like_category(snapshot) -> bool:
     if _looks_like_service_page(snapshot):
+        return True
+    # ScaleBuster "Descalcificador en Marbella": a landing page per town, not a product
+    if CITY_LANDING.match((snapshot.title or "").split("|", 1)[0]) and not re.search(r"\d", (snapshot.title or "").split("|", 1)[0]):
         return True
     path = re.sub(r"https?://[^/]+", "", snapshot.url).casefold()
     if re.search(r"/c/|/famille/|/categorie/|/rubrique/|-kosten(-|/|$)|/kosten|/(beratung|beratung-service|service|infopaket)(/|-|$)|/(collections?|kategorie|category|categories|c|shop|produkte|products)/?$|/collections/[^/]+/?$|/(anlagen|osmoseanlagen|wasserfilter)-mit-", path):
@@ -246,7 +259,8 @@ def _model_code(snapshot) -> str | None:
     for match in _MODEL_CODE.finditer(snapshot.title.split("|", 1)[0]):
         if ok(match.group(1)):
             return match.group(1)
-    stop = {"RO", "UV", "DE", "EN", "MIT", "UND", "FOR", "THE"}
+    stop = {"RO", "UV", "DE", "EN", "MIT", "UND", "FOR", "THE", "EAU", "D", "L", "DU", "LA", "LE", "ET", "DI", "EL",
+            "PER", "CON", "AVEC", "SANS"}  # "adoucisseur-d-eau-22l-thetis" is not model "EAU-22L"
     tokens = snapshot.url.rstrip("/").rsplit("/", 1)[-1].upper().replace("_", "-").split("-")
     for i, token in enumerate(tokens):
         if re.search(r"\d", token) and re.search(r"[A-Z]", token):
@@ -569,6 +583,50 @@ def _page_language(snapshot) -> str:
     return match.group(1) if match else ""
 
 
+FOREIGN_BRANDS = ("BWT", "Kinetico", "Culligan", "Grünbeck", "Gruenbeck", "Judo", "Brita", "ELGA", "PURELAB", "Hidro-Water",
+                  "Hidrowater", "IPS", "Swiss Aqua Technologies", "Pentair", "Aquaphor", "EcoWater", "Atlas Filtri", "Everpure",
+                  "3M", "Waterdrop", "Vontron", "Filmtec", "Osmio", "Kalyxx", "Water Pik", "Philips", "Laica", "Hydropure")
+VALVE_BRANDS = ("Autotrol", "Fleck", "Clack", "Canature", "Runxin")  # foreign only as the first word ("Autotrol 255")
+
+
+def _alnum(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (value or "").casefold().replace("ü", "ue").replace("ö", "oe").replace("ä", "ae"))
+
+
+def foreign_brand(snapshot, brand: str | None) -> str | None:
+    """Another maker's product on this company's site (a dealer: BWT, Kinetico on aquadux.es, ELGA PURELAB on
+    rheno-purewater.ch). Returns that brand; the shop's name never replaces it."""
+    own = _alnum(brand or "")
+    host = _alnum(re.sub(r"^https?://(www\.)?([^/.]+).*$", r"\2", snapshot.url or ""))
+
+    def is_own(name: str) -> bool:
+        key = _alnum(name)
+        return bool(key) and any(k and (key in k or k in key) for k in (own, host) if len(k) >= 3 or k == key)
+
+    documents = product_json_ld_documents(snapshot)
+    raw = documents[0].get("brand") if documents else None
+    raw = raw.get("name") if isinstance(raw, dict) else raw
+    if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 60 and not is_own(raw):
+        words = re.findall(r"[\wäöüß]+", raw.casefold())
+        if words and not all(w in GENERIC_MODEL_WORDS or w in COMPANY_WORDS for w in words):
+            if any(_alnum(raw) == _alnum(b) or _alnum(b) in _alnum(raw) for b in FOREIGN_BRANDS + VALVE_BRANDS):
+                return raw.strip()
+    title = re.sub(r"[®™©]", "", (snapshot.title or "").split("|", 1)[0])
+    if brand:
+        title = re.sub(rf"(?i)^\s*{re.escape(brand)}\s*", "", title)
+    head = title.split()[:4]
+    for name in FOREIGN_BRANDS + VALVE_BRANDS:
+        if is_own(name):
+            continue
+        words = name.split()
+        positions = range(1) if name in VALVE_BRANDS else range(max(0, len(head) - len(words) + 1))
+        for i in positions:
+            chunk = " ".join(head[i:i + len(words)])
+            if (chunk == name if len(name) <= 3 else chunk.casefold() == name.casefold()):
+                return name
+    return None
+
+
 def _superseded_accessory(old_url: str | None, old_name: str | None, new_url: str) -> bool:
     """An earlier record from another page that by today's rules is an accessory or not a product."""
     if not old_url or ProductRepository.url_key(old_url) == ProductRepository.url_key(new_url):
@@ -621,6 +679,11 @@ def preflight_url(
             return CandidateResult(url, "SKIPPED", None, None, classification.reason)
 
         brand, model = resolve_identity(snapshot, registry)
+        other = foreign_brand(snapshot, brand)
+        if other:
+            detail = f"Product of another brand ({other}) sold by this site: a dealer page, not the company's own product"
+            repository.classify_url(url, "SKIP", detail)
+            return CandidateResult(url, "SKIPPED", brand, model, detail)
         if not brand or not model:
             detail = "Identity unavailable without AI; held for manual identity review"
             repository.update_queue_status(url, "DRAFT", detail)

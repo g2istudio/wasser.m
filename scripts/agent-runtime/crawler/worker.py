@@ -4,6 +4,7 @@ import re
 import os
 
 from crawler.candidate_worker import (
+    foreign_brand,
     _superseded_accessory,
     _canonical_official_brand,
     _looks_like_accessory,
@@ -298,6 +299,11 @@ async def process_url(
 
         registry = load_official_registry("config/official_brand_domains.json")
         brand, model = resolve_identity(snapshot, registry)
+        other = foreign_brand(snapshot, expected_brand or brand)
+        if other and not force:
+            detail = f"Product of another brand ({other}) sold by this site: a dealer page, not the company's own product"
+            repository.classify_url(url, "SKIP", detail)
+            return WorkResult(url, "SKIPPED", detail)
         brand = expected_brand or brand
         model = expected_model or model
         if brand and not expected_model:
