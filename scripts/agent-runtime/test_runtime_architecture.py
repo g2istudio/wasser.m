@@ -975,5 +975,8 @@ class ApicKitRegressionTest(unittest.TestCase):
         for slug, expected in cases.items():
             snap = PageSnapshot(url=base + slug, title="APIC", visible_text="")
             self.assertEqual(expected, _add_variant_parts(_model_from_slug(snap.url, "APIC"), snap), slug)
-        self.assertEqual("Libertos", clean_model("Libertos à Osmoseur Fontaine 75GPD Mobile", "OJA"))
+        self.assertEqual("Libertos", clean_model("Libertos à eau osmosée", "OJA"))
+        for whole in ("Filtre à eau sous évier", "Filtre à eau Pure 200", "Fontaine à eau Aqua 5", "Carafe à filtre Nova",
+                      "Osmoseur 700 GPD à débit direct"):
+            self.assertNotIn(clean_model(whole, "Fluide"), {"Filtre", "Fontaine", "Carafe", "Osmoseur"}, whole)
         self.assertEqual("Skin & Hair", clean_model("Skin &amp;amp;amp; Hair", "riva"))

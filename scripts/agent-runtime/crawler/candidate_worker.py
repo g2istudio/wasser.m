@@ -361,6 +361,8 @@ GENERIC_MODEL_WORDS = {
     "adoucisseur", "adoucisseurs", "osmoseur", "purificateur", "eau", "d", "de", "du", "l", "la", "le",
     "depuratore", "depuratori", "addolcitore", "addolcitori", "acqua", "filtro", "filtri", "osmosi", "inversa",
     "membrane", "membrana", "rechange", "ricambio", "waterfilter", "waterontharder",
+    "filtre", "filtres", "fontaine", "fontaines", "carafe", "carafes", "purificateurs", "système", "systeme", "robinet",
+    "douche", "cartouche", "appareil", "station", "pichet", "gourde",
 }
 NAVIGATION_WORDS = {
     "start", "startseite", "home", "homepage", "partner", "shop", "produkte", "products", "product", "kontakt",
@@ -433,7 +435,10 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
     value = re.sub(r"(?i)\bc2ae\b|\be284a2\b", "", value).strip()
     # "Libertos à Osmoseur Fontaine 75GPD Mobile": what follows "à/pour/for" describes the product
     split = re.match(r"^(.{3,}?)\s+(?:à|pour)\s+(.+)$", value)
-    if split and any(w not in GENERIC_MODEL_WORDS for w in re.findall(r"[\wäöüß]+", split.group(1).casefold())):
+    # only a name before "à" ("Libertos à eau osmosée"); never a class word ("Filtre à eau Pure 200") and never
+    # when the rest carries a number or a name ("Osmoseur 700 GPD à débit direct" stays whole)
+    if split and any(w not in GENERIC_MODEL_WORDS for w in re.findall(r"[\wäöüß]+", split.group(1).casefold())) \
+            and not re.search(r"\d", value) and not re.search(r"\b[A-ZÀ-Ý]", split.group(2)):
         value = split.group(1).strip()
     value = re.sub(r"(?i)^the\s+", "", value)
     if brand:
