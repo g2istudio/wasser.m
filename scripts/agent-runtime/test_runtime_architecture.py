@@ -611,3 +611,9 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://wm.example/p", title="Doppel-Wasserfilter-Gehäuse (Größe M) online kaufen", visible_text="")))
         self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://aquasafe.example/as5000ff", title="AS5000FF Direktflussanlage",
                                                             visible_text="Umkehrosmose ohne Tank. Ersatzfilter für AS5000FF erhältlich.")))
+
+    def test_page_headings_are_not_models(self):
+        from crawler.candidate_worker import _is_navigation_word
+        for heading in ("Get in Touch", "Know Your", "Compare Ionizers"):
+            self.assertTrue(_is_navigation_word(heading), heading)
+        self.assertFalse(_is_navigation_word("Signature Series 9"))

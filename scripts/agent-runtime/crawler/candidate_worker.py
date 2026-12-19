@@ -235,6 +235,9 @@ def _is_navigation_word(value: str | None) -> bool:
     v = value.strip()
     if v.casefold() in NAVIGATION_WORDS or v.casefold() in COMPANY_WORDS or SPEC_TOKEN.match(v):
         return True
+    # page headings ("Get in Touch", "Know Your Water", "Compare Ionizers") are not models
+    if re.match(r"(?i)^(get|know|compare|learn|discover|find|shop|contact|explore|why|how|what|our|your|about|meet)\b", v):
+        return True
     words = re.findall(r"[\wäöüß]+", v.casefold())
     # only category words ("Trinkwasserfilter Untertisch"): not a model, would merge different products
     return bool(words) and all(w in GENERIC_MODEL_WORDS for w in words)
