@@ -43,7 +43,7 @@ ACCESSORY_TITLE_URL_TERMS = (
     "additional year",
     "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
     "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset",
-    "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
+    "tankreiniger", "reiniger", "reinigungsmittel", "aquastop", "wasserstop", "leckage", "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
 )
 
@@ -270,6 +270,10 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
     value = re.sub(r"\s+", " ", value).strip(" -–|,")
     if snapshot is not None and value and " " not in value and not re.search(r"\d", value):
         value = _extend_family_word(value, brand, snapshot)
+    # a marketing headline ("Moderne Enthärtungsanlage für Ein- und Mehrfamilienhäuser") is not a model
+    words = re.findall(r"[\wäöüß]+", (value or "").casefold())
+    if len(words) >= 4 and set(words) & {"für", "fuer", "und", "mit", "for", "and", "with", "moderne", "modern", "die", "der", "das"}:
+        return None
     return value or None
 
 

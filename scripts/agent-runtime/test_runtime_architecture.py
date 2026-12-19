@@ -469,3 +469,19 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         spare = PageSnapshot(url="https://x.example/ersatz", title="Ersatzkartusche Wasserfilter", visible_text="",
                              json_ld=['{"@type":"Product","name":"Ersatzkartusche Wasserfilter"}'])
         self.assertEqual("SKIP", classify_snapshot(spare).value)
+
+    def test_swiss_prices_headlines_and_cleaners(self):
+        from crawler.html_product import _price_number, PRICE
+        from crawler.candidate_worker import _looks_like_accessory, clean_model
+        from crawler.discovery import classify_snapshot
+        for text, value in (("1,095.00", 1095.0), ("1'095.00", 1095.0), ("1.095,00", 1095.0), ("1 095,00", 1095.0),
+                            ("895.00", 895.0), ("49.–", 49.0), ("1,345.00", 1345.0)):
+            self.assertEqual(value, _price_number(text), text)
+        match = PRICE.search("Preis CHF 1,095.00 inkl. MwSt")
+        self.assertEqual("1,095.00", match.group(4))
+        self.assertIsNone(clean_model("Moderne Enthärtungsanlage für Ein- und Mehrfamilienhäuser", "AQUASAFE"))
+        for title in ("Alb Clean Tankreiniger", "AQUASTOP Wasserstopp"):
+            self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x.example/p", title=title, visible_text="")), title)
+        ar12 = PageSnapshot(url="https://sws.example.ch/sws-ar12", title="SWS-AR12", visible_text="",
+                            json_ld=['{"@type":"Product","name":"SWS-AR12","description":"Wasserveredelung mit Molekularmembrane 600GPD"}'])
+        self.assertEqual("SYSTEM", classify_snapshot(ar12).value)

@@ -492,7 +492,7 @@ def extract_commerce_product(url: str, brand: str, model: str,
     technology = classify_technology(
         source, scoped_text, page_visible_text, page.snapshot.evidence_text, specs,
         find_quote=_find_quote, lookup=_lookup,
-        keyword_text=_main_text(soup) if node.get("_source") != "html" else None,
+        keyword_text=_main_text(soup),
     )
     technology_quote = technology[1] if technology and technology[0] == "Reverse Osmosis" else ""
     if technology:

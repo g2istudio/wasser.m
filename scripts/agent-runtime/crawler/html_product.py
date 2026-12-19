@@ -9,7 +9,7 @@ from html import unescape
 
 CART_WORDS = re.compile(r"(?i)in den warenkorb|warenkorb legen|add to cart|ajouter au panier|aggiungi al carrello|"
                         r"añadir al carrito|in winkelwagen|jetzt kaufen|buy now|kaufen</")
-_NUM = r"(\d{1,3}(?:[.'’\s]\d{3})*(?:[.,]\d{2}|\.–|,-)|\d+(?:[.,]\d{2}))"
+_NUM = r"(?<![\d.,])(\d{1,3}(?:[.,'’ \u00a0]\d{3})+(?:[.,]\d{2}|\.–|,-)?(?![\d])|\d+(?:[.,]\d{2}|\.–|,-)?(?![\d.,]\d))"
 PRICE = re.compile(_NUM + r"\s*(€|EUR|CHF|Fr\.)|(€|EUR|CHF|Fr\.)\s*" + _NUM)
 
 
@@ -35,20 +35,21 @@ def _itemprop(html: str, prop: str) -> str | None:
 
 
 def _price_number(text: str | None) -> float | None:
+    """1,095.00 / 1'095.00 / 1.095,00 / 1 095,00 / 895.00 / 49.– → number."""
     if not text:
         return None
-    value = text.strip().replace("\xa0", " ")
-    if re.fullmatch(r"\d+(?:\.\d+)?", value):
-        return float(value)
-    value = re.sub(r"[\s'’]", "", value).replace(".–", "").replace(",-", "")
-    if re.search(r",\d{2}$", value):
-        value = value.replace(".", "").replace(",", ".")
-    elif re.search(r"\.\d{2}$", value):
-        value = value.replace(",", "")
+    value = re.sub(r"[\s'’\u00a0]", "", text.strip()).replace(".–", "").replace(",-", "")
+    value = re.sub(r"[^\d.,]", "", value)
+    if not value:
+        return None
+    decimal = re.search(r"[.,](\d{2})$", value)
+    if decimal:
+        whole = re.sub(r"[.,]", "", value[:decimal.start()])
+        value = f"{whole}.{decimal.group(1)}"
     else:
-        value = value.replace(".", "").replace(",", "")
+        value = re.sub(r"[.,]", "", value)
     try:
-        return float(re.sub(r"[^\d.]", "", value))
+        return float(value)
     except ValueError:
         return None
 

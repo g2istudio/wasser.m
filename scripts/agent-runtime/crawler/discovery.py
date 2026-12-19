@@ -53,6 +53,8 @@ SYSTEM_TERMS = (
     "kombifilter",
     "water filter",
     "water softener",
+    "wasserveredelung",
+    "molekularmembran",
 )
 
 SKIP_TERMS = (
@@ -304,7 +306,7 @@ def classify_snapshot(snapshot: PageSnapshot) -> Classification:
     # filter. Only strong accessory wording overrides explicit system wording.
     if any(term in name for term in STRONG_ACCESSORY_TERMS):
         return Classification("SKIP", "Accessory or replacement product name")
-    if any(term in haystack for term in SYSTEM_TERMS):
+    if any(term in haystack for term in SYSTEM_TERMS) or re.search(r"\d\s?gpd\b", haystack):
         return Classification("SYSTEM", "Standalone filtration system terminology")
     if any(term in name for term in SKIP_TERMS):
         return Classification("SKIP", "Accessory or replacement product name")
