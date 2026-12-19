@@ -17,6 +17,28 @@ class BrandGrid
     ];
 
     /** German country name for a stored code ("DE" -> "Deutschland"); other values unchanged. */
+    /** Stored cards say "Germany · 3 Modelle" with a stale count and no English: recount from the catalogue, add data-en. */
+    public static function translateMeta(string $html): string
+    {
+        $counts = Brand::withCount(['products' => fn ($q) => $q->published()])->pluck('products_count', 'slug');
+
+        return preg_replace_callback('/(<a class="brand-directory-card" href="\/brands\/([^"]+)"[^>]*>)(.*?)(<\/a>)/su', function ($card) use ($counts) {
+            $body = preg_replace_callback('/<(p|span) class="brand-meta">([^<]*)<\/\1>/u', function ($m) use ($counts, $card) {
+                $de = $m[2];
+                if (isset($counts[$card[2]]) && $counts[$card[2]] > 0) {
+                    $n = (int) $counts[$card[2]];
+                    $de = preg_replace('/\d+\s+Modelle?\b/u', $n.' '.($n === 1 ? 'Modell' : 'Modelle'), $de);
+                }
+                $de = preg_replace('/\b1\s+Modelle\b/u', '1 Modell', $de);
+                $en = preg_replace(['/(\d+)\s+Modelle\b/u', '/(\d+)\s+Modell\b/u', '/\b1 models\b/u'], ['$1 models', '$1 model', '1 model'], $de);
+
+                return '<'.$m[1].' class="brand-meta" data-de="'.$de.'" data-en="'.$en.'">'.$de.'</'.$m[1].'>';
+            }, $card[3]);
+
+            return $card[1].$body.$card[4];
+        }, $html);
+    }
+
     public static function countryName(?string $country): ?string
     {
         return $country ? (self::COUNTRIES[strtoupper($country)][1] ?? $country) : null;
@@ -24,6 +46,7 @@ class BrandGrid
 
     public static function sync(string $html): string
     {
+        $html = self::translateMeta($html);
         $brands = Brand::public()->withCount(['products' => fn ($q) => $q->published()])->orderBy('name')->get()
             ->filter(fn (Brand $b) => $b->products_count > 0)
             ->reject(fn (Brand $b) => str_contains($html, 'href="/brands/'.$b->slug.'"'));
