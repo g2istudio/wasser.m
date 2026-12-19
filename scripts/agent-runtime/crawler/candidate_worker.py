@@ -8,6 +8,7 @@ from crawler.politeness import RateLimited
 from crawler.catalog_guard import find_existing_site_product, find_site_product_by_url, normalized_identity_part
 from crawler.discovery import classify_snapshot, identify_snapshot
 from crawler.http_collector import collect_page_http
+from crawler.page_collector import PageSnapshot
 from crawler.official_sites import load_official_registry, official_site_for_url
 from database.repository import ProductRepository
 
@@ -178,7 +179,27 @@ def _looks_like_article(snapshot) -> bool:
     return bool(ARTICLE_PATH.search(re.sub(r"https?://[^/]+", "", snapshot.url))) and "product" not in types
 
 
+SERVICE_PAGE_SEGMENTS = {
+    "assistenza", "azienda", "chi-siamo", "chisiamo", "contatti", "contatto", "carrello", "categorie", "categoria",
+    "newsletter", "newsletter-modulo", "installazioni", "condizioni", "spedizioni", "privacy", "index",
+    "qui-sommes-nous", "contactez-nous", "over-ons", "klantenservice", "panier", "carrito", "contacto",
+}
+
+
+def _looks_like_service_page(snapshot) -> bool:
+    """/azienda.php ("Chi Siamo"), /contatti.php, /assistenza-tecnica, /index.php: company pages, not products."""
+    path = re.sub(r"https?://[^/]+", "", snapshot.url).split("?")[0].casefold()
+    segments = [re.sub(r"\.(php|html?|aspx?)$", "", part) for part in path.split("/") if part]
+    if any(seg in SERVICE_PAGE_SEGMENTS or seg.split("-")[0] in SERVICE_PAGE_SEGMENTS - {"index"} for seg in segments):
+        return True
+    head = (snapshot.title or "").split("|", 1)[0].split(" - ", 1)[0].strip().casefold()
+    return head in {"chi siamo", "contatti", "contattaci", "assistenza", "azienda", "qui sommes-nous", "contact",
+                    "kontakt", "über uns", "about us", "impressum", "carrello", "warenkorb", "panier"}
+
+
 def _looks_like_category(snapshot) -> bool:
+    if _looks_like_service_page(snapshot):
+        return True
     path = re.sub(r"https?://[^/]+", "", snapshot.url).casefold()
     if re.search(r"/c/|/famille/|/categorie/|/rubrique/|-kosten(-|/|$)|/kosten|/(beratung|beratung-service|service|infopaket)(/|-|$)|/(collections?|kategorie|category|categories|c|shop|produkte|products)/?$|/collections/[^/]+/?$|/(anlagen|osmoseanlagen|wasserfilter)-mit-", path):
         return True
@@ -387,6 +408,74 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
     return value or None
 
 
+def _slug_tokens(url: str) -> list[str]:
+    slug = re.sub(r"https?://[^/]+", "", url or "").split("?")[0].rstrip("/").rsplit("/", 1)[-1]
+    slug = re.sub(r"(_\d+)?\.(php|html?|aspx?)$", "", slug.casefold())
+    return [t for t in re.split(r"[-_]+", slug) if t]
+
+
+def _format_token(token: str, upper: bool) -> str:
+    if re.search(r"\d", token) or len(token) <= 3 and token.isalpha() and token not in {"eco", "pro", "max", "uno"}:
+        return token.upper()
+    return token.upper() if upper else token.capitalize()
+
+
+def _model_from_slug(url: str, brand: str | None) -> str | None:
+    """A model named only in the address: generic words and the brand dropped, a size or code kept."""
+    brand_tokens = set(re.findall(r"[a-z0-9]+", (brand or "").casefold()))
+    tokens = [t for t in _slug_tokens(url) if t not in GENERIC_MODEL_WORDS and t not in brand_tokens
+              and t not in COMPANY_WORDS and t not in NAVIGATION_WORDS and not re.fullmatch(r"\d{5,}", t)]
+    if not tokens or len(tokens) > 4 or not any(re.search(r"[a-z]{3}", t) for t in tokens):
+        return None
+    model = " ".join(_format_token(t, False) for t in tokens)
+    return None if _is_navigation_word(model) else model
+
+
+def _extend_model_from_slug(model: str, url: str) -> str:
+    """A model without a number ("DOLCE", "FRESH ACQUA OSMO") is extended by what follows it in the address
+    (dolce-acqua-20, fresh-acqua-osmo-wg), so numbered variants of one family stay separate products."""
+    words = re.findall(r"[a-z0-9]+", model.casefold())
+    tokens = _slug_tokens(url)
+    if not words:
+        return model
+    for start in range(len(tokens) - len(words) + 1):
+        if tokens[start:start + len(words)] == words:
+            extra = tokens[start + len(words):start + len(words) + 4]
+            while extra and extra[-1] in GENERIC_MODEL_WORDS and not re.search(r"\d", extra[-1]):
+                extra.pop()
+            if extra and any(re.search(r"\d", t) or len(t) <= 3 for t in extra):
+                upper = model.upper() == model
+                return " ".join([model, *(_format_token(t, upper) for t in extra)])
+            return model
+    return model
+
+
+VALVE_PATTERN = re.compile(r"(?i)\b(fleck)[\s-]*(\d{4})(?:[\s-]*(sxt|xtr2?|sx|ecominder))?|\b(canature|clack|autotrol|runxin|pentair)\b")
+
+
+def _add_variant_parts(model: str, snapshot) -> str:
+    """Softeners sold with different control valves ("APIC 25L Fleck 5600 SXT", "APIC 25L Canature") or as a
+    kit are different products: the valve and "Kit" join the model when the title or address names them."""
+    if not re.fullmatch(r"(?i)[a-z]{0,6}\s?\d+([.,]\d+)?\s?(l|lt|ltr|litres?|liter)", model.strip()):
+        return model  # only a bare size ("25L") needs the valve to name one product; known models stay as they are
+    title = (snapshot.title or "").split("|", 1)[0]
+    slug = " ".join(_slug_tokens(snapshot.url))
+    text = f"{title} {slug}"
+    parts = []
+    valve = VALVE_PATTERN.search(text)
+    if valve:
+        if valve.group(1):
+            name = f"Fleck {valve.group(2)}" + (f" {valve.group(3).upper()}" if valve.group(3) else "")
+        else:
+            name = valve.group(4).capitalize()
+        if name.casefold().split()[0] not in model.casefold():
+            parts.append(name)
+    if re.search(r"(?i)\b(kit|complet|completo|komplettset)\b", text) and not re.search(r"(?i)\b(sans|senza|without|ohne)\s+(kit|le kit)", text) \
+            and "kit" not in model.casefold():
+        parts.append("Kit")
+    return " ".join([model, *parts]) if parts else model
+
+
 def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
     """Brand and model from a product page; shared by preflight and extraction."""
     brand, model = identify_snapshot(snapshot)
@@ -420,6 +509,12 @@ def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
         if re.fullmatch(r"[a-z][a-z0-9]{4,24}", slug or "") and slug not in GENERIC_MODEL_WORDS \
                 and not _is_navigation_word(slug) and normalized_identity_part(slug) != normalized_identity_part(brand or ""):
             model = slug.capitalize()
+    if not model:
+        model = _model_from_slug(snapshot.url, brand)  # "adoucisseur-apic-zetes-22l" -> "Zetes 22L"
+    elif not re.search(r"\d", model):
+        model = _extend_model_from_slug(model, snapshot.url)  # "DOLCE" + dolce-acqua-20 -> "DOLCE ACQUA 20"
+    if model:
+        model = _add_variant_parts(model, snapshot)  # "25L" -> "25L Fleck 5600 SXT"
     # the brand's own name ("ALB", "ALB-FILTER" for Alb Filter) is not a model
     if model and brand:
         m, b = normalized_identity_part(model), normalized_identity_part(brand)
@@ -448,6 +543,14 @@ def _page_language(snapshot) -> str:
     path = re.sub(r"https?://[^/]+", "", snapshot.url)
     match = re.match(r"/([a-z]{2})(/|$)", path)
     return match.group(1) if match else ""
+
+
+def _superseded_accessory(old_url: str | None, old_name: str | None, new_url: str) -> bool:
+    """An earlier record from another page that by today's rules is an accessory or not a product."""
+    if not old_url or ProductRepository.url_key(old_url) == ProductRepository.url_key(new_url):
+        return False
+    old = PageSnapshot(url=old_url, title=str(old_name or ""), visible_text="")
+    return _looks_like_accessory(old) or _looks_like_service_page(old) or not ProductRepository.url_key(old_url)
 
 
 def preflight_url(
@@ -527,6 +630,9 @@ def preflight_url(
                 return CandidateResult(url, "SKIPPED", brand, model, detail)
 
         existing_site = find_existing_site_product(brand, model)
+        if existing_site is not None and _superseded_accessory(existing_site.get("source") or existing_site.get("source_url"),
+                                                               existing_site.get("name"), snapshot.url):
+            existing_site = None  # card 411 "Membrane de rechange" took the model of the Luxis system: the import replaces it
         if existing_site is not None:
             detail = (
                 f"Already exists on Wasser.Market: {brand} {model} "
@@ -536,7 +642,11 @@ def preflight_url(
             repository.update_queue_status(url, "SKIPPED", detail)
             return CandidateResult(url, "SKIPPED", brand, model, detail)
 
-        if repository.get(brand, model) is not None:
+        previous = repository.get(brand, model)
+        if previous is not None and _superseded_accessory(previous.sources.manufacturer_url,
+                                                          previous.identity.product_name.value, snapshot.url):
+            previous = None  # the save overwrites the accessory record with the system
+        if previous is not None:
             detail = f"Already exists in agent database: {brand} {model}"
             repository.classify_url(url, "SYSTEM", detail)
             repository.update_queue_status(url, "SKIPPED", detail)

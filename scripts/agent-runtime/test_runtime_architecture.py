@@ -773,3 +773,54 @@ class Batch2ItalianAndRefillFixesTest(unittest.TestCase):
         ro = "Osmosi inversa RO 5 stadi"
         tech = classify_technology("https://x.it/shop/osmosi-inversa-5", ro, ro, "", {}, find_quote=_find_quote, lookup=_lookup)
         self.assertEqual("Reverse Osmosis", tech[0])
+
+
+class Batch2Round3Test(unittest.TestCase):
+    def _snap(self, url, title, text=""):
+        return PageSnapshot(url=url, title=title, visible_text=text)
+
+    def test_service_pages_and_index_are_not_products(self):
+        from crawler.candidate_worker import _looks_like_category
+        for url, title in (("https://www.depursistemitalia.it/azienda.php", "Chi Siamo"),
+                           ("https://www.depursistemitalia.it/contatti.php", "Contatti"),
+                           ("https://www.depursistemitalia.it/assistenza-tecnica", "Assistenza"),
+                           ("https://www.depursistemitalia.it/carrello", "Carrello"),
+                           ("https://apic.fr/index.php", "APIC - Adoucisseurs")):
+            self.assertTrue(_looks_like_category(self._snap(url, title)), url)
+        self.assertFalse(_looks_like_category(self._snap("https://x.it/shop/dolce-acqua-20", "DOLCE ACQUA 20")))
+
+    def test_models_from_the_address(self):
+        from crawler.candidate_worker import _model_from_slug, _extend_model_from_slug, _add_variant_parts
+        self.assertEqual("Zetes 22L", _model_from_slug("https://apic.fr/adoucisseur-apic-zetes-22l", "APIC"))
+        self.assertEqual("DOLCE ACQUA 20", _extend_model_from_slug("DOLCE", "https://x.it/shop/dolce-acqua-20"))
+        self.assertEqual("DOLCE ACQUA ECO 12", _extend_model_from_slug("DOLCE", "https://x.it/shop/dolce-acqua-eco-12"))
+        self.assertEqual("FRESH ACQUA OSMO WG", _extend_model_from_slug("FRESH ACQUA OSMO", "https://x.it/fresh-acqua-osmo-wg"))
+        self.assertEqual("Quella Life", _extend_model_from_slug("Quella Life", "https://x.de/quella-life-untertisch-wasserfilter"))
+        self.assertEqual("25L Fleck 5600 SXT", _add_variant_parts("25L", self._snap(
+            "https://apic.fr/adoucisseur-25l-fleck-5600-sxt", "APIC 25L")))
+        self.assertEqual("25L Canature Kit", _add_variant_parts("25L", self._snap(
+            "https://apic.fr/adoucisseur-25l-canature-avec-kit", "APIC 25L")))
+        self.assertEqual("NSC 14L", _add_variant_parts("NSC 14L", self._snap("https://x/nsc-14l", "North Star NSC 14L")))
+
+    def test_old_accessory_record_does_not_block_a_system(self):
+        from crawler.candidate_worker import _superseded_accessory
+        self.assertTrue(_superseded_accessory("https://apic.fr/membrane-de-rechange-ro-ux-600g", "Membrane de rechange",
+                                              "https://apic.fr/osmoseur-luxis-ro-ux-600g"))
+        self.assertFalse(_superseded_accessory("https://apic.fr/osmoseur-luxis-ro-ux-600g", "Luxis RO-UX-600G",
+                                               "https://apic.fr/osmoseur-luxis-ro-ux-600g-v2"))
+
+    def test_brand_written_without_space_is_verbatim(self):
+        import re as _re
+        words = _re.findall(r"[^\W_]+", "TAPP Water")
+        pattern = r"(?<![^\W_])" + r"[\W_]*".join(map(_re.escape, words)) + r"(?![^\W_])"
+        self.assertEqual("Tappwater", _re.search(pattern, "Shop at Tappwater today", _re.I).group(0))
+
+    def test_dns_failure_is_not_retried(self):
+        import requests
+        from crawler.politeness import _dns_failure
+        self.assertTrue(_dns_failure(requests.ConnectionError("Failed to resolve 'tappwater.at' ([Errno -2] Name or service not known)")))
+        self.assertFalse(_dns_failure(requests.Timeout("Read timed out")))
+
+    def test_countertop_urls_are_water_products(self):
+        from crawler.discovery import url_priority
+        self.assertEqual(1, url_priority("https://tappwater.co/products/countertop-eu"))

@@ -546,6 +546,14 @@ def extract_commerce_product(url: str, brand: str, model: str,
     product = WaterFilterProduct()
     # "ASANA®" on the page for brand "Asana": quote the page's own spelling
     brand_hit = re.search(re.escape(brand), page.snapshot.evidence_text, re.I) if brand else None
+    if brand and not brand_hit:
+        # "TAPP Water" written "Tappwater" or "TAPP-Water": the same words without spaces or case
+        words = re.findall(r"[^\W_]+", brand)
+        if words:
+            brand_hit = re.search(r"(?<![^\W_])" + r"[\W_]*".join(map(re.escape, words)) + r"(?![^\W_])",
+                                  page.snapshot.evidence_text, re.I)
+        if not brand_hit and words and len(words[0]) >= 3:
+            brand_hit = re.search(rf"(?<![^\W_]){re.escape(words[0])}(?![^\W_])", page.snapshot.evidence_text, re.I)  # "TAPP"
     brand_quote = brand_hit.group(0) if brand_hit else brand
     product.identity.brand = _evidence(brand, brand_quote, source)
     product.identity.model = _evidence(model, model if model in page.snapshot.evidence_text else title, source)

@@ -44,12 +44,20 @@ def _retry_after(response: requests.Response, attempt: int) -> float:
     return min(max(seconds, 5.0), float(os.getenv("WASSER_MAX_RETRY_AFTER", "120")))
 
 
+def _dns_failure(error: Exception) -> bool:
+    text = repr(error).casefold()
+    return any(marker in text for marker in ("name or service not known", "nodename nor servname", "name resolution",
+                                              "getaddrinfo failed", "no address associated", "nameresolutionerror"))
+
+
 def polite_get(url: str, retries: int = 2, **kwargs) -> requests.Response:
     for attempt in range(retries + 1):
         wait_for_host(url)
         try:
             response = requests.get(url, **kwargs)
-        except (requests.Timeout, requests.ConnectionError):
+        except (requests.Timeout, requests.ConnectionError) as error:
+            if _dns_failure(error):
+                raise  # the name doesn't resolve (tappwater.at): another try won't help
             # slow shops (sws.swiss) sometimes don't answer for 30 s: one more try after a pause
             if attempt < retries:
                 time.sleep(10 * (attempt + 1))

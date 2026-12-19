@@ -6,6 +6,7 @@ are collected. They are stored in the Wasser.Market admin only and never shown o
 from __future__ import annotations
 
 import json
+import os
 import re
 from html import unescape
 from urllib.parse import urljoin, urlsplit
@@ -87,10 +88,12 @@ def visible_text(html: str, limit: int = 8000) -> str:
     return re.sub(r"\s+", " ", text).strip()[:limit]
 
 
-def fetch(url: str, timeout: int = 20):
+def fetch(url: str, timeout: int = 20, errors: list | None = None):
     try:
         response = polite_get(url, timeout=timeout, headers={"User-Agent": USER_AGENT}, allow_redirects=True)
-    except Exception:
+    except Exception as error:
+        if errors is not None:
+            errors.append(error)
         return None
     if response.status_code != 200 or "html" not in response.headers.get("Content-Type", "html"):
         return None
@@ -237,16 +240,51 @@ def _regex_contacts(html: str, source_url: str, host: str) -> list[dict]:
     return out
 
 
-def collect_contacts(domain: str, gemini=None, max_pages: int = 6) -> dict:
-    """Business contacts published on the company's own site."""
+def _host_resolves(host: str) -> bool:
+    import socket
+    try:
+        socket.getaddrinfo(host, 443)
+        return True
+    except OSError:
+        return False
+
+
+def _contact_base(domain: str) -> str:
+    """The company's domain, or its official alias when the domain doesn't resolve (tappwater.at -> tappwater.co)."""
     base = domain if "://" in domain else f"https://{domain}"
     base = f"{urlsplit(base).scheme}://{urlsplit(base).netloc}"
+    host = urlsplit(base).hostname or ""
+    if not host or _host_resolves(host):
+        return base
+    try:
+        from crawler.official_sites import _name_token, canonical_domain, load_official_registry
+        registry = load_official_registry(os.getenv("WASSER_OFFICIAL_REGISTRY", "config/official_brand_domains.json"))
+        own = canonical_domain(host)
+        brand = (registry.get(own) or {}).get("brand", "")
+        token = _name_token(own)
+        for alias, site in registry.items():
+            if alias != own and (_name_token(alias) == token or brand and site.get("brand") == brand) \
+                    and _host_resolves(alias):
+                return f"https://{alias}"
+    except Exception:
+        pass
+    return base
+
+
+def collect_contacts(domain: str, gemini=None, max_pages: int = 6) -> dict:
+    """Business contacts published on the company's own site."""
+    base = _contact_base(domain)
     host = urlsplit(base).netloc.lower().removeprefix("www.")
     pages = []
+    failures = 0
+    if not _host_resolves(urlsplit(base).hostname or ""):
+        return {"domain": host, "pages": [], "contacts": []}  # the domain doesn't exist and has no alias
     for path in CONTACT_PATHS:
-        if len(pages) >= max_pages:
-            break
-        response = fetch(urljoin(base + "/", path.lstrip("/")))
+        if len(pages) >= max_pages or failures >= 2:
+            break  # two network failures in a row: the site doesn't answer, don't walk all 20 paths
+        errors: list = []
+        response = fetch(urljoin(base + "/", path.lstrip("/")), errors=errors)
+        failures = failures + 1 if errors else 0
         if response is None or urlsplit(response.url).netloc.lower().removeprefix("www.") != host:
             continue
         if any(p["url"] == response.url for p in pages):

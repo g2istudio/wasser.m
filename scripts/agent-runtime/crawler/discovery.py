@@ -201,8 +201,8 @@ def url_priority(url: str) -> int | None:
         return None
     if any(term in text for term in SYSTEM_TERMS):
         return 0
-    if any(term in text for term in PRODUCT_HINT_TERMS):
-        return 1
+    if any(term in text for term in PRODUCT_HINT_TERMS) or re.search(r"countertop|undersink|under sink|showerpro|shower filter", text):
+        return 1  # "/products/countertop-eu" (TAPP Countertop RO SMR)
     return 2
 
 
