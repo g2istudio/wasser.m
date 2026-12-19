@@ -451,6 +451,57 @@ class CompanyDiscovery
         $batch->update(['notified_at' => now()]);
     }
 
+    /**
+     * Candidates accepted under older rules: outside Europe → rejected (waiting) or declined (crawling, without cards);
+     * page titles as names ("Home", "Fabricante Ósmosis Inversa") → name from the domain. Nothing is deleted.
+     */
+    public function recheckCandidates(): array
+    {
+        $log = [];
+        foreach (CompanyCandidate::whereIn('status', ['candidate', 'crawling', 'empty', 'unvetted'])->get() as $company) {
+            if (! self::european($company->domain, (string) $company->country)) {
+                if ($company->status === 'crawling' && $company->products_count > 0) {
+                    $log[] = "kept (has cards): {$company->name}";
+                } elseif ($company->status === 'crawling') {
+                    $this->declineCompany($company);
+                    $company->update(['reason' => 'outside Europe']);
+                    $log[] = "declined (outside Europe): {$company->domain}";
+                } else {
+                    $company->update(['status' => 'rejected', 'reason' => 'outside Europe']);
+                    $log[] = "rejected (outside Europe): {$company->domain}";
+                }
+
+                continue;
+            }
+            if (self::titleLikeName($company->name)) {
+                $name = self::nameFromDomain($company->domain);
+                $company->update(['name' => $name]);
+                if ($company->brand_id) {
+                    Brand::whereKey($company->brand_id)->whereNotNull('discovery_status')->update(['name' => $name]);
+                }
+                $log[] = "renamed: {$company->domain} → {$name}";
+            }
+        }
+
+        return $log;
+    }
+
+    public static function titleLikeName(?string $name): bool
+    {
+        $name = trim((string) $name);
+
+        return $name === '' || mb_strlen($name) > 40 || str_word_count($name) > 4
+            || (bool) preg_match('/^(home|startseite|accueil|inicio|willkommen|welcome|benvenuti|homepage)$/iu', $name)
+            || (bool) preg_match('/\b(fabricante|manufacturer|depuratore|addolcitori|ósmosis|osmosis|osmoseur|adoucisseurs?|mejor|best|leading)\b/iu', $name);
+    }
+
+    public static function nameFromDomain(string $domain): string
+    {
+        $label = Str::before(preg_replace('/^www\./', '', strtolower($domain)), '.');
+
+        return collect(explode('-', $label))->filter()->map(fn ($p) => ucfirst($p))->implode(' ') ?: $domain;
+    }
+
     /** The portal covers European companies: a .mx shop or a seat in CN is out of scope. */
     public static function european(string $domain, string $country = ''): bool
     {

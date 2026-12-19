@@ -165,6 +165,9 @@ async def discover_products(repository, meter, args) -> dict:
     if args.domain:
         domain = args.domain if "://" in args.domain else "https://" + args.domain
         domain = f"{urlsplit(domain).scheme}://{urlsplit(domain).netloc}/"
+        # the company's own domain of a discovery batch is official for its brand (traitementdeleau.fr for APIC)
+        from crawler.official_sites import add_official_alias
+        add_official_alias(urlsplit(domain).netloc, args.brand, domain, trusted=True)
         if domain in roots:
             roots.remove(domain)
         roots.insert(0, domain)

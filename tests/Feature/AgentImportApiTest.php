@@ -341,4 +341,13 @@ class AgentImportApiTest extends TestCase
         $this->assertSame(['agua-example.mx' => 'rejected', 'eau-example.fr' => 'candidate', 'xjyco.com' => 'rejected'],
             \App\Models\CompanyCandidate::orderBy('domain')->pluck('status', 'domain')->all());
     }
+
+    public function test_recheck_renames_and_drops_non_european_candidates(): void
+    {
+        \App\Models\CompanyCandidate::create(['domain' => 'xjyco.com', 'name' => 'El mejor fabricante de China', 'status' => 'candidate', 'country' => 'CN']);
+        \App\Models\CompanyCandidate::create(['domain' => 'addolcitori-northstar.it', 'name' => 'Home', 'status' => 'candidate', 'country' => 'IT']);
+        $this->artisan('wasser:discovery', ['--recheck' => true])->assertSuccessful();
+        $this->assertSame('rejected', \App\Models\CompanyCandidate::where('domain', 'xjyco.com')->value('status'));
+        $this->assertSame('Addolcitori Northstar', \App\Models\CompanyCandidate::where('domain', 'addolcitori-northstar.it')->value('name'));
+    }
 }
