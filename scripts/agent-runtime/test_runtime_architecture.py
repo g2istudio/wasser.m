@@ -1107,3 +1107,11 @@ class Batch3Round4Test(unittest.TestCase):
                 '<img src="https://www.water-tech.be/wp-content/uploads/2023/05/flipper.jpg">')
         self.assertEqual("https://www.water-tech.be/wp-content/uploads/2023/05/flipper.jpg",
                          _primary_image({}, BeautifulSoup(html, "html.parser"), "https://www.water-tech.be/produit/flipper/"))
+
+
+class BbaguaEnglishPagesTest(unittest.TestCase):
+    def test_service_pages_and_trailing_dot(self):
+        from crawler.candidate_worker import _looks_like_category, clean_model
+        for path in ("carrito", "frequently-asked-questions", "join-sat-bbagua", "technical-service", "work-with-us"):
+            self.assertTrue(_looks_like_category(PageSnapshot(url=f"https://bbagua.com/en/{path}", title="Bbagua", visible_text="")), path)
+        self.assertEqual("EUR 35", clean_model("EUR 35.", "Bbagua"))

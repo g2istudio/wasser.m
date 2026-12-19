@@ -192,6 +192,7 @@ SERVICE_PAGE_SEGMENTS = {
     "assistenza", "azienda", "chi-siamo", "chisiamo", "contatti", "contatto", "carrello", "categorie", "categoria",
     "newsletter", "newsletter-modulo", "installazioni", "condizioni", "spedizioni", "privacy", "index",
     "qui-sommes-nous", "contactez-nous", "over-ons", "klantenservice", "panier", "carrito", "contacto",
+    "frequently", "work", "join", "technical-service", "trolley", "cart", "faq", "faqs",
     "cerca", "diventa", "ricerca", "concessionario", "concessionari", "rivenditori", "distributori", "lavora-con-noi",
 }
 
@@ -464,6 +465,7 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
     if code and re.search(r"\d|-", code.group(1)):
         return code.group(1)
     value = re.sub(r"\s+", " ", value).strip(" -–|,")
+    value = re.sub(r"(?<=\w)\.$", "", value)  # "EUR 35." -> "EUR 35"
     value = re.sub(r"(?i)(^|\s)\.(eu|de|com|at|ch|net|org|shop)\b", " ", value).strip()  # "Evodrop .eu"
     value = re.sub(r"(?<=\d)\s+(EU|UK|US|INT|DE)$", "", value)  # regional variant of one model ("Osmo Pro 100 EU")
     # "BWT NEXT, Adoucisseur d'eau calcaire": the description after the comma is not the model
