@@ -21,6 +21,11 @@ def collect_page_http(url: str, max_visible_chars: int = 30_000) -> PageSnapshot
         for node in soup.select('script[type="application/ld+json"]')
         if node.get_text().strip()
     ]
+    from crawler.html_product import has_product_jsonld, synthesize_product_jsonld
+    if not has_product_jsonld(json_ld):
+        synthetic = synthesize_product_jsonld(response.text)
+        if synthetic:
+            json_ld.append(synthetic)
     for node in soup.select("script, style, noscript, svg"):
         node.decompose()
     return PageSnapshot(
@@ -28,4 +33,5 @@ def collect_page_http(url: str, max_visible_chars: int = 30_000) -> PageSnapshot
         title=title,
         visible_text=soup.get_text("\n", strip=True)[:max_visible_chars],
         json_ld=json_ld,
+        raw_content=response.text[:2_000_000],
     )

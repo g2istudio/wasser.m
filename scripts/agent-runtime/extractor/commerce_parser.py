@@ -136,6 +136,11 @@ def _json_documents(soup: BeautifulSoup) -> list[object]:
             result.append(json.loads(node.get_text()))
         except (json.JSONDecodeError, TypeError):
             continue
+    if not any(node.get("@type") == "Product" for doc in result for node in _walk_json(doc) if isinstance(node, dict)):
+        from crawler.html_product import synthesize_product_jsonld
+        synthetic = synthesize_product_jsonld(str(soup))
+        if synthetic:
+            result.append(json.loads(synthetic))
     return result
 
 
@@ -476,6 +481,7 @@ def extract_commerce_product(url: str, brand: str, model: str,
     technology = classify_technology(
         source, scoped_text, page_visible_text, page.snapshot.evidence_text, specs,
         find_quote=_find_quote, lookup=_lookup,
+        visible_keywords=node.get("_source") != "html",
     )
     technology_quote = technology[1] if technology and technology[0] == "Reverse Osmosis" else ""
     if technology:

@@ -89,8 +89,7 @@ def _looks_like_article(snapshot) -> bool:
     types = _jsonld_types(snapshot)
     if types & {"article", "blogposting", "newsarticle", "faqpage", "techarticle"} and "product" not in types:
         return True
-    if re.search(r'property=["\']og:type["\'][^>]*content=["\']article', snapshot.raw_content or "", re.I) and "product" not in types:
-        return True
+    # og:type=article alone is not enough: WordPress/Yoast sets it on ordinary product pages too.
     return bool(ARTICLE_PATH.search(re.sub(r"https?://[^/]+", "", snapshot.url))) and "product" not in types
 
 
@@ -247,6 +246,15 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
         name = re.split(r"\s+[|–—-]\s+", name, maxsplit=1)[0].strip()
         if name.casefold().startswith(value.casefold() + " ") and len(name.split()) <= 5:
             value = name
+        else:
+            # "Duschfilter Multi Slim" for model "Multi": take the words after the family word,
+            # so different products of one family don't merge into one model.
+            match = re.search(rf"(?i)(?<![\w-]){re.escape(value)}((?:\s+[\w.+-]+){{1,3}})", name)
+            if match:
+                tail = [w for w in match.group(1).split() if w.casefold() not in GENERIC_MODEL_WORDS]
+                tail = tail[:3]
+                if tail and not any(w.casefold() in COMPANY_WORDS for w in tail):
+                    value = " ".join([value, *tail])
     return value or None
 
 

@@ -380,3 +380,49 @@ class ArticleSkipTest(unittest.TestCase):
                                                           json_ld=['{"@type":"Product","name":"RO 7"}'])))
         self.assertIsNone(classify_technology(post.url, "Fluorid im Trinkwasser", post.visible_text, "", {},
                                               find_quote=_find_quote, lookup=_lookup))
+
+
+class HtmlProductAndReviewFixesTest(unittest.TestCase):
+    def test_shop_page_without_jsonld_gets_synthetic_product(self):
+        import json
+        from crawler.html_product import has_product_jsonld, synthesize_product_jsonld
+        html = ('<html><head><meta property="og:image" content="https://shop.example/a.jpg"></head><body>'
+                '<h1>Swiss Pure 500 Umkehrosmose</h1><span class="price">1.299,00 €</span>'
+                '<button>In den Warenkorb</button></body></html>')
+        node = json.loads(synthesize_product_jsonld(html))
+        self.assertEqual("Product", node["@type"])
+        self.assertEqual("Swiss Pure 500 Umkehrosmose", node["name"])
+        self.assertEqual(1299.0, node["offers"]["price"])
+        self.assertEqual("https://shop.example/a.jpg", node["image"])
+        micro = ('<div itemscope itemtype="https://schema.org/Product"><span itemprop="name">Aqua X2</span>'
+                 '<meta itemprop="price" content="499.90"><meta itemprop="priceCurrency" content="CHF"></div>')
+        node = json.loads(synthesize_product_jsonld(micro))
+        self.assertEqual(("Aqua X2", 499.9, "CHF"), (node["name"], node["offers"]["price"], node["offers"]["priceCurrency"]))
+        self.assertIsNone(synthesize_product_jsonld("<h1>Über uns</h1><p>Wir sind ein Familienbetrieb.</p>"))
+        self.assertTrue(has_product_jsonld(['{"@graph":[{"@type":"Product"}]}']))
+
+    def test_og_article_alone_is_not_an_article(self):
+        from crawler.candidate_worker import _looks_like_article
+        page = PageSnapshot(url="https://evodrop.example/evofilter/", title="EVOfilter", visible_text="",
+                            raw_content='<meta property="og:type" content="article">',
+                            json_ld=['{"@graph":[{"@type":"WebPage"}]}'])
+        self.assertFalse(_looks_like_article(page))
+        post = PageSnapshot(url="https://evodrop.example/antibiotika-im-wasser/", title="Antibiotika im Wasser", visible_text="",
+                            raw_content='<meta property="og:type" content="article">',
+                            json_ld=['{"@graph":[{"@type":"Article"},{"@type":"WebPage"}]}'])
+        self.assertTrue(_looks_like_article(post))
+
+    def test_body_keywords_allowed_for_real_products_and_family_models_split(self):
+        from crawler.candidate_worker import clean_model
+        from extractor.category_rules import classify_technology
+        from extractor.commerce_parser import _find_quote, _lookup
+        found = classify_technology("https://aquasafe.example/as5000ff", "AS5000FF Direktflussanlage", "Mit Aktivkohle Block.", "", {},
+                                    find_quote=_find_quote, lookup=_lookup, visible_keywords=True)
+        self.assertIsNotNone(found)
+        self.assertIn("Aktivkohle", found[1])
+        snap = PageSnapshot(url="https://riva.example/duschfilter-riva-multi-slim", title="Duschfilter riva Multi Slim", visible_text="",
+                            json_ld=['{"@type":"Product","name":"Duschfilter riva Multi Slim"}'])
+        self.assertEqual("Multi Slim", clean_model("Multi", "riva", snap))
+        snap2 = PageSnapshot(url="https://riva.example/multi", title="Untertisch-Trinkwasserfilter Multi", visible_text="",
+                             json_ld=['{"@type":"Product","name":"riva Untertisch-Trinkwasserfilter Multi"}'])
+        self.assertEqual("Multi", clean_model("Multi", "riva", snap2))
