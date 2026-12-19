@@ -38,7 +38,7 @@
 <h3 data-de="Ersatzfilter" data-en="Replacement filters">Ersatzfilter</h3>
 <table class="spec-table">
 @foreach ($product->replacementFilters as $f)
-<tr><td>{{ $f->name }}@if ($f->model_number) <small>({{ $f->model_number }})</small>@endif</td><td>@if ($f->lifetime_months){{ rtrim(rtrim(number_format($f->lifetime_months, 1, ',', ''), '0'), ',') }} <span data-de="Monate" data-en="months">Monate</span>@endif @if ($f->price) · {{ $product->money($f->price, 2) }}@endif</td></tr>
+<tr><td>{{ $f->name }}@if ($f->model_number) <small>({{ $f->model_number }})</small>@endif</td><td>@if ($f->lifetime_months){{ rtrim(rtrim(number_format($f->lifetime_months, 1, ',', ''), '0'), ',') }} <span data-de="Monate" data-en="months">Monate</span>@endif @if ($f->price) · {{ number_format((float) $f->price, 2, ',', '.') }} {{ \App\Models\Product::currencySymbol($f->currency ?: $product->currency) }}@endif</td></tr>
 @endforeach
 </table>
 @endif
