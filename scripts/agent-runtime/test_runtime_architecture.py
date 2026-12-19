@@ -623,3 +623,14 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://bw.example/p", title="BLACKWATER 3-Wege Küchenarmatur Chrom", visible_text="")))
         self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://x.example/p", title="RO 500 Umkehrosmose mit 3-Wege-Armatur", visible_text="")))
         self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x.example/p", title="Wassertest Set 10 Parameter", visible_text="")))
+
+    def test_old_brand_junk(self):
+        from crawler.candidate_worker import _looks_like_accessory
+        junk = ["Einbau des Wasserfiltersystems inkl. Anfahrt", "Kombifilter FX 17 Carbon/Keimsperre (Vorfilter)",
+                'Anschlussset 1" für Wasserfilteranlagen und Enthärtungsanlagen', "Filteranlagen Zubehör Anschluss 1-Zoll",
+                "Hydrex™ Water Treatment Chemicals", "Webinare"]
+        for title in junk:
+            self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x.example/p", title=title, visible_text="")), title)
+        keep = ["Umkehrosmoseanlage RO 400 mit Zubehör", "Osmoseanlage für Aquarium 300 GPD", "New Arctica Untertisch Trinkwasserfilter"]
+        for title in keep:
+            self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://x.example/p", title=title, visible_text="")), title)

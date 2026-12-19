@@ -45,7 +45,7 @@ ACCESSORY_TITLE_URL_TERMS = (
     "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
     "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset",
     "tankreiniger", "reiniger",
-    "wassertest", "testkit", "test kit", "reagenz", "reagenzien", "chemikalien", "montageservice", "montage service",
+    "wassertest", "testkit", "test kit", "reagenz", "reagenzien", "chemikalien", "chemicals", "webinar", "webinare", "seminar", "schulung", "montageservice", "montage service",
     "installationsservice", "testomat", "messgerät", "testgerät", "teststreifen", "trinkflasche", "flasche", "bottle", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
     "wechselpad", "wartungs set", "wartungsset", "austauschaktion", "anschluss set für", "anschlussset für", "travel anschluss", "wasserwirbler", "wirbler", "verwirbler", "reinigungsmittel", "aquastop", "wasserstop", "leckage", "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
@@ -73,6 +73,22 @@ def _looks_like_accessory(snapshot) -> bool:
     bare_title = re.sub(r"\s*\([^)]*\)", "", re.sub(r"\s+[-–|].*$", "", (snapshot.title or ""))).casefold().strip()
     if re.search(r"(gehäuse|gehaeuse|housing)\b", bare_title) and not re.search(r"\b(mit|inkl|inklusive|with)\b", bare_title):
         return True  # an empty filter housing ("Doppel-Wasserfilter-Gehäuse")
+    title_now = (snapshot.title or "").casefold()
+    # services ("Einbau des Wasserfiltersystems inkl. Anfahrt")
+    if re.match(r"\s*(einbau|installation|montage|wartung|service|inbetriebnahme|anfahrt)\b", title_now):
+        return True
+    # "Zubehör" named in the title beats any system word ("Filteranlagen Zubehör Anschluss 1-Zoll")
+    if re.search(r"zubehör|zubehoer", title_now) and not re.search(r"\b(mit|inkl|inklusive|with)\b[^|–-]*zubehör", title_now):
+        return True
+    # "Anschlussset 1\" für Wasserfilteranlagen": the thing before "für" decides, not the systems after it
+    head_before_for = re.split(r"\b(für|fuer|for|passend)\b", title_now, maxsplit=1)[0]
+    if head_before_for != title_now and WORD_ACCESSORY.search(head_before_for.replace("-", " ")) \
+            and not SYSTEM_TITLE_WORDS.search(head_before_for):
+        return True
+    # replacement / pre-filter cartridges ("Kombifilter FX 17 Carbon/Keimsperre (Vorfilter)")
+    if re.search(r"\b(vorfilter|nachfilter|keimsperre|ersatzkartusche|ersatzpatrone)\b", title_now) \
+            and not re.search(r"\b(mit|inkl|inklusive|with)\b", title_now):
+        return True
     # a tap on its own is an accessory; "Umkehrosmose mit 3-Wege-Armatur" is a system
     if re.search(r"(wasserhahn|armatur|mischbatterie|faucet)", raw_title) and not SYSTEM_TITLE_WORDS.search(raw_title) \
             and not re.search(r"\b(mit|inkl|inklusive|with)\b", raw_title):
