@@ -1,7 +1,7 @@
 @php
     $site = config('wasser.site_url');
     $canonical = $site.'/brands/'.$brand->slug;
-    $text = $brand->description('de') ?: $brand->name.': '.$products->count().' Wasseraufbereitungs-Systeme mit Herstellerdaten auf Wasser.Market.';
+    $text = $brand->description('de') ?: $brand->name.': '.$products->count().' '.($products->count() === 1 ? 'Wasseraufbereitungs-System' : 'Wasseraufbereitungs-Systeme').' mit Herstellerdaten auf Wasser.Market.';
     $ld = array_filter([
         '@context' => 'https://schema.org',
         '@type' => 'Brand',
@@ -31,7 +31,7 @@
 <div class="breadcrumbs"><a href="/">Home</a> / <a href="/brands">Marken</a> / {{ $brand->name }}</div>
 <h1>{{ $brand->name }}</h1>
 <p class="lead">{{ $text }}</p>
-<p>@if ($brand->country)<span class="badge">{{ $brand->country }}</span> @endif
+<p>@if ($brand->country)<span class="badge">{{ \App\Support\BrandGrid::countryName($brand->country) }}</span> @endif
 @if ($brand->website)<a href="{{ $brand->website }}" rel="nofollow noopener" target="_blank">Offizielle Website</a>@endif</p>
 <div class="product-grid">
 @foreach ($products as $product)

@@ -201,5 +201,13 @@ class SiteTest extends TestCase
         \App\Models\Product::create(['slug' => 'pending-x', 'brand_id' => $pending->id, 'brand_name' => 'Pending', 'name' => 'X', 'status' => 'published']);
         $this->get('/brands/pending')->assertNotFound();
         $this->get('/sitemap.xml')->assertOk()->assertSee('/brands/durlem');
+        \App\Models\Page::updateOrCreate(['path' => 'brands'], ['type' => 'page', 'title' => 'Marken', 'in_sitemap' => true, 'raw_html' => null,
+            'main_html' => '<main><p data-de="85 bekannte Hersteller">85 bekannte Hersteller</p><div class="grid"><a class="brand-directory-card" href="/brands/bwt">BWT</a></div><div class="panel brand-empty" id="brandDirectoryEmpty" hidden></div></main>']);
+        $html = $this->get('/brands')->assertOk()->getContent();
+        $this->assertStringContainsString(substr_count($html, 'class="brand-directory-card"').' bekannte Hersteller', $html);
+        $this->assertStringNotContainsString('85 bekannte Hersteller', $html);
+        $this->get('/brands')->assertSee('href="/brands/durlem"', false)
+            ->assertSee('data-brand-country="belgium"', false)->assertSee('Belgien · 1 Modell');
+        $this->get('/brands/durlem')->assertSee('Belgien')->assertSee('1 Wasseraufbereitungs-System mit');
     }
 }

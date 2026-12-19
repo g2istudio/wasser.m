@@ -66,6 +66,9 @@ class PageController extends Controller
             if ($page->path === 'compare') {
                 $page->main_html = str_replace(['zwei oder drei', 'two or three', 'Select two or three'], ['zwei bis vier', 'two to four', 'Select two to four'], $page->main_html);
             }
+            if ($page->path === 'brands' || $page->path === 'brands-en') {
+                $page->main_html = \App\Support\BrandGrid::sync($page->main_html);
+            }
             if ($page->path === 'products') {
                 $page->main_html = \App\Support\CatalogGrid::sync($page->main_html);
             }
