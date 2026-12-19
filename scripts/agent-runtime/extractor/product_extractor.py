@@ -2,7 +2,6 @@ import json
 import os
 import re
 from typing import Iterable, Type
-from ollama import chat
 from pydantic import BaseModel, Field
 from models.product import (
     Evidence, ProductImage, ProductValue, ScalarValue, WaterFilterProduct, ProductIdentity, SystemConfiguration,
@@ -101,6 +100,7 @@ def _run_pass(model_cls: Type[BaseModel], task: str, page_text: str, source_url:
             if not fallback:
                 raise
             print(f"    Gemini unavailable ({type(error).__name__}); falling back to local Qwen")
+    from ollama import chat  # optional: only for the local Qwen fallback
     response = chat(
         model=MODEL_NAME,
         messages=[{"role": "user", "content": prompt}],

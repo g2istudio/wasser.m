@@ -154,4 +154,34 @@ class SiteTest extends TestCase
         $this->get('/en/index.html')->assertRedirect('/en');
         $this->get('/sitemap.xml')->assertOk()->assertSee('/en/vergleich/'.$pair, false);
     }
+
+    public function test_outreach_drafts_need_approval_and_sending_is_off_by_default(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $brand = \App\Models\Brand::create(['name' => 'Acme Wasser', 'slug' => 'acme-wasser', 'website' => 'https://acme.de', 'contact_email' => 'info@acme.de']);
+        Product::create(['slug' => 'acme-ro', 'brand_id' => $brand->id, 'brand_name' => 'Acme Wasser', 'name' => 'RO 1', 'status' => 'published', 'price' => 400]);
+
+        $this->artisan('wasser:outreach')->assertSuccessful();
+        $msg = \App\Models\OutreachMessage::firstOrFail();
+        $this->assertSame('draft', $msg->status);
+        $this->assertSame('de', $msg->locale);
+        $this->assertStringContainsString('Acme Wasser RO 1', $msg->body);
+        $this->assertStringContainsString('Ersatzfilter', $msg->body);
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+
+        $msg->update(['status' => 'approved']);
+        $this->artisan('wasser:outreach --send')->assertSuccessful();
+        \Illuminate\Support\Facades\Mail::assertNothingSent(); // WASSER_OUTREACH_ENABLED is off
+
+        config(['wasser.outreach.enabled' => true, 'wasser.outreach.from' => 'daten@wasser.market']);
+        $this->artisan('wasser:outreach --send')->assertSuccessful();
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\OutreachMail::class, fn ($m) => $m->hasTo('info@acme.de'));
+        $this->assertSame('sent', $msg->fresh()->status);
+
+        $this->artisan('wasser:outreach --plan')->assertSuccessful();
+        $this->assertSame(1, \App\Models\OutreachMessage::count()); // no new request within 90 days, reminder only after 10 days
+        $this->travel(11)->days();
+        $this->artisan('wasser:outreach --plan')->assertSuccessful();
+        $this->assertSame(1, \App\Models\OutreachMessage::where('kind', 'reminder')->count());
+    }
 }

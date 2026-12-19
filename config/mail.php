@@ -37,6 +37,17 @@ return [
 
     'mailers' => [
 
+        // Dedicated mailbox for manufacturer data requests (replies are read via IMAP).
+        'outreach' => [
+            'transport' => 'smtp',
+            'scheme' => env('OUTREACH_SMTP_SCHEME'),
+            'host' => env('OUTREACH_SMTP_HOST', '127.0.0.1'),
+            'port' => env('OUTREACH_SMTP_PORT', 587),
+            'username' => env('OUTREACH_SMTP_USERNAME'),
+            'password' => env('OUTREACH_SMTP_PASSWORD'),
+            'timeout' => 30,
+        ],
+
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),

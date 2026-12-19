@@ -11,3 +11,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('wasser:schedule-crawls')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('wasser:check-price-alerts')->hourly()->withoutOverlapping();
+Schedule::command('wasser:outreach')->dailyAt('09:30')->timezone('Europe/Berlin')->withoutOverlapping();

@@ -76,7 +76,11 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
 def main() -> int:
     client = WasserMarketApiClient()
     once = "--once" in sys.argv
+    max_jobs = int(sys.argv[sys.argv.index("--max-jobs") + 1]) if "--max-jobs" in sys.argv else 0
+    done = 0
     while True:
+        if max_jobs and done >= max_jobs:
+            return 0
         try:
             job = client.post_json("agent/jobs/claim", {}).get("job")
         except Exception as error:
@@ -84,6 +88,7 @@ def main() -> int:
             job = None
         if job:
             handle(client, job)
+            done += 1
             continue
         if once:
             return 0
