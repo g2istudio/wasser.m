@@ -224,4 +224,14 @@ class AgentImportApiTest extends TestCase
         $c->refresh();
         $this->assertSame(['candidate', 'AquaTwo', 1], [$c->status, $c->name, $c->hits]);
     }
+
+    public function test_batch_company_jobs_are_claimed_before_routine_crawls(): void
+    {
+        $old = \App\Models\CrawlSource::create(['name' => 'Old', 'kind' => 'domain', 'url' => 'https://old.example']);
+        $new = \App\Models\CrawlSource::create(['name' => 'New', 'kind' => 'domain', 'url' => 'https://new.example']);
+        \App\Models\CompanyCandidate::create(['domain' => 'new.example', 'name' => 'New', 'status' => 'crawling', 'crawl_source_id' => $new->id]);
+        \App\Models\CrawlJob::create(['crawl_source_id' => $old->id, 'status' => 'queued', 'command' => ['discover', '--brand', 'Old']]);
+        $batchJob = \App\Models\CrawlJob::create(['crawl_source_id' => $new->id, 'status' => 'queued', 'command' => ['discover', '--brand', 'New']]);
+        $this->assertSame($batchJob->id, $this->send([], 'p1', path: '/api/agent/jobs/claim')->json('job.id'));
+    }
 }

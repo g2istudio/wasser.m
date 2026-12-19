@@ -15,8 +15,13 @@ class AgentJobController extends Controller
     {
         $job = DB::transaction(function () {
             // Company searches (no source) go first so new candidates do not wait behind long brand crawls.
-            $job = CrawlJob::where('status', 'queued')->orderByRaw('CASE WHEN crawl_source_id IS NULL THEN 0 ELSE 1 END')
-                ->orderBy('id')->lockForUpdate()->first();
+            // Then the companies of the running discovery batch, then routine re-crawls of known brands.
+            $batchSources = \App\Models\CompanyCandidate::where('status', 'crawling')->whereNotNull('crawl_source_id')->pluck('crawl_source_id')->all();
+            $query = CrawlJob::where('status', 'queued');
+            $query->orderByRaw('CASE WHEN crawl_source_id IS NULL THEN 0 '
+                .($batchSources ? 'WHEN crawl_source_id IN ('.implode(',', array_map('intval', $batchSources)).') THEN 1 ' : '')
+                .'ELSE 2 END');
+            $job = $query->orderBy('id')->lockForUpdate()->first();
             $job?->update(['status' => 'running', 'started_at' => now()]);
 
             return $job;
