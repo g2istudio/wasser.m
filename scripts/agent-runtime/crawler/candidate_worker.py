@@ -425,8 +425,16 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
         return model
     from urllib.parse import unquote
     value = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), unquote(model))
+    for _ in range(4):  # "Skin &amp;amp;amp; Hair": entities escaped several times
+        if "&" not in value or unescape(value) == value:
+            break
+        value = unescape(value)
     value = re.sub(r"[®™©]", "", value).strip()
     value = re.sub(r"(?i)\bc2ae\b|\be284a2\b", "", value).strip()
+    # "Libertos à Osmoseur Fontaine 75GPD Mobile": what follows "à/pour/for" describes the product
+    split = re.match(r"^(.{3,}?)\s+(?:à|pour)\s+(.+)$", value)
+    if split and any(w not in GENERIC_MODEL_WORDS for w in re.findall(r"[\wäöüß]+", split.group(1).casefold())):
+        value = split.group(1).strip()
     value = re.sub(r"(?i)^the\s+", "", value)
     if brand:
         for _ in range(2):
@@ -461,7 +469,7 @@ def _slug_tokens(url: str) -> list[str]:
 
 SLUG_STOP_WORDS = {"mise", "en", "service", "gratuite", "gratuit", "avec", "accessoires", "accessoire", "gros", "debit",
                    "filtrant", "mural", "offert", "offerte", "livraison", "promo", "neuf", "nouveau", "pack", "et", "sans",
-                   "vanne", "valvola", "ventil", "valve", "a", "à", "au", "aux", "pour", "per", "con", "with", "mit", "für", "fur"}
+                   "vanne", "valvola", "ventil", "valve", "complet", "complete", "completo", "komplett", "accessori", "a", "à", "au", "aux", "pour", "per", "con", "with", "mit", "für", "fur"}
 
 
 def _format_token(token: str, upper: bool) -> str:
@@ -476,6 +484,9 @@ def _model_from_slug(url: str, brand: str | None) -> str | None:
     tokens = [t for t in _slug_tokens(url) if t not in GENERIC_MODEL_WORDS and t not in brand_tokens
               and t not in SLUG_STOP_WORDS
               and t not in COMPANY_WORDS and t not in NAVIGATION_WORDS and not re.fullmatch(r"\d{5,}", t)]
+    size = next((t for t in tokens if re.fullmatch(r"\d+l", t)), None)
+    if size and VALVE_PATTERN.search(" ".join(_slug_tokens(url))):
+        return size.upper()  # "25L"; _add_variant_parts adds the valve and "Kit" in its own spelling
     if not tokens or len(tokens) > 4:
         return None
     if not any(re.search(r"[a-z]{3}", t) for t in tokens) and not re.fullmatch(r"\d+l", tokens[0]):

@@ -929,8 +929,7 @@ class PublishedCardsRegressionTest(unittest.TestCase):
 
     def test_valve_softener_keeps_its_model(self):
         from crawler.candidate_worker import _model_from_slug
-        self.assertEqual("25L Fleck 5600 SXT",
-                         _model_from_slug("https://www.apic.fr/611-adoucisseur-d-eau-25l-vanne-fleck-5600-sxt.html", "APIC"))
+        self.assertEqual("25L", _model_from_slug("https://www.apic.fr/611-adoucisseur-d-eau-25l-vanne-fleck-5600-sxt.html", "APIC"))
         self.assertEqual("25L", _model_from_slug("https://www.apic.fr/612-adoucisseur-25l", "APIC"))
 
     def test_product_pages_with_plural_titles_or_class_addresses(self):
@@ -961,3 +960,20 @@ class PublishedCardsRegressionTest(unittest.TestCase):
     def test_owned_brands_are_not_foreign(self):
         from crawler.candidate_worker import foreign_brand
         self.assertIsNone(foreign_brand(self._snap("https://www.pentair.eu/p/everpure-h-104", "Everpure H-104"), "Pentair"))
+
+
+
+class ApicKitRegressionTest(unittest.TestCase):
+    def test_kit_variants_keep_their_published_models(self):
+        from crawler.candidate_worker import _model_from_slug, _add_variant_parts, clean_model
+        base = "https://www.apic.fr/adoucisseurs-d-eau/"
+        cases = {
+            "606-adoucisseur-d-eau-25l-vanne-fleck-5600-sxt-complet-avec-accessoires-3497389634464.html": "25L Fleck 5600 SXT Kit",
+            "607-adoucisseur-d-eau-30l-fleck-5600sxt-complet-avec-accessoires-3497389634471.html": "30L Fleck 5600 SXT Kit",
+            "608-adoucisseur-d-eau-18l-vanne-canature-complet-avec-accessoires-3497389634501.html": "18L Canature Kit",
+        }
+        for slug, expected in cases.items():
+            snap = PageSnapshot(url=base + slug, title="APIC", visible_text="")
+            self.assertEqual(expected, _add_variant_parts(_model_from_slug(snap.url, "APIC"), snap), slug)
+        self.assertEqual("Libertos", clean_model("Libertos à Osmoseur Fontaine 75GPD Mobile", "OJA"))
+        self.assertEqual("Skin & Hair", clean_model("Skin &amp;amp;amp; Hair", "riva"))
