@@ -112,7 +112,7 @@ def _looks_like_accessory(snapshot) -> bool:
            for part in segments[:-1]):
         return True
     # cleaning wipes (riva)
-    if re.search(r"tücher|tuecher|wipes|lingettes", title_now):
+    if re.search(r"tuch\b|tücher|tuecher|wipes|lingettes", title_now):
         return True
     # "Zubehör" named in the title beats any system word ("Filteranlagen Zubehör Anschluss 1-Zoll")
     if re.search(r"zubehör|zubehoer", title_now) and not re.search(r"\b(mit|inkl|inklusive|with)\b[^|–-]*zubehör", title_now):
@@ -217,6 +217,9 @@ def _looks_like_service_page(snapshot) -> bool:
     if any(seg in SERVICE_PAGE_SEGMENTS or seg.split("-")[0] in SERVICE_PAGE_SEGMENTS - {"index"} for seg in segments):
         return True
     if segments and segments[-1] in SECTION_LAST_SEGMENTS:
+        return True
+    # "/legionellenfilter-einrichtungen/": a page for a sector (facilities, applications), not a product
+    if segments and re.search(r"-(einrichtungen|anwendungen|branchen|bereiche|applications|secteurs|settori|sectores)$", segments[-1]):
         return True
     head = (snapshot.title or "").split("|", 1)[0].split(" - ", 1)[0].strip().casefold()
     return head in {"chi siamo", "contatti", "contattaci", "assistenza", "azienda", "qui sommes-nous", "contact",

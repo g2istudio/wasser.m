@@ -1173,3 +1173,10 @@ class WaveFixesTest(unittest.TestCase):
                            ("https://depuralba.com/nuestros-productos/descalcificadores/descalcificador-mini-lcd/", "Descalcificador Mini LCD"),
                            ("https://depuralba.com/nuestros-productos/descalcificadores/descalcificador-nssr-160/", "Descalcificador NSSR 160")):
             self.assertFalse(_looks_like_category(snap(url, title)), url)
+
+    def test_sector_pages_and_single_cloth(self):
+        from crawler.candidate_worker import _looks_like_category, _looks_like_accessory
+        snap = lambda url, title: PageSnapshot(url=url, title=title, visible_text="")
+        self.assertTrue(_looks_like_category(snap("https://riva.de/legionellenfilter-einrichtungen/", "Legionellenfilter für Einrichtungen")))
+        self.assertFalse(_looks_like_category(snap("https://riva.de/legionellenfilter-riva-l1/", "riva Legionellenfilter L1")))
+        self.assertTrue(_looks_like_accessory(snap("https://riva.de/p/tuch", "Profi-Mikrofasertuch")))
