@@ -1,3 +1,4 @@
+from crawler.politeness import wait_for_host
 from dataclasses import dataclass
 from urllib.parse import urldefrag, urljoin, urlparse
 import re
@@ -132,6 +133,7 @@ async def discover_catalogs(home_url: str, limit: int = 12) -> list[CatalogCandi
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(headless=True)
         page = await browser.new_page(viewport={"width": 1440, "height": 1200})
+        wait_for_host(home_url)
         await page.goto(home_url, wait_until="domcontentloaded", timeout=60_000)
         await page.wait_for_timeout(4_000)
         anchors = await page.locator("a[href]").evaluate_all(
@@ -176,6 +178,7 @@ async def discover_product_urls(catalog_url: str) -> list[str]:
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(headless=True)
         page = await browser.new_page(viewport={"width": 1440, "height": 1200})
+        wait_for_host(catalog_url)
         await page.goto(catalog_url, wait_until="domcontentloaded", timeout=60_000)
         await page.wait_for_timeout(4_000)
         hrefs = await page.locator("a[href]").evaluate_all(

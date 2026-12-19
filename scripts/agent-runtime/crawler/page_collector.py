@@ -1,3 +1,4 @@
+from crawler.politeness import polite_get, wait_for_host
 import json
 import os
 import re
@@ -49,7 +50,7 @@ async def collect_page(url: str, max_visible_chars: int = 30_000) -> PageSnapsho
     # Cheapest path first. Most commerce platforms render useful JSON-LD in the
     # initial HTML, so a browser or Firecrawl credit is usually unnecessary.
     try:
-        response = requests.get(
+        response = polite_get(
             url,
             headers={"User-Agent": "WasserMarketAgent/0.2", "Accept": "text/html,application/xhtml+xml"},
             timeout=30,
@@ -80,6 +81,7 @@ async def collect_page(url: str, max_visible_chars: int = 30_000) -> PageSnapsho
                 await page.close()
             page = await browser.new_page(viewport={"width": 1440, "height": 1200})
             try:
+                wait_for_host(url)
                 await page.goto(
                     url,
                     wait_until="domcontentloaded" if attempt == 0 else "commit",

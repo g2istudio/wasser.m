@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 import re
 
+from crawler.politeness import RateLimited
+
 from crawler.catalog_guard import find_existing_site_product, normalized_identity_part
 from crawler.discovery import classify_snapshot, identify_snapshot
 from crawler.http_collector import collect_page_http
@@ -43,7 +45,38 @@ ACCESSORY_TITLE_URL_TERMS = (
 
 def _looks_like_accessory(snapshot) -> bool:
     text = f"{snapshot.title} {snapshot.url}".casefold().replace("-", " ")
-    return any(term in text for term in ACCESSORY_TITLE_URL_TERMS)
+    if any(term in text for term in ACCESSORY_TITLE_URL_TERMS):
+        return True
+    title = snapshot.title.casefold()
+    # "… Filter für G2 Serie", "Filter for G3 series", "Filterset", "Kartusche"
+    return bool(re.search(r"\bfilter\w*\s+(für|fuer|for)\b|\b(serie|series)\b.*\bfilter|\bfilter\w*\b.*\b(serie|series)\b|filterset|kartusche|cartridge", title))
+
+
+_MODEL_CODE = re.compile(r"\b([A-Z]{1,5}(?:-?[A-Z0-9]+)*\d[A-Z0-9]*(?:-[A-Z0-9]+)*)\b")
+
+
+def _model_code(snapshot) -> str | None:
+    """Model codes such as G2P600 or WD-T3-T from the title or the URL."""
+    def ok(code: str) -> bool:
+        return 3 <= len(code) <= 20 and bool(re.search(r"[A-Z]", code)) and not re.fullmatch(
+            r"\d+[A-Z]*|[A-Z]?\d+(GPD|L|W|MM|CM|KG)", code)
+
+    for match in _MODEL_CODE.finditer(snapshot.title.split("|", 1)[0]):
+        if ok(match.group(1)):
+            return match.group(1)
+    stop = {"RO", "UV", "DE", "EN", "MIT", "UND", "FOR", "THE"}
+    tokens = snapshot.url.rstrip("/").rsplit("/", 1)[-1].upper().replace("_", "-").split("-")
+    for i, token in enumerate(tokens):
+        if re.search(r"\d", token) and re.search(r"[A-Z]", token):
+            first, last = i, i
+            while first > 0 and tokens[first - 1].isalpha() and len(tokens[first - 1]) <= 3 and tokens[first - 1] not in stop:
+                first -= 1
+            while last + 1 < len(tokens) and len(tokens[last + 1]) <= 2 and tokens[last + 1] not in stop:
+                last += 1
+            code = "-".join(tokens[first:last + 1])
+            if ok(code):
+                return code
+    return None
 
 
 def _official_page_system(snapshot) -> bool:
@@ -129,6 +162,8 @@ def preflight_url(
         brand = _canonical_official_brand(snapshot.url, brand, registry)
         model = _model_from_visible_properties(snapshot) or model
         model = _model_from_official_title(snapshot, brand, model)
+        if not model or not re.search(r"\d", model):
+            model = _model_code(snapshot) or model
         if not brand or not model:
             detail = "Identity unavailable without AI; held for manual identity review"
             repository.update_queue_status(url, "DRAFT", detail)
@@ -155,5 +190,8 @@ def preflight_url(
         return CandidateResult(url, "IDENTIFIED", brand, model, detail)
     except Exception as error:
         detail = f"{type(error).__name__}: {error}"
+        if isinstance(error, RateLimited) or "429" in detail:
+            repository.update_queue_status(url, "QUEUED", f"deferred: {detail}"[:1000])
+            return CandidateResult(url, "DEFERRED", None, None, detail)
         repository.update_queue_status(url, "ERROR", detail[:1000])
         return CandidateResult(url, "ERROR", None, None, detail)

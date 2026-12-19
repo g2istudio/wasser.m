@@ -1,3 +1,4 @@
+from crawler.politeness import polite_get
 from bs4 import BeautifulSoup
 import requests
 
@@ -5,7 +6,7 @@ from crawler.page_collector import PageSnapshot
 
 
 def collect_page_http(url: str, max_visible_chars: int = 30_000) -> PageSnapshot:
-    response = requests.get(
+    response = polite_get(
         url,
         headers={"User-Agent": "WasserMarketAgent/0.1"},
         timeout=30,

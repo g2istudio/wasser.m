@@ -172,10 +172,20 @@ async def process_pending(repository, meter, args) -> dict:
     else:
         # Classify discovered URLs (system vs. cartridge/accessory, duplicates) first.
         preflight = []
+        requeued = repository.requeue_rate_limited()
         candidates = [u for u in repository.queued_urls(limit=max(args.limit * 10, 50)) if is_likely_system_url(u)]
+        throttled: set[str] = set()
         for url in candidates[: max(args.limit * 3, 20)]:
+            host = urlsplit(url).netloc
+            if host in throttled:
+                continue  # stay QUEUED for the next run
             meter.consume("http", "requests", 1, metadata={"url": url, "purpose": "preflight"})
-            preflight.append(preflight_url(repository, url, str(ROOT / "config" / "official_brand_domains.json")).__dict__)
+            result = preflight_url(repository, url, str(ROOT / "config" / "official_brand_domains.json"))
+            if result.status == "DEFERRED":
+                throttled.add(host)
+            preflight.append(result.__dict__)
+        if requeued:
+            meter.event("RATE_LIMITED_REQUEUED", "preflight", detail={"count": requeued})
         results = await run_batch(repository, min(args.limit, args.max_products), meter=meter, force=args.force)
         return {"job_id": meter.job_id, "preflight": preflight, "results": [item.__dict__ for item in results],
                 "usage": repository.usage_totals(meter.job_id)}

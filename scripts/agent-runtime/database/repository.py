@@ -720,6 +720,15 @@ class ProductRepository:
             ).fetchall()
         return [row["url"] for row in rows]
 
+    def requeue_rate_limited(self) -> int:
+        """URLs that failed only because the site answered 429 go back to the queue."""
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE url_queue SET status='QUEUED', updated_at=CURRENT_TIMESTAMP "
+                "WHERE status='ERROR' AND (reason LIKE '%429%' OR reason LIKE '%Too Many Requests%')"
+            )
+            return cursor.rowcount
+
     def update_queue_status(self, url: str, status: str, reason: str = "") -> None:
         allowed = {"QUEUED", "IDENTIFIED", "SKIPPED", "EXTRACTING", "SAVED", "DRAFT", "ERROR"}
         if status not in allowed:

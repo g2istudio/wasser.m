@@ -8,6 +8,8 @@ publication gate can hold the record for review.
 
 from __future__ import annotations
 
+from crawler.politeness import polite_get
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -273,7 +275,7 @@ def _official_manuals(soup: BeautifulSoup, page_url: str, request_hook=None,
         try:
             if request_hook:
                 request_hook(href)
-            response = requests.get(href, headers={"User-Agent": USER_AGENT}, timeout=40)
+            response = polite_get(href, headers={"User-Agent": USER_AGENT}, timeout=40)
             response.raise_for_status()
             if len(response.content) > 20_000_000 or not response.content.startswith(b"%PDF"):
                 continue
@@ -375,7 +377,7 @@ def load_commerce_page(url: str, model: str, snapshot: PageSnapshot | None = Non
         final_url = snapshot.url
         headers = snapshot.http_metadata
     else:
-        response = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=35)
+        response = polite_get(url, headers={"User-Agent": USER_AGENT}, timeout=35)
         response.raise_for_status()
         if not response.encoding or response.encoding.casefold() in {"ascii", "iso-8859-1"}:
             response.encoding = response.apparent_encoding or "utf-8"
