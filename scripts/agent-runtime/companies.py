@@ -168,7 +168,8 @@ GENERIC_SITE_TITLES = re.compile(
 # a title made only of these words is a phrase ("Tratamiento de Agua"), not a name; "Eau Naturelle" keeps its name
 PHRASE_WORDS = {"tratamiento", "traitement", "trattamento", "wasseraufbereitung", "agua", "eau", "acqua", "de", "del",
                 "des", "du", "la", "le", "el", "di", "dell", "purificación", "purification", "y", "et", "e", "und",
-                "inversa", "inverse", "aguas", "eaux", "acque", "des", "l", "d"}
+                "inversa", "inverse", "aguas", "eaux", "acque", "des", "l", "d", "tratamientos", "traitements",
+                "trattamenti", "sistemas", "sistema", "soluciones", "solutions", "systèmes", "sistemi", "soluzioni"}
 
 
 def _generic_title(value: str) -> bool:

@@ -980,3 +980,12 @@ class ApicKitRegressionTest(unittest.TestCase):
                       "Osmoseur 700 GPD à débit direct"):
             self.assertNotIn(clean_model(whole, "Fluide"), {"Filtre", "Fontaine", "Carafe", "Osmoseur"}, whole)
         self.assertEqual("Skin & Hair", clean_model("Skin &amp;amp;amp; Hair", "riva"))
+
+
+class Batch3SmallFixesTest(unittest.TestCase):
+    def test_plural_phrases_and_consumables(self):
+        from companies import company_name
+        from crawler.candidate_worker import _looks_like_accessory
+        self.assertEqual("Depuralba", company_name("depuralba.com", "Tratamientos de agua", ""))
+        for title in ("Calcite 22,4 kg", "Mischbettharz 25 l Sack", "BAXERO Desinfektionslösung"):
+            self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://alfiltra.de/p/x", title=title, visible_text="")), title)

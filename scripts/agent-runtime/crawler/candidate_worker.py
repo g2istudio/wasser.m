@@ -73,6 +73,8 @@ ACCESSORY_TITLE_URL_TERMS = (
     "installationsservice", "testomat", "messgerät", "testgerät", "teststreifen", "trinkflasche", "flasche", "bottle", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
     "wechselpad", "wartungs set", "wartungsset", "austauschaktion", "anschluss set für", "anschlussset für", "travel anschluss", "wasserwirbler", "wirbler", "verwirbler", "reinigungsmittel", "aquastop", "wasserstop", "leckage", "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
     "nachfüllung", "nachfuellung", "nachfüllpack", "refill", "rechange", "ricambio", "ricambi", "recambio",
+    "desinfektionslösung", "desinfektionsloesung", "mischbettharz", "ionenaustauscherharz", "regeneriersalz",
+    "salztabletten", "calcite", "kg sack", "l sack", " sack ", "nachfüllharz", "filtermaterial", "filtermedium",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
 )
 
