@@ -78,3 +78,23 @@ def find_existing_site_product(
         if same_model and same_brand:
             return product
     return None
+
+
+def _normalized_url(url: str) -> str:
+    from urllib.parse import urlsplit
+    parts = urlsplit((url or "").strip())
+    host = parts.netloc.lower().removeprefix("www.")
+    return f"{host}{parts.path.rstrip('/').lower()}"
+
+
+def find_site_product_by_url(url: str, path: str | Path | None = None) -> dict | None:
+    """A site product whose source page is this URL (query and fragment ignored)."""
+    wanted = _normalized_url(url)
+    if not wanted or "/" not in wanted:
+        return None
+    for product in load_site_catalog(path):
+        for key in ("source", "source_url", "url_source"):
+            value = product.get(key)
+            if isinstance(value, str) and value and _normalized_url(value) == wanted:
+                return product
+    return None

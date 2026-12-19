@@ -3,7 +3,7 @@ import re
 
 from crawler.politeness import RateLimited
 
-from crawler.catalog_guard import find_existing_site_product, normalized_identity_part
+from crawler.catalog_guard import find_existing_site_product, find_site_product_by_url, normalized_identity_part
 from crawler.discovery import classify_snapshot, identify_snapshot
 from crawler.http_collector import collect_page_http
 from crawler.official_sites import load_official_registry, official_site_for_url
@@ -162,6 +162,26 @@ def _canonical_official_brand(url: str, extracted: str | None, registry: dict[st
     return str(site["brand"]).split(" / ")[0].strip()
 
 
+
+def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
+    """Brand and model from a product page; shared by preflight and extraction."""
+    brand, model = identify_snapshot(snapshot)
+    brand = _canonical_official_brand(snapshot.url, brand, registry)
+    model = _model_from_visible_properties(snapshot) or model
+    model = _model_from_official_title(snapshot, brand, model)
+    if not model or not re.search(r"\d", model):
+        code = _model_code(snapshot)
+        name = _jsonld_product_name(snapshot)
+        if name and brand:
+            name = re.sub(rf"(?i)^{re.escape(brand)}\s+", "", name)
+        name = re.split(r"\s+[|–—-]\s+", name or "", maxsplit=1)[0].strip()
+        if code:
+            model = code
+        elif name and len(name.split()) <= 6 and normalized_identity_part(name) != normalized_identity_part(brand or ""):
+            model = name
+    return brand, model
+
+
 def preflight_url(
     repository: ProductRepository,
     url: str,
@@ -191,24 +211,20 @@ def preflight_url(
             repository.classify_url(url, "SKIP", classification.reason)
             return CandidateResult(url, "SKIPPED", None, None, classification.reason)
 
-        brand, model = identify_snapshot(snapshot)
-        brand = _canonical_official_brand(snapshot.url, brand, registry)
-        model = _model_from_visible_properties(snapshot) or model
-        model = _model_from_official_title(snapshot, brand, model)
-        if not model or not re.search(r"\d", model):
-            code = _model_code(snapshot)
-            name = _jsonld_product_name(snapshot)
-            if name and brand:
-                name = re.sub(rf"(?i)^{re.escape(brand)}\s+", "", name)
-            name = re.split(r"\s+[|–—-]\s+", name or "", maxsplit=1)[0].strip()
-            if code:
-                model = code
-            elif name and len(name.split()) <= 6 and normalized_identity_part(name) != normalized_identity_part(brand or ""):
-                model = name
+        brand, model = resolve_identity(snapshot, registry)
         if not brand or not model:
             detail = "Identity unavailable without AI; held for manual identity review"
             repository.update_queue_status(url, "DRAFT", detail)
             return CandidateResult(url, "DRAFT", brand, model, detail)
+
+        same_page = find_site_product_by_url(snapshot.url) or find_site_product_by_url(url)
+        if same_page is not None:
+            detail = (
+                f"Source page already used by Wasser.Market product "
+                f"{same_page.get('brand', '')} {same_page.get('name', '')} (site id={same_page.get('id', 'unknown')})"
+            )
+            repository.update_queue_status(url, "SKIPPED", detail)
+            return CandidateResult(url, "SKIPPED", brand, model, detail)
 
         existing_site = find_existing_site_product(brand, model)
         if existing_site is not None:

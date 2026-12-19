@@ -166,3 +166,20 @@ class RuntimeArchitectureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SiteSourceUrlGuardTest(unittest.TestCase):
+    def test_same_source_page_is_found_ignoring_www_query_and_slash(self):
+        import json
+        from crawler.catalog_guard import find_site_product_by_url
+        from sources.wasser_market_api import content_hash
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "products.json"
+            path.write_text(json.dumps([{"id": 148, "brand": "OsmoFresh", "name": "Quella Life",
+                                         "source": "https://www.osmofresh.de/products/quella-life/?v=1"}]))
+            self.assertEqual(148, find_site_product_by_url("https://osmofresh.de/products/quella-life?v=2", path)["id"])
+            self.assertIsNone(find_site_product_by_url("https://osmofresh.de/products/quella-pro", path))
+            self.assertIsNone(find_site_product_by_url("https://osmofresh.de/", path))
+        a = {"price": {"value": 5, "checked_at": "2026-01-01"}}
+        self.assertEqual(content_hash(a), content_hash({"price": {"value": 5, "checked_at": "2026-02-01"}}))
+        self.assertNotEqual(content_hash(a), content_hash({"price": {"value": 6, "checked_at": "2026-01-01"}}))

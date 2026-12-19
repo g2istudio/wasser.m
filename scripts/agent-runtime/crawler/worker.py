@@ -7,8 +7,9 @@ from crawler.candidate_worker import (
     _model_from_official_title,
     _model_from_visible_properties,
     _official_page_system,
+    resolve_identity,
 )
-from crawler.catalog_guard import find_existing_site_product
+from crawler.catalog_guard import find_existing_site_product, find_site_product_by_url
 from crawler.discovery import classify_snapshot, identify_snapshot
 from crawler.official_sites import load_official_registry
 from crawler.official_sites import canonical_domain, official_site_for_url
@@ -259,17 +260,23 @@ async def process_url(
             classification.reason if not official_fallback else "Official product page system terminology",
         )
 
-        brand, model = identify_snapshot(snapshot)
         registry = load_official_registry("config/official_brand_domains.json")
-        brand = _canonical_official_brand(snapshot.url, brand, registry)
-        model = _model_from_visible_properties(snapshot) or model
-        model = _model_from_official_title(snapshot, brand, model)
+        brand, model = resolve_identity(snapshot, registry)
         brand = expected_brand or brand
         model = expected_model or model
         if not brand or not model:
             detail = "Identity unavailable before extraction; blocked to prevent an unchecked duplicate"
             repository.update_queue_status(url, "DRAFT", detail)
             return WorkResult(url, "DRAFT", detail)
+
+        same_page = find_site_product_by_url(snapshot.url) or find_site_product_by_url(url)
+        if same_page is not None and not force:
+            detail = (
+                f"Source page already used by Wasser.Market product "
+                f"{same_page.get('brand', '')} {same_page.get('name', '')} (site id={same_page.get('id', 'unknown')})"
+            )
+            repository.update_queue_status(url, "SKIPPED", detail)
+            return WorkResult(url, "SKIPPED", detail)
 
         existing_site_product = find_existing_site_product(brand, model)
         if existing_site_product is not None and not force:
