@@ -792,6 +792,11 @@ class ProductRepository:
             )
             return cursor.rowcount
 
+    def queue_status(self, url: str) -> str | None:
+        with self._connect() as connection:
+            row = connection.execute("SELECT status FROM url_queue WHERE url=?", (url,)).fetchone()
+        return row["status"] if row else None
+
     def update_queue_status(self, url: str, status: str, reason: str = "") -> None:
         allowed = {"QUEUED", "IDENTIFIED", "SKIPPED", "EXTRACTING", "SAVED", "DRAFT", "ERROR"}
         if status not in allowed:

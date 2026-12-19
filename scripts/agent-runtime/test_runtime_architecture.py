@@ -563,3 +563,22 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
             product = extract_commerce_product("https://r.example/p", brand, model, snapshot=snap)
             product = product[0] if isinstance(product, tuple) else product
             self.assertEqual(expected, product.identity.product_name.value)
+
+    def test_batch1_review_round(self):
+        from crawler.candidate_worker import _language_alternates, _looks_like_accessory, clean_model
+        from extractor.category_rules import classify_technology
+        from extractor.commerce_parser import _find_quote, _lookup
+        snap = PageSnapshot(url="https://frei.example/umkehrosmose/fatro-a200", title="Fatro A200", visible_text="",
+                            raw_content='<link rel="alternate" hreflang="en" href="https://frei.example/en/reverse-osmosis/fatro-a200">'
+                                        '<link rel="alternate" hreflang="x-default" href="https://frei.example/">')
+        self.assertEqual(["https://frei.example/en/reverse-osmosis/fatro-a200"], _language_alternates(snap))
+        self.assertIsNone(clean_model(".eu", "Evodrop"))
+        found = classify_technology("https://t.example/infinity-protect", "Infinity Protect Osmose Wasserfilter", "", "", {},
+                                    find_quote=_find_quote, lookup=_lookup)
+        self.assertEqual("Reverse Osmosis", found[0])
+        found = classify_technology("https://t.example/infinity-vital", "Infinity Vital Wasserfilter", "", "", {},
+                                    find_quote=_find_quote, lookup=_lookup, keyword_text="Die Umkehrosmose Filteranlage für die Küche")
+        self.assertEqual("Reverse Osmosis", found[0])
+        for title in ("Kombifilter-Element 10 Zoll", "Doppel-Wasserfilter-Gehäuse - 1/2\" IG / Ja / Ja"):
+            self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://wm.example/p", title=title, visible_text="")), title)
+        self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://riva.example/p", title="rivaALVA Life EM mit EM-Keramik & Edelstahlgehäuse", visible_text="")))

@@ -477,6 +477,8 @@ def extract_commerce_product(url: str, brand: str, model: str,
         title = document_title
     # Shop titles carry slogans after "|" or "–" ("riva Multi SLIM – Der Duschfilter für …"): keep the product part.
     title = unescape(unescape(title or ""))
+    # "- 1/2" IG / Ja / Ja": variant choices, never part of the name
+    title = re.sub(r'\s+-\s+[^-]{0,40}\s/\s.*$', "", title).strip()
     # "– Schlauchanschlussset: Ja": a variant attribute, never part of the name
     title = re.sub(r"\s+[–—-]\s+[^–—|:]{2,40}:\s*[^–—|]{1,40}$", "", title).strip()
     parts = re.split(r"\s+[|–—]\s+|\s+-\s+", title, maxsplit=1)
@@ -504,11 +506,14 @@ def extract_commerce_product(url: str, brand: str, model: str,
     logo = _brand_logo(documents, soup, source)
 
     product = WaterFilterProduct()
-    product.identity.brand = _evidence(brand, brand, source)
+    # "ASANA®" on the page for brand "Asana": quote the page's own spelling
+    brand_hit = re.search(re.escape(brand), page.snapshot.evidence_text, re.I) if brand else None
+    brand_quote = brand_hit.group(0) if brand_hit else brand
+    product.identity.brand = _evidence(brand, brand_quote, source)
     product.identity.model = _evidence(model, model if model in page.snapshot.evidence_text else title, source)
     name_quote = title if title in page.snapshot.evidence_text else (model if model in page.snapshot.evidence_text else title)
     product.identity.product_name = _evidence(title, name_quote, source)
-    product.identity.manufacturer_name = _evidence(brand, brand, source)
+    product.identity.manufacturer_name = _evidence(brand, brand_quote, source)
     sku = _clean(node.get("mpn") or node.get("sku"))
     if sku:
         product.identity.sku_mpn = _evidence(sku, sku, source)

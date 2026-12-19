@@ -63,16 +63,28 @@ def classify_technology(
 
     # Generic technologies only from the product's own title/description: an article that merely
     # mentions "Aktivkohle" in its text must not become a product.
-    for value, terms in KEYWORD_TECHNOLOGIES:
+    ro_terms = ("Umkehrosmose", "Osmoseanlage", "Osmose-Anlage", "Osmose Wasserfilter", "Osmose-Wasserfilter",
+                "Osmosefilter", "Osmose", "reverse osmosis")
+    quote = find_quote(scoped_text, *ro_terms)
+    if quote:
+        return "Reverse Osmosis", quote
+    specific = [item for item in KEYWORD_TECHNOLOGIES if item[0] != "Water Filtration"]
+    generic = [item for item in KEYWORD_TECHNOLOGIES if item[0] == "Water Filtration"]
+    for value, terms in specific:
         quote = find_quote(scoped_text, *terms)
         if quote:
             return value, quote
     # Pages with real product structured data (articles are already rejected) may name the
-    # technology only in the body text.
+    # technology only in the body text; "Wasserfilter" in the title must not hide "Umkehrosmose" there.
     if keyword_text:
-        quote = find_quote(keyword_text, "Umkehrosmose", "Osmoseanlage", "Osmose-Anlage", "reverse osmosis")
+        quote = find_quote(keyword_text, *ro_terms[:-2], "reverse osmosis")
         if quote:
             return "Reverse Osmosis", quote
+    for value, terms in generic:
+        quote = find_quote(scoped_text, *terms)
+        if quote:
+            return value, quote
+    if keyword_text:
         for value, terms in KEYWORD_TECHNOLOGIES:
             quote = find_quote(keyword_text, *terms)
             if quote:

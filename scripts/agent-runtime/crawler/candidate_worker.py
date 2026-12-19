@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import re
+from html import unescape
 
 from crawler.accessories import filter_offer, looks_like_replacement_filter
 from crawler.politeness import RateLimited
@@ -43,7 +44,7 @@ ACCESSORY_TITLE_URL_TERMS = (
     "additional year",
     "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
     "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset",
-    "tankreiniger", "reiniger", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
+    "tankreiniger", "reiniger", "filterelement", "filter element", "filtereinsatz", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
     "wechselpad", "wartungs set", "wartungsset", "austauschaktion", "anschluss set für", "anschlussset für", "travel anschluss", "wasserwirbler", "wirbler", "verwirbler", "reinigungsmittel", "aquastop", "wasserstop", "leckage", "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
 )
@@ -64,6 +65,9 @@ def _looks_like_accessory(snapshot) -> bool:
         return True
     # a hose on its own is an accessory; "Trinkwasserfilter … mit Schlauchanschluss" is a system
     title = (snapshot.title or "").casefold().replace("-", " ")
+    bare_title = re.sub(r"\s+[-–|].*$", "", (snapshot.title or "")).casefold().strip()
+    if re.search(r"(gehäuse|gehaeuse|housing)$", bare_title) and not re.search(r"\bmit\b", bare_title):
+        return True  # an empty filter housing ("Doppel-Wasserfilter-Gehäuse")
     included = re.search(r"\bmit\s+[\w ]{0,20}?(schlauch|anschluss|kupplung)", f"{title} {text}")
     if WORD_ACCESSORY.search(text) and not SYSTEM_TITLE_WORDS.search(title) and not included:
         return True
@@ -273,6 +277,8 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
     if code and re.search(r"\d|-", code.group(1)):
         return code.group(1)
     value = re.sub(r"\s+", " ", value).strip(" -–|,")
+    value = re.sub(r"(?i)(^|\s)\.(eu|de|com|at|ch|net|org|shop)\b", " ", value).strip()  # "Evodrop .eu"
+
     if snapshot is not None and value and " " not in value and not re.search(r"\d", value):
         value = _extend_family_word(value, brand, snapshot)
     # a marketing headline ("Moderne Enthärtungsanlage für Ein- und Mehrfamilienhäuser") is not a model
@@ -304,12 +310,30 @@ def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
     model = clean_model(model, brand, snapshot)
     if _is_navigation_word(model):
         model = None
+    if not model:
+        # last resort: a distinctive one-word product slug (/products/evodescale)
+        slug = re.sub(r"https?://[^/]+", "", snapshot.url).rstrip("/").rsplit("/", 1)[-1]
+        if re.fullmatch(r"[a-z][a-z0-9]{4,24}", slug or "") and slug not in GENERIC_MODEL_WORDS \
+                and not _is_navigation_word(slug) and normalized_identity_part(slug) != normalized_identity_part(brand or ""):
+            model = slug.capitalize()
     # the brand's own name ("ALB", "ALB-FILTER" for Alb Filter) is not a model
     if model and brand:
         m, b = normalized_identity_part(model), normalized_identity_part(brand)
         if m and b and (m == b or b.startswith(m) or m.startswith(b) and len(m) - len(b) <= 7 and m[len(b):] in {"", "filter", "gmbh", "wasser", "water", "shop"}):
             model = None
     return brand, model
+
+
+def _language_alternates(snapshot) -> list[str]:
+    """hreflang links: /umkehrosmose/fatro-a200 and /en/reverse-osmosis/fatro-a200 are one product."""
+    raw = snapshot.raw_content or ""
+    urls = []
+    for tag in re.findall(r"<link\b[^>]*>", raw, re.I):
+        if re.search(r'rel=["\']alternate["\']', tag, re.I) and re.search(r"hreflang=", tag, re.I):
+            href = re.search(r'href=["\']([^"\']+)', tag, re.I)
+            if href and not re.search(r'hreflang=["\']x-default', tag, re.I):
+                urls.append(unescape(href.group(1)))
+    return urls
 
 
 def preflight_url(
@@ -364,6 +388,15 @@ def preflight_url(
             )
             repository.update_queue_status(url, "SKIPPED", detail)
             return CandidateResult(url, "SKIPPED", brand, model, detail)
+
+        for alternate in _language_alternates(snapshot):
+            if alternate.rstrip("/") == snapshot.url.rstrip("/"):
+                continue
+            used = find_site_product_by_url(alternate)
+            if used is not None or repository.queue_status(alternate) in {"SAVED", "PUBLISHED", "EXTRACTING"}:
+                detail = f"Language version of an already processed page: {alternate}"
+                repository.update_queue_status(url, "SKIPPED", detail)
+                return CandidateResult(url, "SKIPPED", brand, model, detail)
 
         existing_site = find_existing_site_product(brand, model)
         if existing_site is not None:
