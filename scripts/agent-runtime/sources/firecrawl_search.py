@@ -76,7 +76,7 @@ class FirecrawlSearchProvider:
             "onlyMainContent": False,
         }).encode("utf-8")
         request = Request(
-            "https://api.firecrawl.dev/v1/scrape",
+            "https://api.firecrawl.dev/v2/scrape",
             data=body,
             method="POST",
             headers={
