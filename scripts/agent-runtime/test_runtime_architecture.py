@@ -544,3 +544,22 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         title = "riva Multi SLIM – Der Duschfilter für reines Wasser | riva"
         head = _re.split(r"\s+[|–—]\s+|\s+-\s+", title, maxsplit=1)[0].strip()
         self.assertEqual("riva Multi SLIM", head)
+
+    def test_product_names_without_category_tails(self):
+        from extractor.commerce_parser import extract_commerce_product
+        def html(title, name):
+            return (f'<html><head><title>{title}</title><script type="application/ld+json">'
+                    f'{{"@type":"Product","name":"{name}","image":"https://r.example/a.jpg",'
+                    f'"offers":{{"price":"99.00","priceCurrency":"EUR"}}}}</script></head><body><h1>{name}</h1>'
+                    f'<p>{title}</p></body></html>')
+        cases = [
+            ("riva Multi SLIM Duschfilter | Bakterien- und Legionellenfilter", "riva Multi SLIM Duschfilter | Bakterien- und Legionellenfilter", "Multi SLIM", "riva", "riva Multi SLIM Duschfilter"),
+            ("rivaALVA Life EM mit EM-Keramik &amp;amp; Edelstahlgehäuse – Schlauchanschlussset: Ja", "rivaALVA Life EM mit EM-Keramik &amp;amp; Edelstahlgehäuse – Schlauchanschlussset: Ja", "ALVA Life EM", "riva", "rivaALVA Life EM mit EM-Keramik & Edelstahlgehäuse"),
+            ("TRINK K LAR - OSMOSE Wasserfilter", "TRINK K LAR - OSMOSE Wasserfilter", "Infinity Basic", "Aqua Felix", "Aqua Felix Infinity Basic"),
+        ]
+        for title, name, model, brand, expected in cases:
+            snap = PageSnapshot(url="https://r.example/p", title=title, visible_text=f"{title} {model}",
+                                raw_content=html(title, name), json_ld=[])
+            product = extract_commerce_product("https://r.example/p", brand, model, snapshot=snap)
+            product = product[0] if isinstance(product, tuple) else product
+            self.assertEqual(expected, product.identity.product_name.value)

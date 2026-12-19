@@ -13,6 +13,7 @@ from crawler.politeness import polite_get
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
+from html import unescape
 from io import BytesIO
 import json
 import logging
@@ -128,6 +129,10 @@ def _main_text(soup: BeautifulSoup) -> str:
         node.decompose()
     main = copy.select_one("main, [role=main], article, .product, #content") or copy
     return re.sub(r"\s+", " ", main.get_text(" ")).strip()
+
+
+def _alnum_key(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (value or "").casefold())
 
 
 def _walk_json(value: object) -> Iterable[dict]:
@@ -471,15 +476,23 @@ def extract_commerce_product(url: str, brand: str, model: str,
     ):
         title = document_title
     # Shop titles carry slogans after "|" or "–" ("riva Multi SLIM – Der Duschfilter für …"): keep the product part.
-    parts = re.split(r"\s+[|–—]\s+|\s+-\s+", title or "", maxsplit=1)
+    title = unescape(unescape(title or ""))
+    # "– Schlauchanschlussset: Ja": a variant attribute, never part of the name
+    title = re.sub(r"\s+[–—-]\s+[^–—|:]{2,40}:\s*[^–—|]{1,40}$", "", title).strip()
+    parts = re.split(r"\s+[|–—]\s+|\s+-\s+", title, maxsplit=1)
     head = parts[0].strip()
     tail = parts[1] if len(parts) > 1 else ""
     slogan = bool(re.search(r"(?i)\b(der|die|das|dein|ihr|ihre|für|jetzt|online|kaufen|shop|bestellen|günstig|"
                             r"versandkostenfrei|offizieller?|your|buy|official|store)\b", tail)) \
         or (brand and tail.strip().casefold() == brand.casefold())
-    if tail and slogan and len(head) >= 3 and (not model or model.casefold() in head.casefold()
-                                                or model.casefold() not in (title or "").casefold()):
+    model_in_head = bool(model) and model.casefold() in head.casefold()
+    # after " | " shops put a category or slogan; keep it only when the model is not in the head
+    if tail and len(head) >= 3 and (model_in_head and " | " in title or slogan and (
+            not model or model_in_head or model.casefold() not in title.casefold())):
         title = head
+    # the page name is the site's name ("TRINK K LAR - OSMOSE Wasserfilter"): brand + model says more
+    if model and model.casefold() not in title.casefold() and _alnum_key(model) not in _alnum_key(title):
+        title = f"{brand} {model}".strip() if brand else model
     from crawler.candidate_worker import GENERIC_MODEL_WORDS
     words = re.findall(r"[\wäöüß]+", (title or "").casefold())
     if document_title and words and all(w in GENERIC_MODEL_WORDS for w in words):
@@ -493,7 +506,8 @@ def extract_commerce_product(url: str, brand: str, model: str,
     product = WaterFilterProduct()
     product.identity.brand = _evidence(brand, brand, source)
     product.identity.model = _evidence(model, model if model in page.snapshot.evidence_text else title, source)
-    product.identity.product_name = _evidence(title, title, source)
+    name_quote = title if title in page.snapshot.evidence_text else (model if model in page.snapshot.evidence_text else title)
+    product.identity.product_name = _evidence(title, name_quote, source)
     product.identity.manufacturer_name = _evidence(brand, brand, source)
     sku = _clean(node.get("mpn") or node.get("sku"))
     if sku:

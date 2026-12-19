@@ -38,7 +38,7 @@ def _refresh_catalog(client: WasserMarketApiClient) -> None:
         data = json.load(response)
     if not isinstance(data, list):
         raise RuntimeError("site catalog is not a list")
-    target.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    _write_atomic(target, json.dumps(data, ensure_ascii=False))
     os.environ["WASSER_MARKET_PRODUCTS_JSON"] = str(target)
     try:
         # Signed list: public brands plus companies of the current discovery batch (hidden on the site).
@@ -49,7 +49,7 @@ def _refresh_catalog(client: WasserMarketApiClient) -> None:
     sites = [{"domain": b["website"], "brand": b["name"], "evidence_url": f"{site}/brands/{b.get('slug', '')}"}
              for b in brands if isinstance(b, dict) and b.get("website") and b.get("name")]
     official = target.parent / "official_sites.json"
-    official.write_text(json.dumps(sites, ensure_ascii=False), encoding="utf-8")
+    _write_atomic(official, json.dumps(sites, ensure_ascii=False))
     os.environ["WASSER_EXTRA_OFFICIAL_SITES"] = str(official)
 
 
@@ -63,6 +63,15 @@ COMMAND_TIMEOUTS = {
     "publish": int(os.getenv("WASSER_TIMEOUT_PUBLISH", "600")),
 }
 CATALOG_LOCK = threading.Lock()
+# one publish at a time: parallel threads would send the same new PUBLISH_READY card twice
+PUBLISH_LOCK = threading.Lock()
+
+
+def _write_atomic(path: Path, text: str) -> None:
+    """Readers in other threads' agent processes never see a half-written file."""
+    tmp = path.with_name(f".{path.name}.{threading.get_ident()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def run_agent(args: list[str]) -> tuple[int, str]:
@@ -126,7 +135,8 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
         if code != 0:
             status = "failed"
         else:
-            code, out = run_agent(["publish", "--apply", "--transport", "api", "--limit", "50"])
+            with PUBLISH_LOCK:
+                code, out = run_agent(["publish", "--apply", "--transport", "api", "--limit", "50"])
             log.append(f"$ publish --apply --transport api\n{out}")
             published = parsed(out)
             items = published.get("products", []) or []

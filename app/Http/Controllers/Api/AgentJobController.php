@@ -13,7 +13,9 @@ class AgentJobController extends Controller
 {
     public function claim(): JsonResponse
     {
-        $job = DB::transaction(function () {
+        // One claim at a time: between reading the running sources and the commit a parallel worker
+        // could otherwise take a second job of the same site.
+        $job = \Illuminate\Support\Facades\Cache::lock('agent-jobs-claim', 15)->block(10, fn () => DB::transaction(function () {
             // Company searches (no source) go first so new candidates do not wait behind long brand crawls.
             // Then the companies of the running discovery batch, then routine re-crawls of known brands.
             $batchSources = \App\Models\CompanyCandidate::where('status', 'crawling')->whereNotNull('crawl_source_id')->pluck('crawl_source_id')->all();
@@ -34,7 +36,7 @@ class AgentJobController extends Controller
             $job?->update(['status' => 'running', 'started_at' => now()]);
 
             return $job;
-        });
+        }));
 
         return response()->json(['job' => $job ? ['id' => $job->id, 'command' => $job->command] : null]);
     }
