@@ -147,6 +147,14 @@ def resolve_redirect_alias(root: str, brand: str) -> str:
     return root
 
 
+def _site_has(url: str) -> bool:
+    try:
+        from crawler.catalog_guard import find_site_product_by_url
+        return find_site_product_by_url(url) is not None
+    except Exception:  # catalogue not configured (tests): the agent queue alone decides
+        return False
+
+
 async def discover_products(repository, meter, args) -> dict:
     # a batch company comes with its own domain: its sitemap and catalogue need no paid search
     results = []
@@ -179,6 +187,7 @@ async def discover_products(repository, meter, args) -> dict:
         roots.insert(0, domain)
     products = []
     root_errors = []
+    found_total = known_total = 0
     for root in roots[:args.domain_limit]:
         root = resolve_redirect_alias(root, args.brand)
         try:
@@ -212,16 +221,31 @@ async def discover_products(repository, meter, args) -> dict:
             prefer = []
         found = [u for u in one_language(prioritize_urls(found), prefer)
                  if any(urlsplit(u).netloc.lower().removeprefix("www.").endswith(h) for h in accepted_hosts)]
+        # spare parts and accessories last, so the systems are crawled first
+        accessory = re.compile(r"(?i)/(accessor(y|ies|ios|i)|accessoires|zubeh(oe|ö)r|spare-?parts|ersatzteile|recambios|ricambi|"
+                               r"pecas|pecas-de-substituicao|pièces|pieces|onderdelen|consumables|verbrauchsmaterial)(/|$|-)")
+        found = sorted(found, key=lambda u: bool(accessory.search(urlsplit(u).path)))
         accepted_for_root = []
         remaining = max(0, args.max_products - len(products))
-        for url in found[:remaining]:
+        known = 0
+        # pages already queued or on the site are skipped first: every run moves on to the next pages
+        for url in found:
+            if remaining <= 0:
+                break
+            if repository.queue_status(url) is not None or _site_has(url):
+                known += 1
+                continue
             accepted_for_root.append(url)
+            remaining -= 1
             if repository.enqueue_frontier(url, root, "product", 1, args.max_depth):
                 products.append(url)
+        found_total += len(found)
+        known_total += known
         repository.enqueue_urls(accepted_for_root, root, provider="brave")
     meter.event("PRODUCT_URLS_DISCOVERED", "product_discovery", detail={"brand": args.brand, "count": len(products)})
     return {"job_id": meter.job_id, "brand": args.brand, "product_urls": len(products), "roots": roots,
-            "root_errors": root_errors}
+            "root_errors": root_errors, "found": found_total, "already_known": known_total,
+            "left": max(0, found_total - known_total - len(products))}
 
 
 async def process_model(repository, meter, args) -> dict:
@@ -438,7 +462,7 @@ def add_budget_args(parser):
     parser.add_argument("--max-http-requests", type=int, default=100)
     parser.add_argument("--max-firecrawl-credits", type=int, default=20)
     parser.add_argument("--max-gemini-tokens", type=int, default=50_000)
-    parser.add_argument("--max-products", type=int, default=25)
+    parser.add_argument("--max-products", type=int, default=100)
     parser.add_argument("--max-runtime", type=int, default=1800)
 
 

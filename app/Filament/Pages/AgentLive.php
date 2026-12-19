@@ -68,7 +68,8 @@ class AgentLive extends Page
         $stats = (array) $stats;
         $parts = [];
         foreach ([
-            'discovered' => 'gefunden', 'processed' => 'ausgelesen', 'created' => 'neue Karten',
+            'found' => 'Seiten auf der Website', 'already_known' => 'schon bekannt', 'discovered' => 'neu eingereiht',
+            'left' => 'noch nicht eingereiht', 'processed' => 'ausgelesen', 'created' => 'neue Karten',
             'updated' => 'aktualisiert', 'remaining' => 'übrig', 'published' => 'gesendet',
         ] as $key => $label) {
             if (isset($stats[$key]) && is_numeric($stats[$key]) && (int) $stats[$key] > 0) {

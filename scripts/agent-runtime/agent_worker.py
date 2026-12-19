@@ -105,6 +105,9 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
         log.append(f"$ {' '.join(command)}\n{out}")
         first = parsed(out)
         stats["discovered"] = first.get("product_urls")
+        for key in ("found", "already_known", "left"):  # "found N, crawled M": the cut-off shows in the admin
+            if key in first:
+                stats[key] = first[key]
         if command[0] in {"discover-brands", "vet-companies"}:
             stats["brands"] = first.get("brands", [])[:40]
             stats["query"] = first.get("query")

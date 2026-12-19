@@ -1115,3 +1115,29 @@ class BbaguaEnglishPagesTest(unittest.TestCase):
         for path in ("carrito", "frequently-asked-questions", "join-sat-bbagua", "technical-service", "work-with-us"):
             self.assertTrue(_looks_like_category(PageSnapshot(url=f"https://bbagua.com/en/{path}", title="Bbagua", visible_text="")), path)
         self.assertEqual("EUR 35", clean_model("EUR 35.", "Bbagua"))
+
+
+class DiscoverProgressTest(unittest.TestCase):
+    def test_each_run_moves_on_and_accessories_come_last(self):
+        import asyncio, tempfile, os, types
+        from unittest import mock
+        import wasser_agent as wa
+        from database.repository import ProductRepository
+        urls = [f"https://shop.example/product/sys-{i}" for i in range(30)] + ["https://shop.example/accessories/hose"]
+        urls = urls[-1:] + urls[:-1]
+        class Meter:
+            job_id = "j"
+            def consume(self, *a, **k): pass
+            def event(self, *a, **k): pass
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(wa, "discover_sitemap_product_urls", new=mock.AsyncMock(return_value=urls)), \
+                mock.patch.object(wa, "resolve_redirect_alias", side_effect=lambda root, brand: root), \
+                mock.patch("crawler.official_sites._aliases_path", return_value=__import__("pathlib").Path(tmp) / "aliases.json"):
+            repo = ProductRepository(os.path.join(tmp, "a.sqlite"))
+            args = types.SimpleNamespace(domain="https://shop.example", brand="Shop", query=None, category="", search_limit=5,
+                                         country="DE", language="de", domain_limit=3, max_depth=3, max_products=20)
+            first = asyncio.run(wa.discover_products(repo, Meter(), args))
+            second = asyncio.run(wa.discover_products(repo, Meter(), args))
+        self.assertEqual(20, first["product_urls"])
+        self.assertEqual(11, second["product_urls"])  # the other 10 systems and, last, the accessory
+        self.assertEqual(20, second["already_known"])

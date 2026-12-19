@@ -372,6 +372,17 @@ class CompanyDiscovery
             return true;
         }
         $last = $crawlJobs->where('status', 'done')->sortByDesc('id')->first();
+        if ($last && (int) (($last->stats ?? [])['remaining'] ?? 0) <= 0
+            && $crawlJobs->count() < config('wasser.discovery.max_jobs_per_company')) {
+            // the queue is done but discovery left pages out (more than --max-products): discover the next ones
+            $discover = $crawlJobs->filter(fn ($j) => ($j->command[0] ?? null) === 'discover' && $j->status === 'done')->sortByDesc('id')->first();
+            if ($discover && (int) (($discover->stats ?? [])['left'] ?? 0) > 0
+                && ! $crawlJobs->contains(fn ($j) => ($j->command[0] ?? null) === 'discover' && $j->id > $discover->id)) {
+                CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued', 'command' => $discover->command]);
+
+                return true;
+            }
+        }
         if (! $last || (int) (($last->stats ?? [])['remaining'] ?? 0) <= 0
             || $crawlJobs->count() >= config('wasser.discovery.max_jobs_per_company')) {
             return false;
