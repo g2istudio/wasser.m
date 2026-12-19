@@ -364,3 +364,19 @@ class SisterDomainTest(unittest.TestCase):
         self.assertEqual("VISION AQUA", official_site_for_url("https://shop.visionaqua.de/p/1", registry)["brand"])
         self.assertIsNone(official_site_for_url("https://bwt-shop-fake.example/p", registry))
         self.assertTrue(_is_navigation_word("Dosierung"))
+
+
+class ArticleSkipTest(unittest.TestCase):
+    def test_blog_posts_are_not_products_and_body_words_do_not_set_technology(self):
+        from crawler.candidate_worker import _looks_like_article
+        from extractor.category_rules import classify_technology
+        from extractor.commerce_parser import _find_quote, _lookup
+        post = PageSnapshot(url="https://evodrop.example/blog/fluorid-im-trinkwasser", title="Fluorid im Trinkwasser",
+                            visible_text="Ein Aktivkohle Filter oder Ultrafiltration hilft.",
+                            json_ld=['{"@type":"BlogPosting","headline":"Fluorid im Trinkwasser"}'])
+        self.assertTrue(_looks_like_article(post))
+        self.assertTrue(_looks_like_article(PageSnapshot(url="https://x.example/glossar/haerte", title="Härte", visible_text="")))
+        self.assertFalse(_looks_like_article(PageSnapshot(url="https://x.example/shop/ro-7", title="RO 7", visible_text="",
+                                                          json_ld=['{"@type":"Product","name":"RO 7"}'])))
+        self.assertIsNone(classify_technology(post.url, "Fluorid im Trinkwasser", post.visible_text, "", {},
+                                              find_quote=_find_quote, lookup=_lookup))

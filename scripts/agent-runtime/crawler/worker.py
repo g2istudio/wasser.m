@@ -6,6 +6,7 @@ from crawler.candidate_worker import (
     _looks_like_accessory,
     _model_from_official_title,
     _model_from_visible_properties,
+    _looks_like_article,
     _official_page_system,
     resolve_identity,
 )
@@ -245,6 +246,10 @@ async def process_url(
         )
         if meter:
             meter.event("SNAPSHOT_STORED" if created else "SNAPSHOT_REUSED", "fetch", detail={"snapshot_id": snapshot_id})
+        if _looks_like_article(snapshot):
+            detail = "Article, blog post or glossary entry, not a product"
+            repository.classify_url(url, "SKIP", detail)
+            return WorkResult(url, "SKIPPED", detail)
         if _looks_like_accessory(snapshot):
             detail = "Accessory, replacement filter, vessel, or service add-on"
             repository.classify_url(url, "SKIP", detail)

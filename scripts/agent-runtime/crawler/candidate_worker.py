@@ -81,6 +81,19 @@ def _jsonld_product_name(snapshot) -> str | None:
     return None
 
 
+ARTICLE_PATH = re.compile(r"/(blog|blogs|news|magazin|magazine|ratgeber|wissen|glossar|lexikon|artikel|article|articles|journal|beitrag|beitraege|presse|faq|stories)(/|$)", re.I)
+
+
+def _looks_like_article(snapshot) -> bool:
+    """Blog posts, glossary entries and news: never products."""
+    types = _jsonld_types(snapshot)
+    if types & {"article", "blogposting", "newsarticle", "faqpage", "techarticle"} and "product" not in types:
+        return True
+    if re.search(r'property=["\']og:type["\'][^>]*content=["\']article', snapshot.raw_content or "", re.I) and "product" not in types:
+        return True
+    return bool(ARTICLE_PATH.search(re.sub(r"https?://[^/]+", "", snapshot.url))) and "product" not in types
+
+
 def _looks_like_category(snapshot) -> bool:
     path = re.sub(r"https?://[^/]+", "", snapshot.url).casefold()
     if re.search(r"/(collections?|kategorie|category|categories|c|shop|produkte|products)/?$|/collections/[^/]+/?$|/(anlagen|osmoseanlagen|wasserfilter)-mit-", path):
@@ -275,6 +288,10 @@ def preflight_url(
             return CandidateResult(url, "SKIPPED", None, None, detail)
 
         snapshot = collect_page_http(url)
+        if _looks_like_article(snapshot):
+            detail = "Article, blog post or glossary entry, not a product"
+            repository.classify_url(url, "SKIP", detail)
+            return CandidateResult(url, "SKIPPED", None, None, detail)
         if _looks_like_category(snapshot):
             detail = "Category or listing page, not a single product"
             repository.classify_url(url, "SKIP", detail)

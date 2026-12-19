@@ -125,6 +125,7 @@ NON_PRODUCT_PATH_TERMS = (
     "jobs", "privacy", "datenschutz", "policy", "policies", "terms", "agb", "impressum", "imprint", "cookie",
     "contact", "kontakt", "about", "ueber-uns", "uber-uns", "account", "login", "cart", "warenkorb",
     "checkout", "faq", "support", "download", "manual", "warranty", "garantie", "event", "recipe", "rezept",
+    "glossar", "lexikon", "wissen", "ratgeber", "journal", "stories",
 )
 
 PRODUCT_HINT_TERMS = (

@@ -60,12 +60,12 @@ def classify_technology(
         if quote:
             return value, quote
 
-    # Generic technologies from the product's own title/description first, then the page text.
-    for text in (scoped_text, visible_text):
-        for value, terms in KEYWORD_TECHNOLOGIES:
-            quote = find_quote(text, *terms)
-            if quote and (text is scoped_text or quote in visible_text):
-                return value, quote
+    # Generic technologies only from the product's own title/description: an article that merely
+    # mentions "Aktivkohle" in its text must not become a product.
+    for value, terms in KEYWORD_TECHNOLOGIES:
+        quote = find_quote(scoped_text, *terms)
+        if quote:
+            return value, quote
     return None
 
 
