@@ -19,7 +19,7 @@ from urllib.request import urlopen
 from sources.wasser_market_api import WasserMarketApiClient
 
 ROOT = Path(__file__).resolve().parent
-ALLOWED = {"discover", "discover-brands", "process", "process-url", "process-pending", "contacts"}
+ALLOWED = {"discover", "discover-brands", "process", "process-url", "process-pending", "contacts", "vet-companies"}
 POLL_SECONDS = int(os.getenv("WASSER_WORKER_POLL", "60"))
 JOB_TIMEOUT = int(os.getenv("WASSER_WORKER_JOB_TIMEOUT", str(2 * 3600)))
 
@@ -73,7 +73,7 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
         log.append(f"$ {' '.join(command)}\n{out}")
         first = parsed(out)
         stats["discovered"] = first.get("product_urls")
-        if command[0] == "discover-brands":
+        if command[0] in {"discover-brands", "vet-companies"}:
             stats["brands"] = first.get("brands", [])[:40]
             stats["query"] = first.get("query")
             stats["country"] = first.get("country")

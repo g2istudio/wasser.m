@@ -88,13 +88,45 @@ async def discover_brands(repository, meter, args) -> dict:
                 "description": (result.description or "")[:500], "known": bool(official)}
         if not official and getattr(args, "vet", False):
             meter.consume("http", "requests", 1, metadata={"url": f"https://{domain}/", "purpose": "vet"})
-            item["vet"] = vet_company(domain, item["title"], item["description"], gemini)
+            item["vet"] = vet_company(domain, item["title"], item["description"], gemini, known_brand_names())
             if item["vet"].get("brand_name"):
                 item["brand"] = item["vet"]["brand_name"][:80]
         accepted.append(item)
     meter.event("BRANDS_DISCOVERED", "brand_discovery", detail={"count": len(accepted), "query": query})
     return {"job_id": meter.job_id, "query": query, "country": args.country, "language": args.language,
             "brands": accepted}
+
+
+def known_brand_names() -> list[str]:
+    """Brand names of the site catalog, used to spot multi-brand shops."""
+    names = set()
+    for env in ("WASSER_EXTRA_OFFICIAL_SITES",):
+        path = os.getenv(env)
+        if path and Path(path).is_file():
+            try:
+                names.update(str(item.get("brand", "")).split(" / ")[0].strip() for item in json.loads(Path(path).read_text(encoding="utf-8")))
+            except ValueError:
+                pass
+    return sorted(n for n in names if n)
+
+
+def vet_companies(meter, args) -> dict:
+    gemini = None
+    try:
+        from sources.gemini_client import GeminiClient
+        gemini = GeminiClient()
+    except Exception:
+        gemini = None
+    known = known_brand_names()
+    items = []
+    for domain in [d.strip().lower() for d in args.domains.split(",") if d.strip()][:25]:
+        if is_non_brand_domain(domain):
+            items.append({"domain": domain, "brand": domain, "vet": {"kind": "retailer", "confidence": 0.9, "reason": "marketplace/retailer domain"}})
+            continue
+        meter.consume("http", "requests", 1, metadata={"url": f"https://{domain}/", "purpose": "vet"})
+        vet = vet_company(domain, "", "", gemini, known)
+        items.append({"domain": domain, "brand": vet.get("brand_name") or domain, "vet": vet, "revet": True})
+    return {"job_id": meter.job_id, "brands": items}
 
 
 async def discover_products(repository, meter, args) -> dict:
@@ -356,6 +388,9 @@ def parser() -> argparse.ArgumentParser:
     brands.add_argument("--max-depth", type=int, default=2)
     brands.add_argument("--vet", action="store_true", help="classify each new domain (manufacturer/brand vs. shop)")
 
+    vet = sub.add_parser("vet-companies")
+    vet.add_argument("--domains", required=True, help="comma-separated domains to classify again")
+
     contacts = sub.add_parser("contacts")
     contacts.add_argument("--domain", required=True)
 
@@ -455,6 +490,8 @@ async def run(args) -> dict:
             result = await process_direct_url(repository, meter, args)
         elif args.command in {"process-pending", "resume"}:
             result = await process_pending(repository, meter, args)
+        elif args.command == "vet-companies":
+            result = vet_companies(meter, args)
         elif args.command == "contacts":
             gemini = None
             try:

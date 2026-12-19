@@ -71,6 +71,9 @@ PHONE_RE = re.compile(r"(?:\+|00)\d{2}[\s\d()/.\-]{6,18}\d")
 JUNK_EMAIL = re.compile(r"\.(png|jpe?g|gif|webp|svg)$|noreply|no-reply|example\.|sentry|wixpress|@2x|datenschutz|privacy|gdpr|dpo@|abuse|webmaster|bewerbung|career|karriere|jobs?@|recruit", re.I)
 
 
+_AI_BLOCKED = False
+
+
 def is_non_brand_domain(domain: str) -> bool:
     domain = domain.lower()
     return any(item in domain for item in NON_BRAND_DOMAINS)
@@ -92,14 +95,68 @@ def fetch(url: str, timeout: int = 20):
     return response
 
 
-def vet_company(domain: str, title: str, description: str, gemini=None) -> dict:
-    """Classify one search hit. Without Gemini only the domain filter applies."""
+MANUFACTURER_WORDS = ("hersteller", "manufacturer", "fabricant", "produttore", "fabricante", "fabrikant", "producent",
+                      "tillverkare", "valmistaja", "výrobce", "made in germany", "made in italy", "eigene produktion",
+                      "own production", "unsere produkte", "our products", "nos produits", "i nostri prodotti",
+                      "entwickelt und produziert", "designed and manufactured", "gegründet", "founded", "seit 19", "since 19")
+SHOP_WORDS = ("unsere marken", "alle marken", "our brands", "all brands", "nos marques", "le nostre marche",
+              "markenübersicht", "top marken", "marken entdecken", "shop by brand", "vergleich", "testsieger",
+              "ratgeber", "bestenliste", "preisvergleich")
+WATER_WORDS = ("osmose", "osmosis", "wasserfilter", "water filter", "enthärtung", "softener", "adoucisseur",
+               "depuratore", "addolcitore", "descalcificador", "ósmosis", "waterfilter", "trinkwasser", "filtre à eau")
+
+
+def _jsonld_brands(html: str) -> list[str]:
+    brands = []
+    for raw in re.findall(r'(?is)<script[^>]+application/ld\+json[^>]*>(.*?)</script>', html):
+        for match in re.finditer(r'"brand"\s*:\s*(?:\{[^}]*?"name"\s*:\s*"([^"]{2,60})"|"([^"]{2,60})")', raw):
+            brands.append((match.group(1) or match.group(2)).strip())
+    return brands
+
+
+def rule_vet(domain: str, title: str, description: str, html: str, known_brands: list[str] | None = None) -> dict:
+    """Classifier without AI: own brand in product markup, manufacturer wording, no foreign brands."""
+    text = visible_text(html, 30000).casefold() if html else ""
+    if not text:
+        return {"kind": "unknown", "confidence": 0.0, "reason": "homepage not reachable", "method": "rules"}
+    token = re.sub(r"[^a-z0-9]", "", domain.split(".")[0].casefold())
+    jsonld = [b for b in _jsonld_brands(html)]
+    own = [b for b in jsonld if token and token[:5] in re.sub(r"[^a-z0-9]", "", b.casefold())]
+    foreign_markup = {b.casefold() for b in jsonld} - {b.casefold() for b in own}
+    others = [b for b in (known_brands or []) if len(b) >= 4 and b.casefold() not in token
+              and re.search(rf"\b{re.escape(b.casefold())}\b", text)]
+    water = sum(1 for w in WATER_WORDS if w in text)
+    maker = sum(1 for w in MANUFACTURER_WORDS if w in text)
+    shop = sum(1 for w in SHOP_WORDS if w in text)
+    snippet = f"{title} {description}".casefold()
+    maker += sum(1 for w in MANUFACTURER_WORDS if w in snippet)
+
+    if water == 0:
+        kind, conf, reason = "other", 0.7, "no water treatment wording on the homepage"
+    elif len(others) >= 3 or len(foreign_markup) >= 3 or shop >= 2:
+        kind, conf, reason = "retailer", 0.7, f"other brands on the homepage: {', '.join(sorted(set(others))[:5]) or len(foreign_markup)}"
+    elif own or maker >= 2:
+        kind = "manufacturer" if maker >= 2 else "brand"
+        conf = min(0.85, 0.6 + 0.05 * maker + (0.1 if own else 0))
+        reason = f"own brand in product markup: {bool(own)}, manufacturer wording: {maker}"
+    else:
+        kind, conf, reason = "unknown", 0.3, "not enough signals"
+    name = (own[0] if own else re.split(r"\s+[|–—:-]\s+", title or "")[0].strip()) or domain.split(".")[0].title()
+    return {"kind": kind, "sells_own_water_treatment_systems": kind in {"manufacturer", "brand"}, "brand_name": name[:80],
+            "confidence": round(conf, 2), "reason": reason[:240], "method": "rules"}
+
+
+def vet_company(domain: str, title: str, description: str, gemini=None, known_brands: list[str] | None = None) -> dict:
+    """Classify one search hit: Gemini when it is reachable, otherwise rules on the homepage."""
     root = f"https://{domain}/"
     response = fetch(root)
-    homepage = visible_text(response.text, 6000) if response is not None else ""
-    if gemini is None:
-        return {"kind": "unknown", "sells_own_water_treatment_systems": None, "brand_name": None,
-                "confidence": 0.0, "reason": "no classifier", "reachable": response is not None}
+    html = response.text if response is not None else ""
+    homepage = visible_text(html, 6000) if html else ""
+    global _AI_BLOCKED
+    if gemini is None or _AI_BLOCKED:
+        result = rule_vet(domain, title, description, html, known_brands)
+        result["reachable"] = response is not None
+        return result
     prompt = (
         "You vet companies for a European portal of water filtration systems (reverse osmosis, under-sink and "
         "countertop filters, whole-house filters, water softeners). Decide whether this website belongs to a "
@@ -112,9 +169,13 @@ def vet_company(domain: str, title: str, description: str, gemini=None) -> dict:
     try:
         text, _usage = gemini.generate_json(prompt, COMPANY_SCHEMA)
         result = json.loads(text)
+        result["method"] = "gemini"
     except Exception as error:
-        return {"kind": "unknown", "confidence": 0.0, "reason": f"classifier error: {error}"[:200],
-                "reachable": response is not None}
+        # e.g. "User location is not supported": fall back to rules instead of leaving the company unvetted
+        if "location is not supported" in str(error).lower() or "403" in str(error):
+            _AI_BLOCKED = True  # do not try again for every company of this run
+        result = rule_vet(domain, title, description, html, known_brands)
+        result["reason"] = (result.get("reason", "") + f" (AI unavailable: {str(error)[:80]})")[:240]
     result["reachable"] = response is not None
     return result
 

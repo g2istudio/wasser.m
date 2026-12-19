@@ -54,10 +54,17 @@ class CompanyDiscovery
         if ($waiting >= config('wasser.discovery.candidate_buffer')) {
             return null;
         }
-        $busy = CrawlJob::whereNull('crawl_source_id')->whereIn('status', ['queued', 'running'])
-            ->get()->contains(fn ($j) => ($j->command[0] ?? null) === 'discover-brands');
-        if ($busy) {
+        $open = CrawlJob::whereNull('crawl_source_id')->whereIn('status', ['queued', 'running'])->get();
+        if ($open->contains(fn ($j) => in_array($j->command[0] ?? null, ['discover-brands', 'vet-companies'], true))) {
             return null;
+        }
+        // Companies left unvetted (classifier was unreachable) are checked again first.
+        $unvetted = CompanyCandidate::where('status', 'unvetted')->where('updated_at', '<', now()->subHour())->orderBy('id')->limit(20)->pluck('domain');
+        if ($unvetted->isNotEmpty()) {
+            CompanyCandidate::whereIn('domain', $unvetted)->update(['updated_at' => now()]);
+            CrawlJob::create(['crawl_source_id' => null, 'status' => 'queued', 'command' => ['vet-companies', '--domains', $unvetted->implode(',')]]);
+
+            return 'vet queued: '.$unvetted->count().' companies';
         }
         $queries = config('wasser.discovery.queries');
         $cursor = (int) Cache::get('discovery.query_cursor', 0);
@@ -88,8 +95,10 @@ class CompanyDiscovery
             }
             $vet = (array) ($hit['vet'] ?? []);
             $existing = CompanyCandidate::where('domain', $domain)->first();
-            if ($existing) {
-                $existing->increment('hits');
+            if ($existing && ! ($existing->status === 'unvetted' && ($vet['kind'] ?? 'unknown') !== 'unknown')) {
+                if (empty($hit['revet'])) {
+                    $existing->increment('hits');
+                }
 
                 continue;
             }
@@ -103,7 +112,7 @@ class CompanyDiscovery
                 default => 'rejected',
             };
             $vetCountry = strtoupper((string) ($vet['country'] ?? ''));
-            CompanyCandidate::create([
+            $attributes = [
                 'domain' => $domain,
                 'name' => Str::limit(trim((string) ($vet['brand_name'] ?? $hit['brand'] ?? $domain)) ?: $domain, 80, ''),
                 'country' => strlen($vetCountry) === 2 ? $vetCountry : (strlen((string) $country) === 2 && $country !== 'ALL' ? $country : null),
@@ -117,8 +126,13 @@ class CompanyDiscovery
                 'source_query' => Str::limit((string) $query, 250, ''),
                 'source_url' => $hit['url'] ?? null,
                 'status' => $status,
-            ]);
-            $new++;
+            ];
+            if ($existing) {
+                $existing->update(array_filter($attributes, fn ($v) => $v !== null && $v !== '')); // re-vetted
+            } else {
+                CompanyCandidate::create($attributes);
+                $new++;
+            }
         }
 
         return $new;
@@ -240,7 +254,7 @@ class CompanyDiscovery
         $stats = (array) ($job->stats ?? []);
         $command = (array) ($job->command ?? []);
 
-        if (($command[0] ?? null) === 'discover-brands' && ! empty($stats['brands'])) {
+        if (in_array($command[0] ?? null, ['discover-brands', 'vet-companies'], true) && ! empty($stats['brands'])) {
             $this->ingestCandidates((array) $stats['brands'], $stats['country'] ?? self::arg($command, '--country'),
                 self::arg($command, '--language'), $stats['query'] ?? self::arg($command, '--query'));
         }

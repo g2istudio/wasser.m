@@ -209,4 +209,19 @@ class AgentImportApiTest extends TestCase
         $this->artisan('wasser:discovery')->assertSuccessful();
         $this->assertSame(2, \App\Models\DiscoveryBatch::max('number'));
     }
+
+    public function test_unvetted_companies_are_checked_again(): void
+    {
+        $c = \App\Models\CompanyCandidate::create(['domain' => 'aquatwo.example', 'name' => 'aquatwo.example', 'status' => 'unvetted']);
+        \App\Models\CompanyCandidate::whereKey($c->id)->update(['updated_at' => now()->subHours(2)]);
+        $this->artisan('wasser:discovery')->assertSuccessful();
+        $job = \App\Models\CrawlJob::whereNull('crawl_source_id')->firstOrFail();
+        $this->assertSame(['vet-companies', '--domains', 'aquatwo.example'], $job->command);
+        $job->update(['status' => 'running']);
+        $this->send(['status' => 'done', 'stats' => ['brands' => [['domain' => 'aquatwo.example', 'revet' => true,
+            'vet' => ['kind' => 'manufacturer', 'sells_own_water_treatment_systems' => true, 'brand_name' => 'AquaTwo', 'confidence' => 0.7, 'method' => 'rules']]]]],
+            'v1', path: '/api/agent/jobs/'.$job->id.'/report')->assertOk();
+        $c->refresh();
+        $this->assertSame(['candidate', 'AquaTwo', 1], [$c->status, $c->name, $c->hits]);
+    }
 }

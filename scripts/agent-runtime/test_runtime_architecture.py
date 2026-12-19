@@ -238,4 +238,21 @@ class IdentityAndRegistryFixesTest(unittest.TestCase):
         from crawler.candidate_worker import _is_navigation_word
         self.assertTrue(_is_navigation_word("Start"))
         self.assertTrue(_is_navigation_word("Partner"))
+        self.assertTrue(_is_navigation_word("log6"))
         self.assertFalse(_is_navigation_word("Quella Life"))
+        self.assertFalse(_is_navigation_word("G5P700"))
+
+
+class RuleVetTest(unittest.TestCase):
+    def test_rules_tell_manufacturers_from_multi_brand_shops(self):
+        from companies import rule_vet
+        maker = ('<html><script type="application/ld+json">{"@type":"Product","brand":{"name":"AquaOne"}}</script>'
+                 '<body>AquaOne – Hersteller von Umkehrosmoseanlagen. Entwickelt und produziert in Deutschland seit 1998.</body></html>')
+        shop = ('<html><body>Wasserfilter Onlineshop. Unsere Marken: BWT, Grünbeck, Judo, Carbonit, Brita. '
+                'Umkehrosmose Testsieger und Preisvergleich.</body></html>')
+        known = ["BWT", "Grünbeck", "Judo", "Carbonit", "Brita", "AquaOne"]
+        m = rule_vet("aquaone.example", "AquaOne Umkehrosmose", "", maker, known)
+        self.assertEqual("manufacturer", m["kind"])
+        self.assertGreaterEqual(m["confidence"], 0.6)
+        self.assertEqual("retailer", rule_vet("wasserfilter-shop.example", "Shop", "", shop, known)["kind"])
+        self.assertEqual("other", rule_vet("bakery.example", "Bäckerei", "", "<body>Brot und Brötchen</body>", known)["kind"])

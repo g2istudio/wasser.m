@@ -171,8 +171,15 @@ NAVIGATION_WORDS = {
 }
 
 
+SPEC_TOKEN = re.compile(r"(?i)^(log|nsf|ansi|gpd|lpm|l/h|bar|psi|ppm|tds|uv|ro|ph|dn|iso|din|en)[\s-]?\d*$")
+
+
 def _is_navigation_word(value: str | None) -> bool:
-    return bool(value) and value.strip().casefold() in NAVIGATION_WORDS
+    """Menu items ("Start", "Partner") and spec tokens ("log6", "NSF 58") are never models."""
+    if not value:
+        return False
+    v = value.strip()
+    return v.casefold() in NAVIGATION_WORDS or bool(SPEC_TOKEN.match(v))
 
 
 def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:

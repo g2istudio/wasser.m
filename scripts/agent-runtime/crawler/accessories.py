@@ -36,6 +36,24 @@ def looks_like_replacement_filter(snapshot) -> bool:
     ))
 
 
+COMPAT_WORDS = re.compile(
+    r"(?i)passend|kompatibel|geeignet|für (?:das |die |den )?(?:modell|system|anlage)|compatible|fits|suitable for|"
+    r"for use with|replacement for|pour |adapté|compatibile|per il|para |compatible con|geschikt voor|pasuje")
+
+
+def compatibility_text(snapshot, product: dict) -> str:
+    """Only the sentences that say which systems the filter fits (not menus or related products)."""
+    parts = []
+    description = product.get("description") if isinstance(product, dict) else None
+    if isinstance(description, str):
+        parts.append(description)
+    for line in re.split(r"(?<=[.!?])\s+|\n+", snapshot.visible_text):
+        line = line.strip()
+        if 8 <= len(line) <= 300 and COMPAT_WORDS.search(line):
+            parts.append(line)
+    return "\n".join(dict.fromkeys(parts))[:4000]
+
+
 def filter_offer(snapshot, brand: str | None) -> dict | None:
     if not brand:
         return None
@@ -68,5 +86,5 @@ def filter_offer(snapshot, brand: str | None) -> dict | None:
         "currency": offers.get("priceCurrency") or "EUR",
         "lifetime_months": lifetime,
         "image": image if isinstance(image, str) else None,
-        "text": snapshot.visible_text[:20000],
+        "text": compatibility_text(snapshot, product),
     }
