@@ -841,3 +841,30 @@ class Batch2Round4Test(unittest.TestCase):
                          _extend_model_from_slug("Frigogasatore FRESH", "https://x.it/fresh-acqua-osmo-wg"))
         self.assertEqual("Frigogasatore FRESH ACQUA OSMO IN",
                          _extend_model_from_slug("Frigogasatore FRESH", "https://x.it/fresh-acqua-osmo-in"))
+
+
+class Batch2Round5Test(unittest.TestCase):
+    def test_flexible_quotes(self):
+        from extractor.commerce_parser import _flex_quote
+        self.assertEqual("Dolce Acqua 20", _flex_quote("DOLCE ACQUA 20", "Addolcitore Dolce Acqua 20 per casa"))
+        self.assertEqual("Zetes 12 litres", _flex_quote("Zetes 12L", "Adoucisseur Zetes 12 litres"))
+        self.assertEqual("Dolce", _flex_quote("DOLCE 28", "Addolcitore Dolce compatto"))
+        self.assertEqual("", _flex_quote("Luxis", "nothing here"))
+
+    def test_plural_section_titles_are_categories(self):
+        from crawler.candidate_worker import _looks_like_category
+        for title in ("Oxidationsfilteranlagen", "Addolcitori professionali serie SVFD duplex"):
+            self.assertTrue(_looks_like_category(PageSnapshot(url="https://x/p/a", title=title, visible_text="")), title)
+        self.assertFalse(_looks_like_category(PageSnapshot(url="https://x/p/a", title="Enthärtungsanlage softliQ SD21", visible_text="")))
+
+    def test_rename_product_keeps_the_row(self):
+        import tempfile, os
+        from database.repository import ProductRepository
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = ProductRepository(os.path.join(tmp, "a.sqlite"))
+            with repo._connect() as c:
+                c.execute("INSERT INTO products (brand, model, status, source_url, product_json) VALUES (?,?,?,?,?)",
+                          ("APIC", "25L", "VERIFIED", "https://apic.fr/606-x", '{"identity": {"model": {"value": "25L"}}}'))
+            row = repo.product_by_source_url("https://apic.fr/606-x", "APIC")
+            repo.rename_product(row["id"], "25L Fleck 5600 SXT")
+            self.assertEqual("25L Fleck 5600 SXT", repo.product_by_source_url("https://apic.fr/606-x", "APIC")["model"])

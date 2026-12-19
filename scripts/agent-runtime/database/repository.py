@@ -547,6 +547,19 @@ class ProductRepository:
                 ),
             )
 
+    def rename_product(self, product_id: int, model: str) -> None:
+        """A refined model on the same page ("25L" -> "25L Fleck 5600 SXT"): the record keeps its row."""
+        with self._connect() as connection:
+            row = connection.execute("SELECT product_json FROM products WHERE id=?", (product_id,)).fetchone()
+            if row is None:
+                return
+            data = json.loads(row["product_json"])
+            identity = data.setdefault("identity", {}).setdefault("model", {})
+            if isinstance(identity, dict):
+                identity["value"] = model
+            connection.execute("UPDATE products SET model=?, product_json=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                               (model, json.dumps(data, ensure_ascii=False), product_id))
+
     def get(self, brand: str, model: str) -> WaterFilterProduct | None:
         with self._connect() as connection:
             row = connection.execute(

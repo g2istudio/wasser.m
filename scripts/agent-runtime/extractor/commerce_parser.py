@@ -82,6 +82,33 @@ def _boolean(value: str | None) -> bool | None:
     return None
 
 
+def _flex_quote(value: str | None, text: str) -> str:
+    """The page's own spelling of a name built from the title or the address: "Dolce Acqua 20" for
+    "DOLCE ACQUA 20", "Zetes 12 litres" for "Zetes 12L", "Tappwater" for "TAPP Water". "" if absent."""
+    words = re.findall(r"[^\W_]+", value or "")
+    if not words:
+        return ""
+    def part(word: str) -> str:
+        size = re.fullmatch(r"(?i)(\d+(?:[.,]\d+)?)l", word)
+        if size:
+            return rf"{re.escape(size.group(1))}[\s-]*(?:l|lt|ltr|litres?|liters?|litri)\b"
+        return re.escape(word)
+    gap = r"[\W_]*(?:[^\W_]+[\W_]+){0,2}?"
+    for chosen in (words, words[1:] if len(words) > 2 else []):
+        if not chosen:
+            continue
+        match = re.search(r"(?<![^\W_])" + gap.join(part(w) for w in chosen) + r"(?![^\W_])", text, re.I)
+        if match and len(match.group(0)) <= len(value) * 2 + 20:
+            return match.group(0)
+    # the longest distinctive word the page does write ("Dolce" for a model numbered only in the address)
+    for word in sorted(words, key=len, reverse=True):
+        if len(word) >= 4:
+            match = re.search(rf"(?<![^\W_]){re.escape(word)}(?![^\W_])", text, re.I)
+            if match:
+                return match.group(0)
+    return ""
+
+
 def _evidence(value, quote: str, url: str, unit: str | None = None) -> ProductValue:
     evidence_type = "manual" if ".pdf" in url.casefold() else "manufacturer_page"
     return ProductValue(
@@ -556,8 +583,10 @@ def extract_commerce_product(url: str, brand: str, model: str,
             brand_hit = re.search(rf"(?<![^\W_]){re.escape(words[0])}(?![^\W_])", page.snapshot.evidence_text, re.I)  # "TAPP"
     brand_quote = brand_hit.group(0) if brand_hit else brand
     product.identity.brand = _evidence(brand, brand_quote, source)
-    product.identity.model = _evidence(model, model if model in page.snapshot.evidence_text else title, source)
-    name_quote = title if title in page.snapshot.evidence_text else (model if model in page.snapshot.evidence_text else title)
+    text = page.snapshot.evidence_text
+    model_quote = model if model and model in text else (_flex_quote(model, text) or title)
+    product.identity.model = _evidence(model, model_quote, source)
+    name_quote = title if title in text else (_flex_quote(title, text) or model_quote)
     product.identity.product_name = _evidence(title, name_quote, source)
     product.identity.manufacturer_name = _evidence(brand, brand_quote, source)
     sku = _clean(node.get("mpn") or node.get("sku"))

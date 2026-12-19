@@ -218,6 +218,11 @@ def _looks_like_category(snapshot) -> bool:
     if "product" not in types and re.search(r"\b(kaufen|günstig kaufen|online kaufen|acheter|comprar)\s*$", title.strip()) \
             and not re.search(r"\d", title):
         return True
+    # a plural class headline without any number ("Oxidationsfilteranlagen", "Addolcitori professionali serie
+    # SVFD duplex", "Adoucisseurs résidentiels"): a section or series page, even with Product markup
+    if not re.search(r"\d", title) and re.match(r"^\s*([a-zäöüß]*anlagen|addolcitori|depuratori|osmoseurs|adoucisseurs|"
+                                                r"purificateurs|filtri|filtres|waterontharders|descalcificadores)\b", title):
+        return True
     # Plural headline without any product structured data: "Osmoseanlagen mit Leitungsanschluss"
     return "product" not in types and bool(re.match(r"^(osmoseanlagen|wasserfilter|umkehrosmoseanlagen|filteranlagen|wasserspender)\b", title))
 

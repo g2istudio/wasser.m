@@ -4,6 +4,7 @@ import re
 import os
 
 from crawler.candidate_worker import (
+    _superseded_accessory,
     _canonical_official_brand,
     _looks_like_accessory,
     _model_from_official_title,
@@ -305,7 +306,15 @@ async def process_url(
             previous = repository.product_by_source_url(snapshot.url, brand) or repository.product_by_source_url(url, brand)
             # only a refinement keeps the old identity; a wrong old model (a review text) is replaced
             if previous and model and (previous["model"].casefold() in model.casefold() or model.casefold() in previous["model"].casefold()):
-                model = previous["model"]
+                added = model.casefold().replace(previous["model"].casefold(), " ", 1) if previous["model"].casefold() in model.casefold() else ""
+                # "25L" -> "25L Fleck 5600 SXT", "DOLCE" -> "DOLCE ACQUA 20": a number, valve or kit names another
+                # product, so the record takes the new model; a mere longer wording keeps the old identity
+                if added.strip() and (re.search(r"\d|\bkit\b|fleck|canature|clack|autotrol|runxin|pentair", added) or set(re.findall(r"\b[a-z]{1,3}\b", added))
+                                     - {"mit", "für", "fur", "und", "de", "du", "la", "le", "the", "for", "and", "d", "l", "en", "per", "con", "et", "avec", "set"}) \
+                        and repository.get(brand, model) is None:
+                    repository.rename_product(previous["id"], model)
+                else:
+                    model = previous["model"]
         if not brand or not model:
             detail = "Identity unavailable before extraction; blocked to prevent an unchecked duplicate"
             repository.update_queue_status(url, "DRAFT", detail)
@@ -321,6 +330,10 @@ async def process_url(
             return WorkResult(url, "SKIPPED", detail)
 
         existing_site_product = find_existing_site_product(brand, model)
+        if existing_site_product is not None and _superseded_accessory(
+                existing_site_product.get("source") or existing_site_product.get("source_url"),
+                existing_site_product.get("name"), snapshot.url):
+            existing_site_product = None  # an accessory card took this model: the import replaces it
         if existing_site_product is not None and not force:
             detail = (
                 f"Already exists on Wasser.Market: {brand} {model} "
@@ -330,6 +343,11 @@ async def process_url(
             return WorkResult(url, "SKIPPED", detail)
 
         existing_identity = repository.get(brand, model)
+        if existing_identity is not None and (
+                _superseded_accessory(existing_identity.sources.manufacturer_url,
+                                      existing_identity.identity.product_name.value, snapshot.url)
+                or ProductRepository.url_key(existing_identity.sources.manufacturer_url or "") == ProductRepository.url_key(snapshot.url)):
+            existing_identity = None  # the accessory record (Apic membrane 438) is overwritten by the system; same page is no duplicate
         if existing_identity is not None and not force:
             detail = f"Duplicate identity resolves to existing agent product {brand} {model}"
             repository.update_queue_status(url, "SKIPPED", detail)
