@@ -94,7 +94,7 @@ class Product extends Model
         }
         foreach ($this->extra['agent_card']['certifications'] ?? [] as $c) {
             if (($c['status'] ?? '') !== 'not_found' && ! empty($c['name'] ?? $c['standard'] ?? null)) {
-                $out[] = ['name' => $c['name'] ?? $c['standard'], 'issuer' => $c['issuer'] ?? null, 'url' => $c['url'] ?? $c['source_url'] ?? null, 'origin' => 'agent'];
+                $out[] = ['name' => $c['name'] ?? $c['standard'], 'issuer' => $c['issuer'] ?? $c['organization'] ?? null, 'url' => $c['url'] ?? $c['source_url'] ?? null, 'origin' => 'agent'];
             }
         }
         $text = '';

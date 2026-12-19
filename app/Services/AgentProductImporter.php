@@ -23,6 +23,7 @@ class AgentProductImporter
             throw new \InvalidArgumentException('identity.brand.value and identity.model.value are required');
         }
 
+        $card = $this->enrichFromUnmapped($card);
         $brand = $this->brand($brandName, $card);
         $slug = Str::slug($brand->slug.' '.$model);
         $existing = Product::where('slug', $slug)->first();
@@ -129,6 +130,65 @@ class AgentProductImporter
                 'origin' => 'agent',
             ]);
         }
+    }
+
+    /** Certificates and filter lifetimes the agent read but left in unmapped_attributes. */
+    public function enrichFromUnmapped(array $card): array
+    {
+        $unmapped = array_filter((array) ($card['unmapped_attributes'] ?? []), 'is_array');
+        if (! $unmapped) {
+            return $card;
+        }
+
+        $known = [];
+        foreach ((array) ($card['certifications'] ?? []) as $c) {
+            $known[] = mb_strtolower(trim((string) ($c['standard'] ?? $c['name'] ?? '')));
+        }
+        $certs = [];
+        $lifetimes = [];
+        foreach ($unmapped as $u) {
+            $name = trim((string) ($u['original_name'] ?? ''));
+            $value = is_scalar($u['value'] ?? null) ? trim((string) $u['value']) : '';
+            $text = $name.' '.$value;
+            $url = $u['source_url'] ?? null;
+
+            if (preg_match_all('/NSF\s*\/?\s*ANSI\s*((?:\d+)(?:\s*(?:,|\/|und|and|&|\+)\s*(?:NSF\s*\/?\s*ANSI\s*)?\d+)*)/i', $text, $m)) {
+                foreach ($m[1] as $nums) {
+                    preg_match_all('/\d+/', $nums, $n);
+                    foreach ($n[0] as $num) {
+                        $certs['NSF/ANSI '.$num] = ['organization' => 'NSF', 'standard' => 'NSF/ANSI '.$num, 'source_url' => $url];
+                    }
+                }
+            }
+            foreach (['DVGW' => '/\bDVGW\b/', 'WQA Gold Seal' => '/\bWQA\b/i', 'TÜV' => '/T(Ü|UE|U)V\b/u', 'SGS' => '/\bSGS\b/', 'KTW' => '/\bKTW\b/', 'ACS' => '/\bACS\b/'] as $label => $re) {
+                if (preg_match('/zertifi|certif|geprüft|tested|prüf/iu', $text) && preg_match($re, $text)) {
+                    $certs[$label] = ['organization' => $label, 'standard' => $label, 'source_url' => $url];
+                }
+            }
+
+            if (preg_match('/lebensdauer|wechsel|standzeit|lifetime|lifespan|life\b|austausch|replace/iu', $name)
+                && preg_match('/filter|kartusche|membran|cartridge|membrane/iu', $text)
+                && preg_match_all('/(\d+(?:[.,]\d+)?)\s*(?:-\s*\d+\s*)?(monat|month|mon\.?\b)/iu', $value.' '.($u['unit'] ?? ''), $mm)) {
+                $label = preg_replace('/(lebensdauer|wechselintervall|standzeit|\(.*?\))/iu', '', $name);
+                $label = trim(preg_replace('/\b(wechsel|lifetime|lifespan|life|austausch|replacement|ersatz)\b/iu', '', $label), " :-–");
+                foreach ($mm[1] as $i => $months) {
+                    $lifetimes[] = ['name' => ($label !== '' && ! preg_match('/^filter$/iu', $label) ? $label : 'Ersatzfilter').(count($mm[1]) > 1 ? ' '.($i + 1) : ''),
+                        'lifetime_months' => (float) str_replace(',', '.', $months), 'source_url' => $url];
+                }
+            }
+        }
+
+        foreach ($certs as $standard => $c) {
+            if (! in_array(mb_strtolower($standard), $known, true)) {
+                $card['certifications'][] = $c + ['scope' => 'unknown', 'derived_from' => 'unmapped_attributes'];
+            }
+        }
+        if ($lifetimes && empty(array_filter((array) ($card['replacement_filters'] ?? []), fn ($f) => is_array($f) && ! empty($f['name'])))) {
+            $card['replacement_filters'] = array_values(array_map(fn ($l) => $l + ['derived_from' => 'unmapped_attributes'],
+                array_values(array_unique($lifetimes, SORT_REGULAR))));
+        }
+
+        return $card;
     }
 
     private function brand(string $name, array $card): Brand

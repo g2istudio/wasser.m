@@ -59,6 +59,22 @@ class AgentImportApiTest extends TestCase
         $this->assertSame(1, Product::where('slug', 'acme-water-ro-500')->count());
     }
 
+    public function test_certificates_and_filter_lifetimes_come_from_unmapped_attributes(): void
+    {
+        $card = $this->card() + ['unmapped_attributes' => [
+            ['original_name' => 'Zertifizierungen', 'value' => 'NSF/ANSI 58 und 372', 'source_url' => 'https://acme.example/ro-500'],
+            ['original_name' => 'Filterlebensdauer', 'value' => '6 Monate / 24 Monate'],
+            ['original_name' => 'Farbe', 'value' => 'weiß'],
+        ]];
+        $this->send($card, 'acme:ro-500:unmapped')->assertCreated();
+
+        $product = Product::where('slug', 'acme-water-ro-500')->firstOrFail();
+        $names = array_column($product->certificates(), 'name');
+        $this->assertContains('NSF/ANSI 58', $names);
+        $this->assertContains('NSF/ANSI 372', $names);
+        $this->assertSame([6.0, 24.0], $product->replacementFilters()->orderBy('lifetime_months')->pluck('lifetime_months')->all());
+    }
+
     public function test_bad_signature_and_stale_timestamp_are_rejected(): void
     {
         $this->send($this->card(), 'k1', 'wrong')->assertStatus(401);

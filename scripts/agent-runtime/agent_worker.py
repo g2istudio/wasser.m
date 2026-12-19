@@ -90,7 +90,13 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
             code, out = run_agent(["publish", "--apply", "--transport", "api", "--limit", "50"])
             log.append(f"$ publish --apply --transport api\n{out}")
             published = parsed(out)
-            stats["published"] = len(published.get("products", []) or [])
+            items = published.get("products", []) or []
+            responses = [(i.get("response") or {}) if isinstance(i, dict) else {} for i in items]
+            fresh = [r for r in responses if not r.get("replayed")]
+            stats["published"] = len(fresh)
+            stats["created"] = sum(1 for r in fresh if r.get("action") == "created")
+            stats["updated"] = sum(1 for r in fresh if r.get("action") == "updated")
+            stats["replayed"] = len(responses) - len(fresh)
             stats["publish"] = {k: v for k, v in published.items() if k != "products"}
             if code != 0:
                 status = "failed"
