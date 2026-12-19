@@ -57,6 +57,22 @@ def has_product_jsonld(json_ld: list[str]) -> bool:
     return any(re.search(r'"@type"\s*:\s*(?:\[[^\]]*)?"Product"', raw or "") for raw in json_ld)
 
 
+def _without_side_blocks(html: str) -> str:
+    """Markup without menus, footer and "related / similar / recommended products" blocks, whose own
+    cart buttons say nothing about whether this page is a single product."""
+    try:
+        from bs4 import BeautifulSoup
+    except ImportError:
+        return html
+    soup = BeautifulSoup(html, "html.parser")
+    selector = ("nav, header, footer, aside, script, style, [class*=related], [class*=upsell], [class*=cross-sell], "
+                "[class*=crosssell], [class*=similar], [class*=recommend], [class*=slider], [class*=carousel], "
+                "[class*=swiper], [id*=related], [class*=minicart], [class*=mini-cart], [class*=offcanvas]")
+    for node in soup.select(selector):
+        node.decompose()
+    return str(soup)
+
+
 def _currency(token: str | None) -> str | None:
     if not token:
         return None
@@ -72,7 +88,7 @@ def synthesize_product_jsonld(html: str, url: str | None = None) -> str | None:
     h1_text = unescape(re.sub(r"<[^>]+>", " ", h1.group(1))).strip() if h1 else ""
     h1_text = re.sub(r"\s+", " ", h1_text)
     # one product page has one or two cart buttons; a category page or a big "related" block has many
-    cart_count = len(CART_WORDS.findall(html))
+    cart_count = len(CART_WORDS.findall(_without_side_blocks(html)))
     cart = 1 <= cart_count <= 3
     title_name = _meta(html, "og:title")
     if not title_name:

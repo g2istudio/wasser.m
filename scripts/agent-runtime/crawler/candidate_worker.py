@@ -49,7 +49,7 @@ ACCESSORY_TITLE_URL_TERMS = (
 
 WORD_ACCESSORY = re.compile(r"(?:schlauch|schläuche|(?<![\w])hoses?|anschluss ?set|anschlussset|schnellkupplung)(?![\w])", re.I)
 SYSTEM_TITLE_WORDS = re.compile(r"(?i)trinkwasserfilter|wasserfilter|osmose|filtersystem|filteranlage|water filter|"
-                                r"kalkfilter|duschfilter|kombifilter|untertischfilter")
+                                r"kalk ?filter|dusch ?filter|kombi ?filter|untertisch ?filter")
 
 
 def _looks_like_accessory(snapshot) -> bool:
@@ -58,7 +58,7 @@ def _looks_like_accessory(snapshot) -> bool:
         return True
     # a hose on its own is an accessory; "Trinkwasserfilter … mit Schlauchanschluss" is a system
     title = (snapshot.title or "").casefold().replace("-", " ")
-    included = re.search(r"\bmit\s+[\w ]{0,20}?(schlauch|anschluss|kupplung)", title)
+    included = re.search(r"\bmit\s+[\w ]{0,20}?(schlauch|anschluss|kupplung)", f"{title} {text}")
     if WORD_ACCESSORY.search(text) and not SYSTEM_TITLE_WORDS.search(title) and not included:
         return True
     title = snapshot.title.casefold()

@@ -446,3 +446,13 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         self.assertEqual((1290.0, "CHF"), (node["offers"]["price"], node["offers"]["priceCurrency"]))
         listing = "<title>Filter</title>" + "<button>In den Warenkorb</button>" * 12
         self.assertIsNone(synthesize_product_jsonld(listing))
+
+    def test_related_cart_buttons_and_hyphenated_kalkfilter(self):
+        from crawler.candidate_worker import _looks_like_accessory
+        from crawler.html_product import synthesize_product_jsonld
+        html = ('<head><meta property="og:title" content="Wasserfilter SWS-AR12 - Swiss Water Systems"></head><body>'
+                '<div class="product-detail"><span>CHF 890.00</span><button>In den Warenkorb</button></div>'
+                '<div class="cross-selling-slider">' + '<button>In den Warenkorb</button>' * 6 + '</div></body>')
+        self.assertIsNotNone(synthesize_product_jsonld(html, "https://sws.example.ch/ar12"))
+        self.assertFalse(_looks_like_accessory(PageSnapshot(
+            url="https://riva.example/kalk-filter-riva-mit-schlauchanschluss-set", title="riva Kalk-Filter Schlauchanschluss-Set", visible_text="")))
