@@ -411,7 +411,13 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
 def _slug_tokens(url: str) -> list[str]:
     slug = re.sub(r"https?://[^/]+", "", url or "").split("?")[0].rstrip("/").rsplit("/", 1)[-1]
     slug = re.sub(r"(_\d+)?\.(php|html?|aspx?)$", "", slug.casefold())
+    slug = re.sub(r"^\d+-(?=[a-z])", "", slug)  # PrestaShop product id: 604-adoucisseur-apic-poseidon-26l
+    slug = re.sub(r"(\d+)-(litres?|liters?|ltr|lt)\b", r"\1l", slug)  # zetes-12-litres -> zetes-12l
     return [t for t in re.split(r"[-_]+", slug) if t]
+
+
+SLUG_STOP_WORDS = {"mise", "en", "service", "gratuite", "gratuit", "avec", "accessoires", "accessoire", "gros", "debit",
+                   "filtrant", "mural", "offert", "offerte", "livraison", "promo", "neuf", "nouveau", "pack", "et", "sans"}
 
 
 def _format_token(token: str, upper: bool) -> str:
@@ -424,6 +430,7 @@ def _model_from_slug(url: str, brand: str | None) -> str | None:
     """A model named only in the address: generic words and the brand dropped, a size or code kept."""
     brand_tokens = set(re.findall(r"[a-z0-9]+", (brand or "").casefold()))
     tokens = [t for t in _slug_tokens(url) if t not in GENERIC_MODEL_WORDS and t not in brand_tokens
+              and t not in SLUG_STOP_WORDS
               and t not in COMPANY_WORDS and t not in NAVIGATION_WORDS and not re.fullmatch(r"\d{5,}", t)]
     if not tokens or len(tokens) > 4 or not any(re.search(r"[a-z]{3}", t) for t in tokens):
         return None
@@ -438,15 +445,20 @@ def _extend_model_from_slug(model: str, url: str) -> str:
     tokens = _slug_tokens(url)
     if not words:
         return model
-    for start in range(len(tokens) - len(words) + 1):
-        if tokens[start:start + len(words)] == words:
-            extra = tokens[start + len(words):start + len(words) + 4]
-            while extra and extra[-1] in GENERIC_MODEL_WORDS and not re.search(r"\d", extra[-1]):
-                extra.pop()
-            if extra and any(re.search(r"\d", t) or len(t) <= 3 for t in extra):
-                upper = model.upper() == model
-                return " ".join([model, *(_format_token(t, upper) for t in extra)])
-            return model
+    # "Frigogasatore FRESH" on fresh-acqua-osmo-wg: the model's last words are matched in the address
+    for size in range(len(words), 0, -1):
+        tail = words[-size:]
+        if size < len(words) and len(tail[0]) < 4:
+            continue
+        for start in range(len(tokens) - size + 1):
+            if tokens[start:start + size] == tail:
+                extra = tokens[start + size:start + size + 4]
+                while extra and (extra[-1] in GENERIC_MODEL_WORDS or extra[-1] in SLUG_STOP_WORDS) and not re.search(r"\d", extra[-1]):
+                    extra.pop()
+                if extra and any(re.search(r"\d", t) or len(t) <= 3 for t in extra):
+                    upper = tail[-1].upper() == model.split()[-1]
+                    return " ".join([model, *(_format_token(t, upper) for t in extra)])
+                return model
     return model
 
 

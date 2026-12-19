@@ -824,3 +824,20 @@ class Batch2Round3Test(unittest.TestCase):
     def test_countertop_urls_are_water_products(self):
         from crawler.discovery import url_priority
         self.assertEqual(1, url_priority("https://tappwater.co/products/countertop-eu"))
+
+
+class Batch2Round4Test(unittest.TestCase):
+    def test_prestashop_ids_and_stop_words(self):
+        from crawler.candidate_worker import _model_from_slug, _extend_model_from_slug
+        cases = {"https://apic.fr/604-adoucisseur-apic-poseidon-26l": "Poseidon 26L",
+                 "https://apic.fr/553-adoucisseur-apic-zetes-12-litres": "Zetes 12L",
+                 "https://apic.fr/148-adoucisseur-apic-22l-thetis": "22L Thetis",
+                 "https://apic.fr/552-adoucisseur-apic-zetes-22l-mise-en-service-gratuite": "Zetes 22L",
+                 "https://apic.fr/817-adoucisseur-apic-doris-12l-avec-accessoires-mise-en-service-gratuite": "Doris 12L",
+                 "https://apic.fr/256-iris-14-litres-mural": "Iris 14L"}
+        for url, model in cases.items():
+            self.assertEqual(model, _model_from_slug(url, "APIC"), url)
+        self.assertEqual("Frigogasatore FRESH ACQUA OSMO WG",
+                         _extend_model_from_slug("Frigogasatore FRESH", "https://x.it/fresh-acqua-osmo-wg"))
+        self.assertEqual("Frigogasatore FRESH ACQUA OSMO IN",
+                         _extend_model_from_slug("Frigogasatore FRESH", "https://x.it/fresh-acqua-osmo-in"))
