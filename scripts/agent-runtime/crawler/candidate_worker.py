@@ -44,7 +44,9 @@ ACCESSORY_TITLE_URL_TERMS = (
     "additional year",
     "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
     "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset",
-    "tankreiniger", "reiniger", "testomat", "messgerät", "testgerät", "teststreifen", "trinkflasche", "flasche", "bottle", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
+    "tankreiniger", "reiniger",
+    "wassertest", "testkit", "test kit", "reagenz", "reagenzien", "chemikalien", "montageservice", "montage service",
+    "installationsservice", "testomat", "messgerät", "testgerät", "teststreifen", "trinkflasche", "flasche", "bottle", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
     "wechselpad", "wartungs set", "wartungsset", "austauschaktion", "anschluss set für", "anschlussset für", "travel anschluss", "wasserwirbler", "wirbler", "verwirbler", "reinigungsmittel", "aquastop", "wasserstop", "leckage", "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
 )
@@ -71,6 +73,10 @@ def _looks_like_accessory(snapshot) -> bool:
     bare_title = re.sub(r"\s*\([^)]*\)", "", re.sub(r"\s+[-–|].*$", "", (snapshot.title or ""))).casefold().strip()
     if re.search(r"(gehäuse|gehaeuse|housing)\b", bare_title) and not re.search(r"\b(mit|inkl|inklusive|with)\b", bare_title):
         return True  # an empty filter housing ("Doppel-Wasserfilter-Gehäuse")
+    # a tap on its own is an accessory; "Umkehrosmose mit 3-Wege-Armatur" is a system
+    if re.search(r"(wasserhahn|armatur|mischbatterie|faucet)", raw_title) and not SYSTEM_TITLE_WORDS.search(raw_title) \
+            and not re.search(r"\b(mit|inkl|inklusive|with)\b", raw_title):
+        return True
     # an insert "Für AS5000 & AS5000FF": the page lists the systems it fits
     if re.search(r"(?i)\b(für|passend für|geeignet für|kompatibel mit|for)\s+(?:die\s+|modelle?\s+)?[A-Z]{1,5}-?\d{3,}[A-Z]*"
                  r"(?:\s*(?:&|und|,|/|and)\s*[A-Z]{1,5}-?\d{3,}[A-Z]*)+", snapshot.visible_text or ""):

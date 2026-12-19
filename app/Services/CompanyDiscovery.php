@@ -264,7 +264,7 @@ class CompanyDiscovery
         if (! $brandId) {
             return;
         }
-        foreach (CompanyCandidate::where('brand_id', $brandId)->whereIn('status', ['empty', 'crawling'])->get() as $company) {
+        foreach (CompanyCandidate::where('brand_id', $brandId)->whereIn('status', ['empty', 'crawling', 'ready'])->get() as $company) {
             $this->refreshCounts($company);
             if ($company->status === 'empty' && $company->fresh()->products_count > 0) {
                 $company->update(['status' => 'ready', 'reason' => null]);

@@ -617,3 +617,9 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         for heading in ("Get in Touch", "Know Your", "Compare Ionizers"):
             self.assertTrue(_is_navigation_word(heading), heading)
         self.assertFalse(_is_navigation_word("Signature Series 9"))
+
+    def test_taps_alone_are_accessories(self):
+        from crawler.candidate_worker import _looks_like_accessory
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://bw.example/p", title="BLACKWATER 3-Wege Küchenarmatur Chrom", visible_text="")))
+        self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://x.example/p", title="RO 500 Umkehrosmose mit 3-Wege-Armatur", visible_text="")))
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x.example/p", title="Wassertest Set 10 Parameter", visible_text="")))

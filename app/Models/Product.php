@@ -221,7 +221,13 @@ class Product extends Model
                 $p->priceHistory()->create(['price' => $p->price, 'currency' => $p->currency ?: 'EUR', 'source' => app()->runningInConsole() ? 'import' : (request()->is('api/*') ? 'agent' : 'admin'), 'recorded_at' => now()]);
             }
         });
-        static::deleted(fn () => static::flushCatalogCache());
+        static::deleted(function (Product $p) {
+            static::flushCatalogCache();
+            // keep the batch counters right after cleaning up cards
+            foreach (CompanyCandidate::where('brand_id', $p->brand_id)->whereNotNull('brand_id')->get() as $company) {
+                app(\App\Services\CompanyDiscovery::class)->refreshCounts($company);
+            }
+        });
     }
 
     public static function flushCatalogCache(): void
