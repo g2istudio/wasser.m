@@ -100,7 +100,10 @@ async def collect_page(url: str, max_visible_chars: int = 30_000) -> PageSnapsho
             await browser.close()
             if os.getenv("FIRECRAWL_API_KEY"):
                 from sources.firecrawl_search import FirecrawlSearchProvider
-                data = FirecrawlSearchProvider().scrape(url)
+                try:
+                    data = FirecrawlSearchProvider().scrape(url)
+                except Exception as error:  # 402 out of credits, 429: this page fails, the job goes on
+                    raise RuntimeError(f"Page not loadable (browser: {last_error}; Firecrawl: {error})"[:500]) from error
                 metadata = data.get("metadata") or {}
                 raw = str(data.get("html") or "")
                 visible = str(data.get("markdown") or "")[:max_visible_chars]

@@ -102,6 +102,7 @@ class AgentLive extends Page
             'doneLastHour' => CrawlJob::whereIn('status', ['done', 'failed'])->where('finished_at', '>=', now()->subHour())->count(),
             'failedLastHour' => CrawlJob::where('status', 'failed')->where('finished_at', '>=', now()->subHour())->count(),
             'batchSize' => (int) config('wasser.discovery.batch_size'),
+            'searchBlocked' => \App\Services\CompanyDiscovery::searchBlocked(),
         ];
     }
 }

@@ -58,4 +58,29 @@ class DiscoveryAdminTest extends TestCase
             ->assertSee('Partie 1')
             ->assertSee('1 / 10 Firmen mit Produkten', false);
     }
+
+    public function test_quota_failures_never_close_a_company_and_pause_search(): void
+    {
+        $svc = app(\App\Services\CompanyDiscovery::class);
+        $source = \App\Models\CrawlSource::create(['name' => 'Filtox (Partie 3)', 'kind' => 'domain', 'url' => 'https://filtox.example']);
+        $batch = DiscoveryBatch::create(['number' => 3, 'status' => 'crawling']);
+        $company = CompanyCandidate::create(['domain' => 'filtox.example', 'name' => 'Filtox', 'status' => 'crawling',
+            'discovery_batch_id' => $batch->id, 'crawl_source_id' => $source->id]);
+        \App\Models\CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'failed', 'finished_at' => now()->subHour(),
+            'command' => ['discover', '--brand', 'Filtox', '--domain', 'https://filtox.example'],
+            'log' => "HTTPError: 402 Client Error: Payment Required for url: https://api.firecrawl.dev/v1/search"]);
+
+        $this->assertSame('crawling', $svc->progress($company->fresh()));
+        $this->assertSame('crawling', $company->fresh()->status);
+        $this->assertSame(1, \App\Models\CrawlJob::where('crawl_source_id', $source->id)->where('status', 'queued')->count());
+
+        $search = \App\Models\CrawlJob::create(['status' => 'failed', 'finished_at' => now(), 'command' => ['discover-brands', '--query', 'x'],
+            'log' => 'Brave: 402 Payment Required: Prepaid credit balance is insufficient']);
+        $svc->afterJob($search);
+        $this->assertNotNull(\App\Services\CompanyDiscovery::searchBlocked());
+        $this->assertStringStartsWith('search paused', (string) $svc->keepSearching());
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->get('/admin/agent-live')->assertOk()->assertSee('Suche pausiert');
+    }
 }

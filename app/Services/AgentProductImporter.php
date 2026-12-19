@@ -223,6 +223,12 @@ class AgentProductImporter
     {
         $slug = Str::slug($name);
         $brand = Brand::where('slug', $slug)->orWhereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+        // a discovery company renamed while its crawl ran ("Tratamientos de agua" -> Depuralba): the cards
+        // still carry the old name, the source page's domain finds the company's brand
+        if (! $brand && ($host = self::host((string) Arr::get($card, 'sources.manufacturer_url')))) {
+            $brand = Brand::whereNotNull('website')->where('discovery_status', 'pending')->get()
+                ->first(fn (Brand $b) => self::host((string) $b->website) === $host);
+        }
 
         return $brand ?? Brand::create([
             'slug' => $slug,
@@ -231,6 +237,13 @@ class AgentProductImporter
             'logo' => Arr::get($card, 'identity.brand_logo.url'),
             'extra' => ['created_by' => 'agent'],
         ]);
+    }
+
+    private static function host(string $url): string
+    {
+        $host = parse_url(str_contains($url, '://') ? $url : "https://{$url}", PHP_URL_HOST) ?: '';
+
+        return preg_replace('/^www\./', '', mb_strtolower($host));
     }
 
     private function specs(array $card): array

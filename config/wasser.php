@@ -36,6 +36,7 @@ return [
         'batch_size' => (int) env('WASSER_DISCOVERY_BATCH_SIZE', 10),
         'min_confidence' => (float) env('WASSER_DISCOVERY_MIN_CONFIDENCE', 0.6),
         'candidate_buffer' => 25,       // keep this many vetted candidates waiting
+        'max_searches_per_day' => (int) env('WASSER_DISCOVERY_MAX_SEARCHES_PER_DAY', 12),  // paid search credits are monthly
         'max_jobs_per_company' => 20,   // follow-up process-pending runs per company
         // [country for Brave (ALL = not supported there), language, query]
         'queries' => [

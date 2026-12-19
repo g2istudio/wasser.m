@@ -11,6 +11,9 @@
     @endphp
 
     <div wire:poll.5s style="display:grid;gap:16px;">
+        @if($searchBlocked)
+            <div style="{{ $box }}border-color:#dc2626;color:#dc2626;">Suche pausiert: {{ $searchBlocked }}</div>
+        @endif
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;">
             <div style="{{ $box }}"><div style="font-size:12px;opacity:.7">Läuft gerade</div><div style="font-size:28px;font-weight:700">{{ $running->count() }}</div></div>
             <div style="{{ $box }}"><div style="font-size:12px;opacity:.7">In der Warteschlange</div><div style="font-size:28px;font-weight:700">{{ $queuedCount }}</div></div>

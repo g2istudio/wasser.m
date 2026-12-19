@@ -190,6 +190,7 @@ SERVICE_PAGE_SEGMENTS = {
     "assistenza", "azienda", "chi-siamo", "chisiamo", "contatti", "contatto", "carrello", "categorie", "categoria",
     "newsletter", "newsletter-modulo", "installazioni", "condizioni", "spedizioni", "privacy", "index",
     "qui-sommes-nous", "contactez-nous", "over-ons", "klantenservice", "panier", "carrito", "contacto",
+    "cerca", "diventa", "ricerca", "concessionario", "concessionari", "rivenditori", "distributori", "lavora-con-noi",
 }
 
 
@@ -627,14 +628,21 @@ def _page_language(snapshot) -> str:
 
 FOREIGN_BRANDS = ("BWT", "Kinetico", "Culligan", "Grünbeck", "Gruenbeck", "Judo", "Brita", "ELGA", "PURELAB", "Hidro-Water",
                   "Hidrowater", "IPS", "Swiss Aqua Technologies", "Pentair", "Aquaphor", "EcoWater", "Atlas Filtri", "Everpure",
-                  "3M", "Waterdrop", "Vontron", "Filmtec", "Osmio", "Kalyxx", "Water Pik", "Philips", "Laica", "Hydropure")
+                  "3M", "Waterdrop", "Vontron", "Filmtec", "Osmio", "Kalyxx", "Water Pik", "Philips", "Laica", "Hydropure",
+                  "Robosoft", "CEASA", "Watermark", "Waterhome", "Aquatrol", "Cillit")
 BRAND_OWNERS = {"Everpure": ("Pentair",), "PURELAB": ("ELGA", "Veolia"), "ELGA": ("Veolia",), "Kalyxx": ("IPS",),
                 "Fleck": ("Pentair",), "Autotrol": ("Pentair",), "Filmtec": ("DuPont", "Dow")}
 VALVE_BRANDS = ("Autotrol", "Fleck", "Clack", "Canature", "Runxin")  # foreign only as the first word ("Autotrol 255")
 
 
+def _fold_accents(value: str) -> str:
+    import unicodedata
+    value = (value or "").replace("ü", "ue").replace("ö", "oe").replace("ä", "ae").replace("Ü", "Ue").replace("Ö", "Oe").replace("Ä", "Ae")
+    return "".join(ch for ch in unicodedata.normalize("NFKD", value) if not unicodedata.combining(ch))
+
+
 def _alnum(value: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", (value or "").casefold().replace("ü", "ue").replace("ö", "oe").replace("ä", "ae"))
+    return re.sub(r"[^a-z0-9]", "", _fold_accents(value).casefold())
 
 
 def foreign_brand(snapshot, brand: str | None) -> str | None:
@@ -659,7 +667,9 @@ def foreign_brand(snapshot, brand: str | None) -> str | None:
     title = re.sub(r"[®™©]", "", (snapshot.title or "").split("|", 1)[0])
     if brand:
         title = re.sub(rf"(?i)^\s*{re.escape(brand)}\s*", "", title)
-    head = title.split()[:4]
+    # the whole title ("Descalcificador doméstico volumétrico Ecowater ESM 11"), accents folded ("Kinético");
+    # valve makers only as the first word ("Autotrol 255", never "APIC 25L Fleck 5600 SXT")
+    head = _fold_accents(title).split()
     for name in FOREIGN_BRANDS + VALVE_BRANDS:
         if is_own(name) or any(is_own(parent) for parent in BRAND_OWNERS.get(name, ())):
             continue
@@ -667,7 +677,8 @@ def foreign_brand(snapshot, brand: str | None) -> str | None:
         positions = range(1) if name in VALVE_BRANDS else range(max(0, len(head) - len(words) + 1))
         for i in positions:
             chunk = " ".join(head[i:i + len(words)])
-            if (chunk == name if len(name) <= 3 else chunk.casefold() == name.casefold()):
+            chunk = chunk.strip(",.;:()[]\"'")
+            if (chunk == name if len(name) <= 5 and name.isupper() else chunk.casefold() == name.casefold()):
                 return name
     return None
 

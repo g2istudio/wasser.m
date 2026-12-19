@@ -989,3 +989,15 @@ class Batch3SmallFixesTest(unittest.TestCase):
         self.assertEqual("Depuralba", company_name("depuralba.com", "Tratamientos de agua", ""))
         for title in ("Calcite 22,4 kg", "Mischbettharz 25 l Sack", "BAXERO Desinfektionslösung"):
             self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://alfiltra.de/p/x", title=title, visible_text="")), title)
+
+
+class Batch3DealerRound2Test(unittest.TestCase):
+    def test_accented_and_late_foreign_brands(self):
+        from crawler.candidate_worker import foreign_brand, _looks_like_category
+        snap = lambda url, title: PageSnapshot(url=url, title=title, visible_text="")
+        self.assertEqual("Kinetico", foreign_brand(snap("https://depuralba.com/p/k", "Descalcificador Kinético Premier"), "Depuralba"))
+        self.assertEqual("EcoWater", foreign_brand(snap("https://depuralba.com/p/e", "Descalcificador doméstico volumétrico Ecowater ESM 11"), "Depuralba"))
+        self.assertIsNone(foreign_brand(snap("https://www.ecowater.it/p/evolution", "Ecowater eVOLUTION Boost 300"), "Ecowater Systems"))
+        self.assertIsNone(foreign_brand(snap("https://depuralba.com/p/plus", "Ósmosis inversa Plus"), "Depuralba"))
+        for path in ("cerca-un-concessionario", "diventa-un-concessionario", "ricerca-e-sviluppo"):
+            self.assertTrue(_looks_like_category(snap(f"https://www.ecowater.it/{path}", "Ecowater")), path)

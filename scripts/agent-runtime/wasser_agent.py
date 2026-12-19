@@ -148,10 +148,16 @@ def resolve_redirect_alias(root: str, brand: str) -> str:
 
 
 async def discover_products(repository, meter, args) -> dict:
-    provider = BraveSearchProvider()
-    query = args.query or f'{args.brand} {args.category} official products models'
-    meter.consume("brave", "queries", 1, metadata={"query": query})
-    results = provider.search(query, count=min(args.search_limit, 20), country=args.country, search_lang=args.language)
+    # a batch company comes with its own domain: its sitemap and catalogue need no paid search
+    results = []
+    if not args.domain:
+        query = args.query or f'{args.brand} {args.category} official products models'
+        meter.consume("brave", "queries", 1, metadata={"query": query})
+        try:
+            results = BraveSearchProvider().search(query, count=min(args.search_limit, 20), country=args.country,
+                                                   search_lang=args.language)
+        except Exception as error:
+            raise RuntimeError(f"Search unavailable and no --domain given: {type(error).__name__}: {error}"[:500]) from error
     registry = load_official_registry(str(ROOT / "config" / "official_brand_domains.json"))
     token = brand_token(args.brand)
     roots = []

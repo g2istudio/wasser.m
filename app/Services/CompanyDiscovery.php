@@ -50,6 +50,14 @@ class CompanyDiscovery
     /** Queue the next search query while too few vetted candidates are waiting. */
     public function keepSearching(): ?string
     {
+        if ($blocked = self::searchBlocked()) {
+            return "search paused: {$blocked}";
+        }
+        $perDay = (int) config('wasser.discovery.max_searches_per_day');
+        if ($perDay > 0 && CrawlJob::whereNull('crawl_source_id')->where('created_at', '>=', now()->startOfDay())
+            ->get()->filter(fn ($j) => ($j->command[0] ?? null) === 'discover-brands')->count() >= $perDay) {
+            return "search paused: daily limit of {$perDay} searches reached";
+        }
         $waiting = CompanyCandidate::where('status', 'candidate')->count();
         if ($waiting >= config('wasser.discovery.candidate_buffer')) {
             return null;
@@ -79,6 +87,19 @@ class CompanyDiscovery
         ]]);
 
         return "search queued: {$country}/{$language} {$query}";
+    }
+
+    /** Paid search out of credits or rate limited: the reason while new searches wait, else null. */
+    public static function searchBlocked(): ?string
+    {
+        return Cache::get('discovery.search_blocked');
+    }
+
+    /** A failure that another try later can fix: no credits (402), rate limit (429), network or server errors. */
+    public static function transientFailure(CrawlJob $job): bool
+    {
+        return $job->status === 'failed'
+            && (bool) preg_match('/\b(402|429|502|503|504)\b|Payment Required|insufficient|credits|Too Many Requests|ConnectionError|ConnectTimeout|ReadTimeout|Temporary failure|Max retries/i', (string) $job->log);
     }
 
     /** Store search hits from a discover-brands job. */
@@ -250,6 +271,20 @@ class CompanyDiscovery
         if ($jobs->isEmpty() || $jobs->contains(fn ($j) => in_array($j->status, ['queued', 'running'], true))) {
             return 'crawling';
         }
+        // the crawl failed for a reason outside the company (402 no credits, 429, network): never close it as
+        // empty; try the same command again later, a few times
+        $last = $jobs->last();
+        if (self::transientFailure($last) && $company->products_count == 0) {
+            $tries = $jobs->filter(fn ($j) => ($j->command[0] ?? null) === ($last->command[0] ?? null) && $j->status === 'failed')->count();
+            if ($tries < 4) {
+                if ($last->finished_at && $last->finished_at->lt(now()->subMinutes(30 * $tries)) && ! self::searchBlocked()) {
+                    CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued', 'command' => $last->command]);
+                }
+                $company->update(['reason' => 'crawl failed, retrying: '.mb_substr(trim(strtok((string) $last->log, "\n") ?: ''), 0, 180)]);
+
+                return 'crawling';
+            }
+        }
         if ($this->continueCrawl($company)) {
             return 'crawling'; // pages left: never close a company with an unfinished queue
         }
@@ -294,6 +329,11 @@ class CompanyDiscovery
         $stats = (array) ($job->stats ?? []);
         $command = (array) ($job->command ?? []);
 
+        if (($command[0] ?? null) === 'discover-brands' && self::transientFailure($job)) {
+            // no credits or rate limited: no new searches for six hours, the reason shows on Agent live
+            preg_match('/[^\n]*(402|429|Payment Required|insufficient|credits|Too Many Requests)[^\n]*/i', (string) $job->log, $m);
+            Cache::put('discovery.search_blocked', mb_substr(trim($m[0] ?? 'search failed'), 0, 200).' (until '.now()->addHours(6)->format('d.m. H:i').' UTC)', now()->addHours(6));
+        }
         if (in_array($command[0] ?? null, ['discover-brands', 'vet-companies'], true) && ! empty($stats['brands'])) {
             $this->ingestCandidates((array) $stats['brands'], $stats['country'] ?? self::arg($command, '--country'),
                 self::arg($command, '--language'), $stats['query'] ?? self::arg($command, '--query'));
