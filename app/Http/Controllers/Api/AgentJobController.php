@@ -36,7 +36,19 @@ class AgentJobController extends Controller
             'last_status' => $data['status'],
             'last_message' => mb_substr((string) ($data['log'] ?? ''), -1000),
         ]);
+        app(\App\Services\CompanyDiscovery::class)->afterJob($job->fresh());
 
         return response()->json(['ok' => true]);
+    }
+
+    /** Official sites for the agent: public brands plus hidden companies of the running discovery batch. */
+    public function sites(): JsonResponse
+    {
+        $sites = \App\Models\Brand::whereNotNull('website')
+            ->where(fn ($q) => $q->whereNull('discovery_status')->orWhere('discovery_status', 'pending'))
+            ->orderBy('id')->get(['name', 'slug', 'website'])
+            ->map(fn ($b) => ['name' => $b->name, 'slug' => $b->slug, 'website' => $b->website]);
+
+        return response()->json(['ok' => true, 'sites' => $sites->values()]);
     }
 }

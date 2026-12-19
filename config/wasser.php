@@ -29,4 +29,35 @@ return [
         // published: agent cards go live at once; review: they wait in the admin panel.
         'default_status' => env('WASSER_IMPORT_DEFAULT_STATUS', 'review'),
     ],
+
+    // Continuous company discovery across Europe (wasser:discovery), approved in batches in the admin panel.
+    'discovery' => [
+        'enabled' => env('WASSER_DISCOVERY_ENABLED', true),
+        'batch_size' => (int) env('WASSER_DISCOVERY_BATCH_SIZE', 10),
+        'min_confidence' => (float) env('WASSER_DISCOVERY_MIN_CONFIDENCE', 0.6),
+        'candidate_buffer' => 25,       // keep this many vetted candidates waiting
+        'max_jobs_per_company' => 20,   // follow-up process-pending runs per company
+        // [country for Brave (ALL = not supported there), language, query]
+        'queries' => [
+            ['DE', 'de', 'Umkehrosmoseanlage Hersteller'], ['DE', 'de', 'Wasserfilter Hersteller Deutschland'],
+            ['DE', 'de', 'Enthärtungsanlage Hersteller'], ['DE', 'de', 'Trinkwasserfilter Untertisch Hersteller'],
+            ['AT', 'de', 'Wasserfilter Hersteller Österreich'], ['CH', 'de', 'Wasseraufbereitung Hersteller Schweiz'],
+            ['FR', 'fr', 'fabricant osmoseur'], ['FR', 'fr', "fabricant adoucisseur d'eau"], ['FR', 'fr', 'fabricant filtre à eau sous évier'],
+            ['IT', 'it', 'produttore depuratore acqua osmosi inversa'], ['IT', 'it', 'produttore addolcitore acqua'],
+            ['ES', 'es', 'fabricante ósmosis inversa'], ['ES', 'es', 'fabricante descalcificador agua'],
+            ['NL', 'nl', 'fabrikant waterfilter omgekeerde osmose'], ['BE', 'nl', 'waterontharder fabrikant'],
+            ['BE', 'fr', 'fabricant adoucisseur Belgique'], ['PL', 'pl', 'producent filtrów do wody odwrócona osmoza'],
+            ['PL', 'pl', 'producent zmiękczaczy wody'], ['GB', 'en', 'reverse osmosis system manufacturer UK'],
+            ['GB', 'en', 'water softener manufacturer UK'], ['GB', 'en', 'under sink water filter manufacturer UK'],
+            ['ALL', 'cs', 'výrobce filtrů na vodu reverzní osmóza'], ['SE', 'sv', 'vattenfilter tillverkare omvänd osmos'],
+            ['DK', 'da', 'vandfilter producent'], ['NO', 'nb', 'vannfilter produsent'], ['FI', 'fi', 'vedensuodatin valmistaja'],
+            ['PT', 'pt-pt', 'fabricante osmose inversa'], ['ALL', 'hu', 'víztisztító gyártó fordított ozmózis'],
+            ['ALL', 'ro', 'producator filtre apa osmoza inversa'], ['ALL', 'en', 'water filter manufacturer Ireland'],
+            ['ALL', 'en', 'κατασκευαστής φίλτρων νερού αντίστροφη όσμωση'], ['ALL', 'sk', 'výrobca filtrov na vodu'],
+            ['ALL', 'sl', 'proizvajalec vodnih filtrov'], ['ALL', 'hr', 'proizvođač filtera za vodu'],
+            ['ALL', 'bg', 'производител филтри за вода'], ['ALL', 'lt', 'vandens filtrų gamintojas'],
+            ['ALL', 'lv', 'ūdens filtru ražotājs'], ['ALL', 'et', 'veefiltrite tootja'],
+            ['DE', 'en', 'water treatment systems manufacturer Europe'], ['GB', 'en', 'European water filtration brand reverse osmosis'],
+        ],
+    ],
 ];

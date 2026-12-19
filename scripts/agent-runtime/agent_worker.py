@@ -19,7 +19,7 @@ from urllib.request import urlopen
 from sources.wasser_market_api import WasserMarketApiClient
 
 ROOT = Path(__file__).resolve().parent
-ALLOWED = {"discover", "discover-brands", "process", "process-url", "process-pending"}
+ALLOWED = {"discover", "discover-brands", "process", "process-url", "process-pending", "contacts"}
 POLL_SECONDS = int(os.getenv("WASSER_WORKER_POLL", "60"))
 JOB_TIMEOUT = int(os.getenv("WASSER_WORKER_JOB_TIMEOUT", str(2 * 3600)))
 
@@ -34,8 +34,12 @@ def refresh_catalog(client: WasserMarketApiClient) -> None:
         raise RuntimeError("site catalog is not a list")
     target.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     os.environ["WASSER_MARKET_PRODUCTS_JSON"] = str(target)
-    with urlopen(f"{site}/data/brands.json", timeout=60) as response:
-        brands = json.load(response)
+    try:
+        # Signed list: public brands plus companies of the current discovery batch (hidden on the site).
+        brands = client.post_json("/agent/jobs/sites", {}).get("sites", [])
+    except Exception:
+        with urlopen(f"{site}/data/brands.json", timeout=60) as response:
+            brands = json.load(response)
     sites = [{"domain": b["website"], "brand": b["name"], "evidence_url": f"{site}/brands/{b.get('slug', '')}"}
              for b in brands if isinstance(b, dict) and b.get("website") and b.get("name")]
     official = target.parent / "official_sites.json"
@@ -67,10 +71,18 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
         refresh_catalog(client)
         code, out = run_agent(command)
         log.append(f"$ {' '.join(command)}\n{out}")
-        stats["discovered"] = parsed(out).get("product_urls")
+        first = parsed(out)
+        stats["discovered"] = first.get("product_urls")
+        if command[0] == "discover-brands":
+            stats["brands"] = first.get("brands", [])[:40]
+            stats["query"] = first.get("query")
+            stats["country"] = first.get("country")
+        if command[0] == "contacts":
+            stats["contacts"] = first.get("contacts", [])
+            stats["pages"] = first.get("pages", [])
         if parsed(out).get("root_errors"):
             stats["root_errors"] = parsed(out)["root_errors"]
-        if code == 0 and command[0] in {"discover", "discover-brands", "process-pending"}:
+        if code == 0 and command[0] in {"discover", "process-pending"}:
             if command[0] != "process-pending":
                 # Discovery only queues product URLs; classify and extract them before publishing.
                 limit = os.getenv("WASSER_WORKER_PROCESS_LIMIT", "10")
@@ -83,6 +95,8 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
             pre = [item.get("status") for item in result.get("preflight", [])]
             stats["preflight"] = {s: pre.count(s) for s in sorted(set(pre))}
             stats["processed"] = len(result.get("results", []))
+            if "remaining" in result:
+                stats["remaining"] = result["remaining"]
             if code == 0 and len(pre) >= 3 and not stats["processed"] and pre.count("ERROR") == len(pre):
                 code = 1
                 log.append("All candidate pages failed in preflight.")

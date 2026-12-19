@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 import re
 
+from crawler.accessories import filter_offer, looks_like_replacement_filter
 from crawler.politeness import RateLimited
 
 from crawler.catalog_guard import find_existing_site_product, find_site_product_by_url, normalized_identity_part
@@ -201,6 +202,11 @@ def preflight_url(
             return CandidateResult(url, "SKIPPED", None, None, detail)
         if _looks_like_accessory(snapshot):
             detail = "Accessory, replacement filter, vessel, or service add-on"
+            if looks_like_replacement_filter(snapshot):
+                offer = filter_offer(snapshot, _canonical_official_brand(snapshot.url, None, registry))
+                if offer:
+                    repository.save_filter_offer(offer)
+                    detail = "Replacement filter: saved as filter offer for compatible systems"
             repository.classify_url(url, "SKIP", detail)
             return CandidateResult(url, "SKIPPED", None, None, detail)
         classification = classify_snapshot(snapshot)

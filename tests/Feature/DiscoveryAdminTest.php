@@ -1,0 +1,42 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Brand;
+use App\Models\BrandContact;
+use App\Models\CompanyCandidate;
+use App\Models\DiscoveryBatch;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class DiscoveryAdminTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_pages_for_batches_candidates_and_brand_contacts_render(): void
+    {
+        $brand = Brand::create(['name' => 'AquaOne', 'slug' => 'aquaone', 'website' => 'https://aquaone.example', 'discovery_status' => 'pending']);
+        BrandContact::create(['brand_id' => $brand->id, 'email' => 'vertrieb@aquaone.example', 'phone' => '+49301234567', 'kind' => 'sales']);
+        Product::create(['slug' => 'aquaone-ro-7', 'brand_id' => $brand->id, 'brand_name' => 'AquaOne', 'name' => 'RO 7', 'status' => 'review']);
+        $batch = DiscoveryBatch::create(['number' => 1, 'status' => 'ready']);
+        CompanyCandidate::create(['domain' => 'aquaone.example', 'name' => 'AquaOne', 'status' => 'ready', 'discovery_batch_id' => $batch->id, 'brand_id' => $brand->id, 'products_count' => 1, 'kind' => 'manufacturer']);
+        CompanyCandidate::create(['domain' => 'shop.example', 'name' => 'Shop', 'status' => 'rejected', 'kind' => 'retailer']);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->get('/admin/discovery-batches')->assertOk()->assertSee('Bereit zur Freigabe');
+        $this->get('/admin/discovery-batches/'.$batch->id.'/edit')->assertOk()->assertSee('Partie freigeben');
+        $this->get('/admin/company-candidates')->assertOk()->assertSee('shop.example');
+        $this->get('/admin/brands/'.$brand->id.'/edit')->assertOk();
+
+        \Livewire\Livewire::test(\App\Filament\Resources\DiscoveryBatches\RelationManagers\CompaniesRelationManager::class,
+            ['ownerRecord' => $batch, 'pageClass' => \App\Filament\Resources\DiscoveryBatches\Pages\EditDiscoveryBatch::class])
+            ->assertSee('AquaOne')->assertSee('aquaone.example');
+        \Livewire\Livewire::test(\App\Filament\Resources\Brands\RelationManagers\ProductsRelationManager::class,
+            ['ownerRecord' => $brand, 'pageClass' => \App\Filament\Resources\Brands\Pages\EditBrand::class])->assertSee('RO 7');
+        \Livewire\Livewire::test(\App\Filament\Resources\Brands\RelationManagers\ContactsRelationManager::class,
+            ['ownerRecord' => $brand, 'pageClass' => \App\Filament\Resources\Brands\Pages\EditBrand::class])
+            ->assertSee('vertrieb@aquaone.example')->assertSee('+49301234567');
+    }
+}

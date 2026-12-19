@@ -16,6 +16,7 @@ from crawler.candidate_worker import preflight_url
 from crawler.discovery import discover_site_product_urls, prioritize_urls
 from crawler.official_sites import canonical_domain, load_official_registry, official_site_for_url
 from crawler.sitemap import discover_sitemap_product_urls
+from companies import collect_contacts, is_non_brand_domain, vet_company
 from crawler.worker import process_url, run_batch
 from database.repository import ProductRepository
 from extractor.publication import assess_publication
@@ -61,10 +62,16 @@ async def discover_brands(repository, meter, args) -> dict:
     results = provider.search(query, count=min(args.search_limit, 20), country=args.country, search_lang=args.language)
     accepted = []
     seen_domains = set()
-    denied = {"amazon.", "ebay.", "walmart.", "alibaba.", "idealo.", "otto.", "kaufland."}
+    gemini = None
+    if getattr(args, "vet", False):
+        try:
+            from sources.gemini_client import GeminiClient
+            gemini = GeminiClient()
+        except Exception:
+            gemini = None
     for result in results:
         domain = canonical_domain(result.url)
-        if not domain or domain in seen_domains or any(item in domain for item in denied):
+        if not domain or domain in seen_domains or is_non_brand_domain(domain):
             continue
         seen_domains.add(domain)
         official = official_site_for_url(result.url, registry)
@@ -77,9 +84,17 @@ async def discover_brands(repository, meter, args) -> dict:
             name = label.title()
         repository.save_brand_candidate(domain, name, result.url, args.region, result.description)
         repository.enqueue_frontier(result.url, None, "brand", 0, args.max_depth)
-        accepted.append({"brand": name, "domain": domain})
+        item = {"brand": name, "domain": domain, "url": result.url, "title": getattr(result, "title", "") or "",
+                "description": (result.description or "")[:500], "known": bool(official)}
+        if not official and getattr(args, "vet", False):
+            meter.consume("http", "requests", 1, metadata={"url": f"https://{domain}/", "purpose": "vet"})
+            item["vet"] = vet_company(domain, item["title"], item["description"], gemini)
+            if item["vet"].get("brand_name"):
+                item["brand"] = item["vet"]["brand_name"][:80]
+        accepted.append(item)
     meter.event("BRANDS_DISCOVERED", "brand_discovery", detail={"count": len(accepted), "query": query})
-    return {"job_id": meter.job_id, "brands": accepted}
+    return {"job_id": meter.job_id, "query": query, "country": args.country, "language": args.language,
+            "brands": accepted}
 
 
 async def discover_products(repository, meter, args) -> dict:
@@ -200,7 +215,9 @@ async def process_pending(repository, meter, args) -> dict:
         if requeued:
             meter.event("RATE_LIMITED_REQUEUED", "preflight", detail={"count": requeued})
         results = await run_batch(repository, min(args.limit, args.max_products), meter=meter, force=args.force)
+        domain = getattr(args, "domain", None)
         return {"job_id": meter.job_id, "preflight": preflight, "results": [item.__dict__ for item in results],
+                "remaining": repository.pending_count(domain),
                 "usage": repository.usage_totals(meter.job_id)}
     return {"job_id": meter.job_id, "results": [item.__dict__ for item in results],
             "usage": repository.usage_totals(meter.job_id)}
@@ -282,7 +299,18 @@ def publish(args) -> dict:
             else:
                 response = {"dry_run": True}
             published.append({"canonical_product_id": product_id, "response": response})
-        return {"transport": "api", "mode": "apply" if args.apply else "dry-run", "products": published}
+        filters = []
+        if args.apply:
+            for offer in repository.new_filter_offers(100):
+                try:
+                    response = client.post_json("/imports/filters", offer)
+                    repository.mark_filter_offer(offer["url"], "SENT")
+                    filters.append({"url": offer["url"], "matched": response.get("matched_products")})
+                except Exception as error:
+                    repository.mark_filter_offer(offer["url"], "ERROR")
+                    filters.append({"url": offer["url"], "error": str(error)[:200]})
+        return {"transport": "api", "mode": "apply" if args.apply else "dry-run", "products": published,
+                "filters": filters}
 
     script = args.site / "scripts" / "agent-auto-publish.ps1"
     command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
@@ -322,6 +350,10 @@ def parser() -> argparse.ArgumentParser:
     brands.add_argument("--language", default="de")
     brands.add_argument("--search-limit", type=int, default=20)
     brands.add_argument("--max-depth", type=int, default=2)
+    brands.add_argument("--vet", action="store_true", help="classify each new domain (manufacturer/brand vs. shop)")
+
+    contacts = sub.add_parser("contacts")
+    contacts.add_argument("--domain", required=True)
 
     discover = sub.add_parser("discover")
     discover.add_argument("--brand", required=True)
@@ -418,6 +450,15 @@ async def run(args) -> dict:
             result = await process_direct_url(repository, meter, args)
         elif args.command in {"process-pending", "resume"}:
             result = await process_pending(repository, meter, args)
+        elif args.command == "contacts":
+            gemini = None
+            try:
+                from sources.gemini_client import GeminiClient
+                gemini = GeminiClient()
+            except Exception:
+                gemini = None
+            meter.consume("http", "requests", 6, metadata={"url": args.domain, "purpose": "contacts"})
+            result = {"job_id": job_id, **collect_contacts(args.domain, gemini)}
         elif args.command == "reprocess":
             result = reprocess(repository, meter, args)
         elif args.command == "validate":

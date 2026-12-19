@@ -133,9 +133,15 @@ PRODUCT_HINT_TERMS = (
 )
 
 
+REPLACEMENT_TERMS = ("ersatzfilter", "filterpatrone", "filterkartusche", "replacement filter", "filter replacement",
+                     "cartridge", "filter set", "filterset", "ersatzmembran", "cartouche", "cartuccia", "recambio")
+HARD_SKIP_TERMS = ("faucet", "wasserhahn", "armatur", "pump", "adapter", "valve", "fitting", "mounting kit",
+                   "drain saddle", "housing wrench", "leak detector", "tray", "timer")
+
+
 def url_priority(url: str) -> int | None:
     """Order candidate URLs before limiting: 0 = clearly a system, 1 = water-related, 2 = unknown
-    (open the page and classify by content), None = never a system page (file, policy, accessory)."""
+    (open the page and classify by content), 3 = replacement filter, None = never useful (file, policy, tap)."""
     path = urlparse(url).path.lower()
     if not path or path == "/" or path.endswith(FILE_EXTENSIONS):
         return None
@@ -143,6 +149,8 @@ def url_priority(url: str) -> int | None:
     if any(term in segments for term in NON_PRODUCT_PATH_TERMS):
         return None
     text = path.replace("-", " ").replace("_", " ").replace("/", " ")
+    if any(term in text for term in REPLACEMENT_TERMS) and not any(term in text for term in HARD_SKIP_TERMS):
+        return 3  # replacement filters: opened last, linked to compatible systems
     if any(term in text for term in SKIP_TERMS):
         return None
     if any(term in text for term in SYSTEM_TERMS):

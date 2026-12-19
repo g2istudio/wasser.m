@@ -118,4 +118,85 @@ class AgentImportApiTest extends TestCase
         $this->assertSame('done', $source->fresh()->last_status);
         $this->send([], 'claim-3', 'wrong', path: '/api/agent/jobs/claim')->assertUnauthorized();
     }
+
+    public function test_company_discovery_batches_contacts_filters_and_approval(): void
+    {
+        config(['wasser.discovery.batch_size' => 2, 'wasser.discovery.candidate_buffer' => 1]);
+        \Illuminate\Support\Facades\Cache::forget('discovery.query_cursor');
+        $vet = fn ($name, $kind = 'manufacturer', $c = 0.9) => ['kind' => $kind, 'sells_own_water_treatment_systems' => $kind !== 'retailer', 'brand_name' => $name, 'country' => 'DE', 'confidence' => $c];
+
+        // 1. a search job is queued and its vetted hits become candidates
+        $this->artisan('wasser:discovery')->assertSuccessful();
+        $search = \App\Models\CrawlJob::whereNull('crawl_source_id')->firstOrFail();
+        $this->assertSame('discover-brands', $search->command[0]);
+        $this->assertContains('--vet', $search->command);
+        $claimed = $this->send([], 'c1', path: '/api/agent/jobs/claim')->json('job');
+        $this->send(['status' => 'done', 'stats' => ['country' => 'DE', 'query' => 'q', 'brands' => [
+            ['domain' => 'aquaone.example', 'url' => 'https://aquaone.example/', 'vet' => $vet('AquaOne')],
+            ['domain' => 'purewell.example', 'url' => 'https://purewell.example/', 'vet' => $vet('PureWell', 'brand', 0.8)],
+            ['domain' => 'shop.example', 'url' => 'https://shop.example/', 'vet' => $vet('Shop', 'retailer')],
+        ]]], 'r1', path: '/api/agent/jobs/'.$claimed['id'].'/report')->assertOk();
+        $this->assertSame(['aquaone.example' => 'candidate', 'purewell.example' => 'candidate', 'shop.example' => 'rejected'],
+            \App\Models\CompanyCandidate::orderBy('domain')->pluck('status', 'domain')->all());
+
+        // 2. the batch takes both companies: hidden brands, discover + contacts jobs
+        $this->artisan('wasser:discovery')->assertSuccessful();
+        $batch = \App\Models\DiscoveryBatch::firstOrFail();
+        $aqua = \App\Models\CompanyCandidate::where('domain', 'aquaone.example')->firstOrFail();
+        $this->assertSame('crawling', $aqua->status);
+        $this->assertSame('pending', $aqua->brand->discovery_status);
+        $this->get('/data/brands.json')->assertOk()->assertDontSee('AquaOne');
+        $sites = $this->send([], 's1', path: '/api/agent/jobs/sites')->assertOk()->json('sites');
+        $this->assertContains('AquaOne', array_column($sites, 'name'));
+
+        // 3. agent reports: contacts, products, a filter page, the remaining queue
+        $jobs = \App\Models\CrawlJob::where('crawl_source_id', $aqua->crawl_source_id)->orderBy('id')->get();
+        $this->assertSame(['discover', 'contacts'], $jobs->map(fn ($j) => $j->command[0])->all());
+        \App\Models\CrawlJob::whereKey($jobs->pluck('id'))->update(['status' => 'running']);
+        $this->send(['status' => 'done', 'stats' => ['contacts' => [
+            ['email' => 'vertrieb@aquaone.example', 'phone' => '+49301234567', 'kind' => 'sales', 'source_url' => 'https://aquaone.example/kontakt'],
+            ['name' => 'Eva Muster', 'role' => 'Geschäftsführerin', 'email' => 'e.muster@aquaone.example', 'kind' => 'management'],
+        ]]], 'r2', path: '/api/agent/jobs/'.$jobs[1]->id.'/report')->assertOk();
+        $this->assertSame(2, $aqua->brand->contacts()->count());
+        $this->assertSame('vertrieb@aquaone.example', $aqua->brand->fresh()->contact_email);
+
+        $card = ['canonical_product_id' => 'aquaone:ro-7', 'schema_version' => '2',
+            'identity' => ['brand' => ['value' => 'AquaOne'], 'model' => ['value' => 'RO 7']], 'commercial' => ['current_price' => ['value' => 399]]];
+        $this->send($card, 'aquaone:ro-7')->assertCreated()->assertJson(['publication_status' => 'review']);
+        $this->send(['brand' => 'AquaOne', 'name' => 'Ersatzfilter-Set RO 7', 'url' => 'https://aquaone.example/p/set-ro7',
+            'price' => 49.9, 'lifetime_months' => 12, 'text' => 'Passend für AquaOne RO 7 und RO 9'], 'f1', path: '/api/imports/filters')
+            ->assertOk()->assertJson(['matched_products' => 1]);
+        $ro7 = Product::where('slug', 'aquaone-ro-7')->firstOrFail();
+        $this->assertSame(['Ersatzfilter-Set RO 7'], $ro7->replacementFilters()->pluck('name')->all());
+
+        $this->send(['status' => 'done', 'stats' => ['remaining' => 4]], 'r3', path: '/api/agent/jobs/'.$jobs[0]->id.'/report')->assertOk();
+        $follow = \App\Models\CrawlJob::where('crawl_source_id', $aqua->crawl_source_id)->where('status', 'queued')->firstOrFail();
+        $this->assertSame(['process-pending', '--domain', 'https://aquaone.example', '--limit', '10'], $follow->command);
+        $follow->update(['status' => 'done', 'stats' => ['remaining' => 0]]);
+
+        // 4. PureWell yields nothing → empty; batch stays open, AquaOne ready
+        $pure = \App\Models\CompanyCandidate::where('domain', 'purewell.example')->firstOrFail();
+        \App\Models\CrawlJob::where('crawl_source_id', $pure->crawl_source_id)->update(['status' => 'done']);
+        $this->artisan('wasser:discovery')->assertSuccessful();
+        $this->assertSame('ready', $aqua->fresh()->status);
+        $this->assertSame(1, $aqua->fresh()->filters_count);
+        $this->assertSame('empty', $pure->fresh()->status);
+        $this->assertSame('crawling', $batch->fresh()->status);
+
+        // 5. no more candidates and search exhausted → batch ready with what it has; approval publishes
+        \Illuminate\Support\Facades\Cache::forever('discovery.query_cursor', 10000);
+        $this->artisan('wasser:discovery')->assertSuccessful();
+        $this->assertSame('ready', $batch->fresh()->status);
+        $this->get('/products/aquaone-ro-7')->assertNotFound();
+        $n = app(\App\Services\CompanyDiscovery::class)->approve($batch->fresh());
+        $this->assertSame(1, $n);
+        $this->assertSame('published', $ro7->fresh()->status);
+        $this->assertNull($aqua->brand->fresh()->discovery_status);
+        $this->get('/data/brands.json')->assertSee('AquaOne');
+        $this->get('/products/aquaone-ro-7')->assertOk()->assertDontSee('vertrieb@aquaone.example')->assertDontSee('+49301234567');
+
+        // next tick opens batch 2
+        $this->artisan('wasser:discovery')->assertSuccessful();
+        $this->assertSame(2, \App\Models\DiscoveryBatch::max('number'));
+    }
 }

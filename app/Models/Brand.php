@@ -20,6 +20,22 @@ class Brand extends Model
         return $this->hasMany(Product::class);
     }
 
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(BrandContact::class);
+    }
+
+    public function filterOffers(): HasMany
+    {
+        return $this->hasMany(FilterOffer::class);
+    }
+
+    /** Brands of an unapproved discovery batch (or declined ones) stay off the public site. */
+    public function scopePublic($query)
+    {
+        return $query->whereNull('discovery_status');
+    }
+
     public function page(): MorphOne
     {
         return $this->morphOne(Page::class, 'pageable');

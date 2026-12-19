@@ -1,0 +1,383 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Brand;
+use App\Models\BrandContact;
+use App\Models\CompanyCandidate;
+use App\Models\CrawlJob;
+use App\Models\CrawlSource;
+use App\Models\DiscoveryBatch;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+
+/**
+ * Continuous company discovery across Europe.
+ *
+ *  search (agent discover-brands --vet) → vetted candidates → batch of N companies →
+ *  crawl each company (discover + process-pending until its queue is empty) + contacts →
+ *  batch "ready" → admin approves in Filament → products published → next batch.
+ */
+class CompanyDiscovery
+{
+    public const SEARCH_TAG = 'company-discovery';
+
+    /** One scheduler tick. Returns a short log for the console. */
+    public function tick(): array
+    {
+        $log = [];
+        if (! config('wasser.discovery.enabled')) {
+            return ['discovery disabled'];
+        }
+        $log[] = $this->keepSearching();
+
+        $batch = DiscoveryBatch::where('status', '!=', 'approved')->orderBy('number')->first();
+        if (! $batch) {
+            $batch = DiscoveryBatch::create(['number' => (int) DiscoveryBatch::max('number') + 1, 'status' => 'crawling']);
+            $log[] = "batch {$batch->number} opened";
+        }
+        if ($batch->status === 'crawling') {
+            $log = array_merge($log, $this->advance($batch));
+        }
+
+        return array_filter($log);
+    }
+
+    /** Queue the next search query while too few vetted candidates are waiting. */
+    public function keepSearching(): ?string
+    {
+        $waiting = CompanyCandidate::where('status', 'candidate')->count();
+        if ($waiting >= config('wasser.discovery.candidate_buffer')) {
+            return null;
+        }
+        $busy = CrawlJob::whereNull('crawl_source_id')->whereIn('status', ['queued', 'running'])
+            ->get()->contains(fn ($j) => ($j->command[0] ?? null) === 'discover-brands');
+        if ($busy) {
+            return null;
+        }
+        $queries = config('wasser.discovery.queries');
+        $cursor = (int) Cache::get('discovery.query_cursor', 0);
+        if ($cursor >= count($queries) * 3) {
+            return null; // every query ran three times (pages 1-3 are not supported by the agent yet): wait for new ones
+        }
+        [$country, $language, $query] = $queries[$cursor % count($queries)];
+        Cache::forever('discovery.query_cursor', $cursor + 1);
+        CrawlJob::create(['crawl_source_id' => null, 'status' => 'queued', 'command' => [
+            'discover-brands', '--query', $query, '--country', $country, '--language', $language,
+            '--region', 'europe', '--search-limit', '20', '--vet',
+        ]]);
+
+        return "search queued: {$country}/{$language} {$query}";
+    }
+
+    /** Store search hits from a discover-brands job. */
+    public function ingestCandidates(array $hits, ?string $country, ?string $language, ?string $query): int
+    {
+        $known = Brand::whereNotNull('website')->pluck('website')
+            ->map(fn ($w) => self::host($w))->filter()->flip();
+        $minConfidence = config('wasser.discovery.min_confidence');
+        $new = 0;
+        foreach ($hits as $hit) {
+            $domain = self::host($hit['domain'] ?? $hit['url'] ?? '');
+            if (! $domain) {
+                continue;
+            }
+            $vet = (array) ($hit['vet'] ?? []);
+            $existing = CompanyCandidate::where('domain', $domain)->first();
+            if ($existing) {
+                $existing->increment('hits');
+
+                continue;
+            }
+            $isBrand = in_array($vet['kind'] ?? null, ['manufacturer', 'brand'], true)
+                && ($vet['sells_own_water_treatment_systems'] ?? false)
+                && (float) ($vet['confidence'] ?? 0) >= $minConfidence;
+            $status = match (true) {
+                ! empty($hit['known']) || $known->has($domain) => 'existing',
+                ! $vet || ($vet['kind'] ?? 'unknown') === 'unknown' => 'unvetted',
+                $isBrand => 'candidate',
+                default => 'rejected',
+            };
+            $vetCountry = strtoupper((string) ($vet['country'] ?? ''));
+            CompanyCandidate::create([
+                'domain' => $domain,
+                'name' => Str::limit(trim((string) ($vet['brand_name'] ?? $hit['brand'] ?? $domain)) ?: $domain, 80, ''),
+                'country' => strlen($vetCountry) === 2 ? $vetCountry : (strlen((string) $country) === 2 && $country !== 'ALL' ? $country : null),
+                'language' => $language,
+                'kind' => $vet['kind'] ?? null,
+                'confidence' => isset($vet['confidence']) ? min(1, max(0, (float) $vet['confidence'])) : null,
+                'score' => (int) round(((float) ($vet['confidence'] ?? 0)) * 100) + (($vet['kind'] ?? '') === 'manufacturer' ? 10 : 0),
+                'title' => Str::limit((string) ($hit['title'] ?? ''), 250, ''),
+                'description' => $hit['description'] ?? null,
+                'reason' => Str::limit((string) ($vet['reason'] ?? ''), 250, ''),
+                'source_query' => Str::limit((string) $query, 250, ''),
+                'source_url' => $hit['url'] ?? null,
+                'status' => $status,
+            ]);
+            $new++;
+        }
+
+        return $new;
+    }
+
+    /** Move a crawling batch forward: fill it, follow progress, mark it ready. */
+    public function advance(DiscoveryBatch $batch): array
+    {
+        $log = [];
+        $size = config('wasser.discovery.batch_size');
+        foreach ($batch->companies()->where('status', 'crawling')->get() as $company) {
+            $state = $this->progress($company);
+            if ($state !== 'crawling') {
+                $log[] = "{$company->name}: {$state} ({$company->products_count} products)";
+            }
+        }
+
+        $good = $batch->companies()->where('status', 'ready')->count();
+        $crawling = $batch->companies()->where('status', 'crawling')->count();
+        $free = $size - $good - $crawling;
+        if ($free > 0) {
+            $next = CompanyCandidate::where('status', 'candidate')->orderByDesc('score')->orderByDesc('hits')->orderBy('id')->limit($free)->get();
+            foreach ($next as $candidate) {
+                if ($this->start($batch, $candidate)) {
+                    $log[] = "{$candidate->name} added to batch {$batch->number}";
+                    $crawling++;
+                }
+            }
+        }
+
+        $good = $batch->companies()->where('status', 'ready')->count();
+        $exhausted = $crawling === 0 && ! CompanyCandidate::where('status', 'candidate')->exists() && $this->searchExhausted();
+        if ($good >= $size || ($exhausted && $good > 0)) {
+            $batch->update(['status' => 'ready', 'ready_at' => now()]);
+            $this->notify($batch);
+            $log[] = "batch {$batch->number} ready for approval ({$good} companies)";
+        }
+
+        return $log;
+    }
+
+    private function searchExhausted(): bool
+    {
+        return (int) Cache::get('discovery.query_cursor', 0) >= count(config('wasser.discovery.queries')) * 3;
+    }
+
+    /** Create the hidden brand and crawl source for a candidate and queue its jobs. */
+    public function start(DiscoveryBatch $batch, CompanyCandidate $candidate): bool
+    {
+        return DB::transaction(function () use ($batch, $candidate) {
+            $slug = Str::slug($candidate->name) ?: Str::slug($candidate->domain);
+            $brand = Brand::where('slug', $slug)->orWhereRaw('LOWER(name) = ?', [mb_strtolower($candidate->name)])->first();
+            if ($brand && $brand->discovery_status === null && $brand->products()->published()->exists()) {
+                $candidate->update(['status' => 'existing', 'brand_id' => $brand->id, 'reason' => 'Brand already on the site']);
+
+                return false;
+            }
+            $brand ??= Brand::create(['slug' => $slug, 'name' => $candidate->name, 'extra' => ['created_by' => 'discovery']]);
+            $brand->update([
+                'website' => $brand->website ?: $candidate->url(),
+                'country' => $brand->country ?: $candidate->country,
+                'discovery_status' => 'pending',
+            ]);
+            $source = CrawlSource::create([
+                'name' => $candidate->name.' (Partie '.$batch->number.')',
+                'brand_id' => $brand->id,
+                'kind' => 'domain',
+                'url' => $candidate->url(),
+                'active' => true,
+                'frequency_hours' => 168,
+                'priority' => 20,
+                'next_run_at' => now()->addDays(7),
+            ]);
+            CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued', 'command' => $source->command()]);
+            CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued', 'command' => ['contacts', '--domain', $candidate->url()]]);
+            $candidate->update(['status' => 'crawling', 'discovery_batch_id' => $batch->id, 'brand_id' => $brand->id, 'crawl_source_id' => $source->id]);
+
+            return true;
+        });
+    }
+
+    /** crawling | ready | empty */
+    public function progress(CompanyCandidate $company): string
+    {
+        $source = $company->source;
+        if (! $source) {
+            $company->update(['status' => 'empty', 'reason' => 'crawl source missing']);
+
+            return 'empty';
+        }
+        $jobs = $source->jobs()->orderBy('id')->get();
+        if ($jobs->isEmpty() || $jobs->contains(fn ($j) => in_array($j->status, ['queued', 'running'], true))) {
+            return 'crawling';
+        }
+        $this->refreshCounts($company);
+        $company->refresh();
+        $status = $company->products_count > 0 ? 'ready' : 'empty';
+        $company->update(['status' => $status]);
+
+        return $status;
+    }
+
+    public function refreshCounts(CompanyCandidate $company): void
+    {
+        if (! $company->brand_id) {
+            return;
+        }
+        $products = Product::where('brand_id', $company->brand_id)->pluck('id');
+        $company->update([
+            'products_count' => $products->count(),
+            'filters_count' => \App\Models\ReplacementFilter::whereIn('product_id', $products)->count(),
+            'contacts_count' => BrandContact::where('brand_id', $company->brand_id)->count(),
+        ]);
+    }
+
+    /** Called when the agent reports a job. */
+    public function afterJob(CrawlJob $job): void
+    {
+        $stats = (array) ($job->stats ?? []);
+        $command = (array) ($job->command ?? []);
+
+        if (($command[0] ?? null) === 'discover-brands' && ! empty($stats['brands'])) {
+            $this->ingestCandidates((array) $stats['brands'], $stats['country'] ?? self::arg($command, '--country'),
+                self::arg($command, '--language'), $stats['query'] ?? self::arg($command, '--query'));
+        }
+
+        $source = $job->source;
+        if (! $source) {
+            return;
+        }
+
+        if (($command[0] ?? null) === 'contacts' && isset($stats['contacts']) && $source->brand_id) {
+            $this->saveContacts($source->brand_id, (array) $stats['contacts']);
+        }
+
+        // Keep crawling a discovery company until its queue is empty.
+        $company = CompanyCandidate::where('crawl_source_id', $source->id)->where('status', 'crawling')->first();
+        if ($company && in_array($command[0] ?? null, ['discover', 'process-pending'], true) && $job->status === 'done'
+            && (int) ($stats['remaining'] ?? 0) > 0
+            && $source->jobs()->count() < config('wasser.discovery.max_jobs_per_company')
+            && ! $source->jobs()->whereIn('status', ['queued', 'running'])->exists()) {
+            CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued',
+                'command' => ['process-pending', '--domain', $source->url, '--limit', '10']]);
+        }
+    }
+
+    public function saveContacts(int $brandId, array $contacts): int
+    {
+        $saved = 0;
+        foreach ($contacts as $c) {
+            $email = mb_strtolower(trim((string) ($c['email'] ?? ''))) ?: null;
+            $phone = trim((string) ($c['phone'] ?? '')) ?: null;
+            if (! $email && ! $phone) {
+                continue;
+            }
+            $match = BrandContact::where('brand_id', $brandId)
+                ->where(fn ($q) => $email ? $q->where('email', $email) : $q->whereNull('email')->where('phone', $phone))->first();
+            $data = array_filter([
+                'name' => Str::limit((string) ($c['name'] ?? ''), 250, '') ?: null,
+                'role' => Str::limit((string) ($c['role'] ?? ''), 250, '') ?: null,
+                'email' => $email,
+                'phone' => $phone ? Str::limit($phone, 40, '') : null,
+                'kind' => in_array($c['kind'] ?? '', ['general', 'sales', 'b2b', 'press', 'support', 'management', 'other'], true) ? $c['kind'] : 'general',
+                'source_url' => $c['source_url'] ?? null,
+            ], fn ($v) => $v !== null);
+            $match ? $match->update($data) : BrandContact::create($data + ['brand_id' => $brandId]);
+            $saved++;
+        }
+        $brand = Brand::find($brandId);
+        if ($brand && ! $brand->contact_email) {
+            $role = BrandContact::where('brand_id', $brandId)->whereNotNull('email')->whereNull('name')->orderBy('id')->first();
+            if ($role) {
+                $brand->update(['contact_email' => $role->email, 'contact_source' => $role->source_url]);
+            }
+        }
+
+        return $saved;
+    }
+
+    /** Publish the batch: every ready company's review products go live and its brand becomes public. */
+    public function approve(DiscoveryBatch $batch, ?User $user = null): int
+    {
+        $published = 0;
+        DB::transaction(function () use ($batch, $user, &$published) {
+            foreach ($batch->companies()->whereIn('status', ['ready', 'crawling'])->get() as $company) {
+                if ($company->status === 'crawling') {
+                    continue; // still running: stays in the batch, approve later from the company row
+                }
+                $published += $this->approveCompany($company);
+            }
+            $batch->update(['status' => 'approved', 'approved_at' => now(), 'approved_by' => $user?->id]);
+        });
+
+        return $published;
+    }
+
+    public function approveCompany(CompanyCandidate $company): int
+    {
+        $n = 0;
+        if ($company->brand_id) {
+            $n = Product::where('brand_id', $company->brand_id)->where('status', Product::STATUS_REVIEW)
+                ->update(['status' => Product::STATUS_PUBLISHED]);
+            Brand::whereKey($company->brand_id)->update(['discovery_status' => null]);
+        }
+        $company->update(['status' => 'approved']);
+
+        return $n;
+    }
+
+    public function declineCompany(CompanyCandidate $company): void
+    {
+        if ($company->brand_id) {
+            Brand::whereKey($company->brand_id)->where('discovery_status', 'pending')->update(['discovery_status' => 'declined']);
+        }
+        if ($company->crawl_source_id) {
+            CrawlSource::whereKey($company->crawl_source_id)->update(['active' => false]);
+            CrawlJob::where('crawl_source_id', $company->crawl_source_id)->where('status', 'queued')->update(['status' => 'failed', 'log' => 'Company declined']);
+        }
+        $company->update(['status' => 'declined']);
+        // the batch goes back to collecting so a replacement is crawled
+        if ($company->batch && $company->batch->status === 'ready') {
+            $company->batch->update(['status' => 'crawling', 'ready_at' => null]);
+        }
+    }
+
+    private function notify(DiscoveryBatch $batch): void
+    {
+        if ($batch->notified_at) {
+            return;
+        }
+        $to = config('wasser.admin_email');
+        if ($to) {
+            $lines = $batch->companies()->where('status', 'ready')->get()
+                ->map(fn ($c) => "- {$c->name} ({$c->domain}, {$c->country}): {$c->products_count} Systeme, {$c->filters_count} Ersatzfilter, {$c->contacts_count} Kontakte")->implode("\n");
+            try {
+                Mail::raw("Partie {$batch->number} ist bereit zur Prüfung:\n\n{$lines}\n\n".url('/admin/discovery-batches/'.$batch->id.'/edit'),
+                    fn ($m) => $m->to($to)->subject("Wasser.Market: Partie {$batch->number} bereit zur Freigabe"));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        $batch->update(['notified_at' => now()]);
+    }
+
+    public static function host(?string $url): ?string
+    {
+        $url = trim((string) $url);
+        if ($url === '') {
+            return null;
+        }
+        $host = parse_url(str_contains($url, '://') ? $url : 'https://'.$url, PHP_URL_HOST);
+
+        return $host ? preg_replace('/^www\./', '', mb_strtolower($host)) : null;
+    }
+
+    private static function arg(array $command, string $name): ?string
+    {
+        $i = array_search($name, $command, true);
+
+        return $i === false ? null : ($command[$i + 1] ?? null);
+    }
+}

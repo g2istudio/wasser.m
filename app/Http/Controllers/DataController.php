@@ -22,7 +22,7 @@ class DataController extends Controller
 
     public function brands()
     {
-        $data = Brand::withCount(['products' => fn ($q) => $q->published()])->orderBy('id')->get()->map->toLegacyArray();
+        $data = Brand::public()->withCount(['products' => fn ($q) => $q->published()])->orderBy('id')->get()->map->toLegacyArray();
 
         return response()->json($data, 200, [], self::FLAGS);
     }

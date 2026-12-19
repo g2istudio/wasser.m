@@ -201,3 +201,27 @@ class DiscoveryPriorityTest(unittest.TestCase):
             self.assertEqual(["https://water.viomi.com/p/1", "https://www.viomi.com/p/2"],
                              repository.queued_urls(domain="https://www.viomi.com"))
             self.assertEqual(["https://walutec-germany.de/p/3"], repository.queued_urls(domain="walutec.de"))
+
+
+class CompanyDiscoveryHelpersTest(unittest.TestCase):
+    def test_retailers_are_not_brand_candidates_and_contacts_come_from_the_page(self):
+        from companies import _regex_contacts, is_non_brand_domain
+        self.assertTrue(is_non_brand_domain("www.amazon.de"))
+        self.assertTrue(is_non_brand_domain("idealo.de"))
+        self.assertFalse(is_non_brand_domain("aquaone.example"))
+        html = ('<p>Vertrieb: vertrieb@aquaone.example, Tel. <a href="tel:+49 30 1234567">030</a></p>'
+                '<p>datenschutz@aquaone.example jobs@aquaone.example logo@2x.png</p>')
+        found = _regex_contacts(html, "https://aquaone.example/kontakt", "aquaone.example")
+        self.assertEqual(["vertrieb@aquaone.example"], [c["email"] for c in found if c.get("email")])
+        self.assertEqual(["+49301234567"], [c["phone"] for c in found if c.get("phone")])
+
+    def test_replacement_filter_offer_reads_jsonld(self):
+        from crawler.accessories import filter_offer, looks_like_replacement_filter
+        snapshot = PageSnapshot(
+            url="https://aquaone.example/p/ersatzfilter-set-ro7", title="Ersatzfilter-Set RO 7 | AquaOne",
+            visible_text="Passend für RO 7 und RO 9. Wechsel alle 12 Monate.",
+            json_ld=['{"@type":"Product","name":"Ersatzfilter-Set RO 7","sku":"FS-7","offers":{"price":"49.90","priceCurrency":"EUR"}}'],
+        )
+        self.assertTrue(looks_like_replacement_filter(snapshot))
+        offer = filter_offer(snapshot, "AquaOne")
+        self.assertEqual(("Ersatzfilter-Set RO 7", "FS-7", 49.9, 12), (offer["name"], offer["model_number"], offer["price"], offer["lifetime_months"]))

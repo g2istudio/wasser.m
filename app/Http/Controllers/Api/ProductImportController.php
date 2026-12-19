@@ -30,6 +30,7 @@ class ProductImportController extends Controller
                 return $importer->import($card, config('wasser.import_api.default_status') === Product::STATUS_PUBLISHED
                     ? Product::STATUS_PUBLISHED : Product::STATUS_REVIEW);
             });
+            app(\App\Services\FilterMatcher::class)->matchBrand($product->brand_id);
             $status = $created ? 201 : 200;
             $body = [
                 'ok' => true,

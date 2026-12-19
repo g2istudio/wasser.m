@@ -280,6 +280,10 @@ class ProductRepository:
             connection.executescript(DISCOVERY_SCHEMA)
             connection.execute(TRIAL_SCHEMA)
             connection.executescript(RUNTIME_SCHEMA)
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS filter_offers (url TEXT PRIMARY KEY, payload TEXT NOT NULL, "
+                "status TEXT NOT NULL DEFAULT 'NEW', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+            )
             unmapped_columns = {row[1] for row in connection.execute("PRAGMA table_info(unmapped_attributes)")}
             if "extraction_method" not in unmapped_columns:
                 connection.execute("ALTER TABLE unmapped_attributes ADD COLUMN extraction_method TEXT NOT NULL DEFAULT 'html'")
@@ -701,6 +705,34 @@ class ProductRepository:
             if len(out) >= limit:
                 break
         return out
+
+    def save_filter_offer(self, offer: dict) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                "INSERT INTO filter_offers (url, payload, status) VALUES (?, ?, 'NEW') "
+                "ON CONFLICT(url) DO UPDATE SET payload=excluded.payload, status='NEW', updated_at=CURRENT_TIMESTAMP",
+                (offer["url"], json.dumps(offer, ensure_ascii=False)),
+            )
+
+    def new_filter_offers(self, limit: int = 100) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute("SELECT payload FROM filter_offers WHERE status='NEW' LIMIT ?", (limit,)).fetchall()
+        return [json.loads(row["payload"]) for row in rows]
+
+    def mark_filter_offer(self, url: str, status: str) -> None:
+        with self._connect() as connection:
+            connection.execute("UPDATE filter_offers SET status=?, updated_at=CURRENT_TIMESTAMP WHERE url=?", (status, url))
+
+    def pending_count(self, domain: str | None = None) -> int:
+        """URLs still waiting for preflight (QUEUED) or extraction (IDENTIFIED)."""
+        queued = len(self.queued_urls(limit=100000, domain=domain))
+        with self._connect() as connection:
+            rows = connection.execute("SELECT url FROM url_queue WHERE status='IDENTIFIED'").fetchall()
+        if not domain:
+            return queued + len(rows)
+        host = domain.split("://", 1)[-1].split("/", 1)[0].lower().removeprefix("www.")
+        token = host.split(".")[0]
+        return queued + sum(1 for row in rows if host in row["url"] or (len(token) >= 4 and token in row["url"]))
 
     def work_urls(self, limit: int = 100) -> list[str]:
         with self._connect() as connection:

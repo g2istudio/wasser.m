@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Route;
 Route::post('/imports/products', [ProductImportController::class, 'store'])
     ->middleware([VerifyAgentSignature::class, 'throttle:120,1']);
 
+// Replacement filter pages found by the agent; matched to the brand's systems.
+Route::post('/imports/filters', [\App\Http\Controllers\Api\FilterImportController::class, 'store'])
+    ->middleware([VerifyAgentSignature::class, 'throttle:240,1']);
+
 // Visitor reviews (moderated in the admin panel).
 Route::get('/reviews', [ReviewController::class, 'index'])->middleware('throttle:120,1');
 Route::post('/reviews', [ReviewController::class, 'store'])->middleware('throttle:5,10');
@@ -22,5 +26,6 @@ Route::get('/finder', FinderController::class)->middleware('throttle:60,1');
 // Job queue for the agent worker container.
 Route::middleware([VerifyAgentSignature::class])->prefix('agent/jobs')->group(function () {
     Route::post('/claim', [AgentJobController::class, 'claim']);
+    Route::post('/sites', [AgentJobController::class, 'sites']);
     Route::post('/{job}/report', [AgentJobController::class, 'report']);
 });
