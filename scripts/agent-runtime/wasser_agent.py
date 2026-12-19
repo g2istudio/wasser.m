@@ -60,7 +60,18 @@ async def discover_brands(repository, meter, args) -> dict:
     registry = load_official_registry(str(ROOT / "config" / "official_brand_domains.json"))
     query = args.query or f'{args.category} water filtration systems manufacturer official {args.region}'
     meter.consume("brave", "queries", 1, metadata={"query": query})
-    results = provider.search(query, count=min(args.search_limit, 20), country=args.country, search_lang=args.language)
+    try:
+        results = provider.search(query, count=min(args.search_limit, 20), country=args.country, search_lang=args.language)
+    except Exception as brave_error:
+        # Brave out of credit: Firecrawl search (monthly credits) answers the same query
+        from sources.firecrawl_search import FirecrawlSearchProvider
+        countries = {"DE": "Germany", "AT": "Austria", "CH": "Switzerland", "FR": "France", "IT": "Italy", "ES": "Spain",
+                     "NL": "Netherlands", "BE": "Belgium", "PL": "Poland", "GB": "United Kingdom", "PT": "Portugal"}
+        try:
+            results = FirecrawlSearchProvider().search(query, limit=min(args.search_limit, 10),
+                                                       location=countries.get(str(args.country).upper(), "Germany"))
+        except Exception as firecrawl_error:
+            raise RuntimeError(f"Search unavailable: Brave {brave_error}; Firecrawl {firecrawl_error}"[:500]) from firecrawl_error
     accepted = []
     seen_domains = set()
     gemini = None
