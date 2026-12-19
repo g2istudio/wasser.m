@@ -41,4 +41,21 @@ class DiscoveryAdminTest extends TestCase
             ['ownerRecord' => $brand, 'pageClass' => \App\Filament\Resources\Brands\Pages\EditBrand::class])
             ->assertSee('vertrieb@aquaone.example')->assertSee('+49301234567');
     }
+
+    public function test_agent_live_page_shows_running_jobs_and_batch(): void
+    {
+        $source = \App\Models\CrawlSource::create(['name' => 'Alb Filter (Partie 1)', 'kind' => 'domain', 'url' => 'https://alb.example']);
+        \App\Models\CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'running', 'started_at' => now()->subMinutes(3), 'command' => ['discover', '--brand', 'Alb']]);
+        \App\Models\CrawlJob::create(['status' => 'done', 'finished_at' => now(), 'command' => ['contacts', '--domain', 'https://riva.example'], 'stats' => ['contacts' => [['email' => 'a@riva.example']]]]);
+        $batch = DiscoveryBatch::create(['number' => 1]);
+        CompanyCandidate::create(['domain' => 'alb.example', 'name' => 'Alb Filter', 'status' => 'ready', 'discovery_batch_id' => $batch->id, 'products_count' => 9]);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->get('/admin/agent-live')->assertOk()
+            ->assertSee('Website durchsuchen: Alb Filter (Partie 1)')
+            ->assertSee('Kontakte sammeln: https://riva.example')
+            ->assertSee('1 Kontakte')
+            ->assertSee('Partie 1')
+            ->assertSee('1 / 10 Firmen mit Produkten', false);
+    }
 }
