@@ -207,6 +207,22 @@ CITY_LANDING = re.compile(r"(?i)^\s*(descalcificador(?:es)?|ósmosis inversa|osm
                           r"wasserfilter|osmoseanlagen?)\s+(en|in|à|a|a la|al|bei|für|for|per)\s+[A-ZÁÉÍÓÚÀÈÌÒÙÄÖÜ]")
 
 
+MODEL_TOKEN = re.compile(r"\b(?=[A-Z0-9-]*[A-Z])[A-Z][A-Z0-9]*-[A-Z0-9]+\b|\b[A-Z]+\d+[A-Z0-9]*\b|(?i:\b\d+\s?(gpd|l/h|l|litres?)\b)")
+
+
+def _names_a_model(snapshot) -> bool:
+    """H1, Product JSON-LD name or title with a model code or size ("QUBE-R - Osmoseur Industriel 200 à 400 l/h",
+    "Osmoseur 700 GPD à débit direct"): a product page, whatever its plural <title> or class-word address says."""
+    texts = [(snapshot.title or "").split("|", 1)[0]]
+    documents = product_json_ld_documents(snapshot)
+    if documents:
+        texts.append(str(documents[0].get("name") or ""))
+    h1 = re.search(r"<h1\b[^>]*>(.*?)</h1>", snapshot.raw_content or "", re.I | re.S)
+    if h1:
+        texts.append(unescape(re.sub(r"<[^>]+>", " ", h1.group(1))))
+    return any(MODEL_TOKEN.search(text) for text in texts)
+
+
 def _looks_like_category(snapshot) -> bool:
     if _looks_like_service_page(snapshot):
         return True
@@ -222,7 +238,8 @@ def _looks_like_category(snapshot) -> bool:
     last = path.rstrip("/").rsplit("/", 1)[-1]
     last = re.sub(r"_\d+(\.html?)?$|\.html?$", "", last)
     # "/osmoseur/", "/entsalzungsanlagen/", "adoucisseurs-residentiels_1012173.html": a product class, not a product
-    if re.fullmatch(r"(osmoseur|osmoseurs|adoucisseur|adoucisseurs|purificateurs?|osmoseanlagen?|umkehrosmoseanlagen|"
+    named = _names_a_model(snapshot)
+    if not named and re.fullmatch(r"(osmoseur|osmoseurs|adoucisseur|adoucisseurs|purificateurs?|osmoseanlagen?|umkehrosmoseanlagen|"
                     r"entsalzungsanlagen?|wasserfilter|enthärtungsanlagen|enthaertungsanlagen|addolcitori|depuratori)"
                     r"(-[a-z]+)?", last) and not re.search(r"\d", last):
         return True
@@ -234,13 +251,13 @@ def _looks_like_category(snapshot) -> bool:
     # Grünbeck "/kalkschutz" "Kalkschutz", "/automatikfilter" "Automatikfilter": a one-word class name as the
     # whole title and address is a section of the site, not a product
     one = re.sub(r"\s*[|–—-].*$", "", snapshot.title or "").strip().casefold()
-    if re.fullmatch(r"[a-zäöüß]{5,30}", one) and not re.search(r"\d", last) \
+    if not named and re.fullmatch(r"[a-zäöüß]{5,30}", one) and not re.search(r"\d", last) \
             and re.search(r"(filter|schutz|anlagen?|technik|ung|systeme)$", one) \
             and one.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue") in {last, last.replace("-", "")}:
         return True
     # a plural class headline without any number ("Oxidationsfilteranlagen", "Addolcitori professionali serie
     # SVFD duplex", "Adoucisseurs résidentiels"): a section or series page, even with Product markup
-    if not re.search(r"\d", title) and re.match(r"^\s*([a-zäöüß]*anlagen|addolcitori|depuratori|osmoseurs|adoucisseurs|"
+    if not named and not re.search(r"\d", title) and re.match(r"^\s*([a-zäöüß]*anlagen|addolcitori|depuratori|osmoseurs|adoucisseurs|"
                                                 r"purificateurs|filtri|filtres|waterontharders|descalcificadores)\b", title):
         return True
     # Plural headline without any product structured data: "Osmoseanlagen mit Leitungsanschluss"
@@ -423,7 +440,7 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
     value = re.sub(r"(?<=\d)\s+(EU|UK|US|INT|DE)$", "", value)  # regional variant of one model ("Osmo Pro 100 EU")
     # "BWT NEXT, Adoucisseur d'eau calcaire": the description after the comma is not the model
     value = re.split(r",\s+(?=[A-Za-zÀ-ÿ])", value, maxsplit=1)[0].strip()
-    value = re.sub(r"\s+\w{1,2}['’]?$", "", value) if re.search(r"\s\w['’]$|\s(d|l)$", value) else value  # "Adoucisseurs d"
+    value = re.sub(r"\s+\w{1,2}['’]?$", "", value) if re.search(r"\s\w['’]$|\s(d|l|à|a|de|du|au)$", value) else value  # "Adoucisseurs d", "Libertos à"
 
     if snapshot is not None and value and " " not in value and not re.search(r"\d", value):
         value = _extend_family_word(value, brand, snapshot)
@@ -443,7 +460,8 @@ def _slug_tokens(url: str) -> list[str]:
 
 
 SLUG_STOP_WORDS = {"mise", "en", "service", "gratuite", "gratuit", "avec", "accessoires", "accessoire", "gros", "debit",
-                   "filtrant", "mural", "offert", "offerte", "livraison", "promo", "neuf", "nouveau", "pack", "et", "sans"}
+                   "filtrant", "mural", "offert", "offerte", "livraison", "promo", "neuf", "nouveau", "pack", "et", "sans",
+                   "vanne", "valvola", "ventil", "valve", "a", "à", "au", "aux", "pour", "per", "con", "with", "mit", "für", "fur"}
 
 
 def _format_token(token: str, upper: bool) -> str:
@@ -458,8 +476,10 @@ def _model_from_slug(url: str, brand: str | None) -> str | None:
     tokens = [t for t in _slug_tokens(url) if t not in GENERIC_MODEL_WORDS and t not in brand_tokens
               and t not in SLUG_STOP_WORDS
               and t not in COMPANY_WORDS and t not in NAVIGATION_WORDS and not re.fullmatch(r"\d{5,}", t)]
-    if not tokens or len(tokens) > 4 or not any(re.search(r"[a-z]{3}", t) for t in tokens):
+    if not tokens or len(tokens) > 4:
         return None
+    if not any(re.search(r"[a-z]{3}", t) for t in tokens) and not re.fullmatch(r"\d+l", tokens[0]):
+        return None  # a bare size ("25l") is kept: _add_variant_parts adds the valve
     model = " ".join(_format_token(t, False) for t in tokens)
     return None if _is_navigation_word(model) else model
 
@@ -479,6 +499,10 @@ def _extend_model_from_slug(model: str, url: str) -> str:
         for start in range(len(tokens) - size + 1):
             if tokens[start:start + size] == tail:
                 extra = tokens[start + size:start + size + 4]
+                for cut, token in enumerate(extra):
+                    if token in SLUG_STOP_WORDS:
+                        extra = extra[:cut]  # "libertos-a-osmoseur-fontaine-75gpd": nothing after "a" belongs to the name
+                        break
                 while extra and (extra[-1] in GENERIC_MODEL_WORDS or extra[-1] in SLUG_STOP_WORDS) and not re.search(r"\d", extra[-1]):
                     extra.pop()
                 if extra and any(re.search(r"\d", t) or len(t) <= 3 for t in extra):
@@ -586,6 +610,8 @@ def _page_language(snapshot) -> str:
 FOREIGN_BRANDS = ("BWT", "Kinetico", "Culligan", "Grünbeck", "Gruenbeck", "Judo", "Brita", "ELGA", "PURELAB", "Hidro-Water",
                   "Hidrowater", "IPS", "Swiss Aqua Technologies", "Pentair", "Aquaphor", "EcoWater", "Atlas Filtri", "Everpure",
                   "3M", "Waterdrop", "Vontron", "Filmtec", "Osmio", "Kalyxx", "Water Pik", "Philips", "Laica", "Hydropure")
+BRAND_OWNERS = {"Everpure": ("Pentair",), "PURELAB": ("ELGA", "Veolia"), "ELGA": ("Veolia",), "Kalyxx": ("IPS",),
+                "Fleck": ("Pentair",), "Autotrol": ("Pentair",), "Filmtec": ("DuPont", "Dow")}
 VALVE_BRANDS = ("Autotrol", "Fleck", "Clack", "Canature", "Runxin")  # foreign only as the first word ("Autotrol 255")
 
 
@@ -609,14 +635,15 @@ def foreign_brand(snapshot, brand: str | None) -> str | None:
     if isinstance(raw, str) and raw.strip() and len(raw.strip()) <= 60 and not is_own(raw):
         words = re.findall(r"[\wäöüß]+", raw.casefold())
         if words and not all(w in GENERIC_MODEL_WORDS or w in COMPANY_WORDS for w in words):
-            if any(_alnum(raw) == _alnum(b) or _alnum(b) in _alnum(raw) for b in FOREIGN_BRANDS + VALVE_BRANDS):
+            hit = next((b for b in FOREIGN_BRANDS + VALVE_BRANDS if _alnum(raw) == _alnum(b) or _alnum(b) in _alnum(raw)), None)
+            if hit and not any(is_own(parent) for parent in BRAND_OWNERS.get(hit, ())):
                 return raw.strip()
     title = re.sub(r"[®™©]", "", (snapshot.title or "").split("|", 1)[0])
     if brand:
         title = re.sub(rf"(?i)^\s*{re.escape(brand)}\s*", "", title)
     head = title.split()[:4]
     for name in FOREIGN_BRANDS + VALVE_BRANDS:
-        if is_own(name):
+        if is_own(name) or any(is_own(parent) for parent in BRAND_OWNERS.get(name, ())):
             continue
         words = name.split()
         positions = range(1) if name in VALVE_BRANDS else range(max(0, len(head) - len(words) + 1))
@@ -679,6 +706,8 @@ def preflight_url(
             return CandidateResult(url, "SKIPPED", None, None, classification.reason)
 
         brand, model = resolve_identity(snapshot, registry)
+        if brand and model:
+            model = repository.model_spelling(brand, model) or model  # "NSC-17L" -> stored "NSC 17L"
         other = foreign_brand(snapshot, brand)
         if other:
             detail = f"Product of another brand ({other}) sold by this site: a dealer page, not the company's own product"

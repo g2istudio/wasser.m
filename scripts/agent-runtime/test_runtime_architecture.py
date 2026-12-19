@@ -919,3 +919,45 @@ class Batch3SelectionTest(unittest.TestCase):
     def test_d_eau_is_not_a_model_code(self):
         from crawler.candidate_worker import _model_code
         self.assertIsNone(_model_code(self._snap("https://apic.fr/148-adoucisseur-d-eau-22l-thetis.html", "Adoucisseur Thetis")))
+
+
+class PublishedCardsRegressionTest(unittest.TestCase):
+    def _snap(self, url, title, raw="", jsonld=None):
+        import json as _json
+        return PageSnapshot(url=url, title=title, visible_text="", raw_content=raw,
+                            json_ld=[_json.dumps(jsonld)] if jsonld else [])
+
+    def test_valve_softener_keeps_its_model(self):
+        from crawler.candidate_worker import _model_from_slug
+        self.assertEqual("25L Fleck 5600 SXT",
+                         _model_from_slug("https://www.apic.fr/611-adoucisseur-d-eau-25l-vanne-fleck-5600-sxt.html", "APIC"))
+        self.assertEqual("25L", _model_from_slug("https://www.apic.fr/612-adoucisseur-25l", "APIC"))
+
+    def test_product_pages_with_plural_titles_or_class_addresses(self):
+        from crawler.candidate_worker import _looks_like_category
+        qube = self._snap("https://www.josmose.fr/qube-r", "Osmoseurs industriels personnalisables sur josmose.fr",
+                          raw="<h1>QUBE-R - Osmoseur Industriel 200 à 400 l/h</h1>")
+        self.assertFalse(_looks_like_category(qube))
+        eau = self._snap("https://eau-naturelle.fr/osmoseur/", "Osmoseur 700 GPD à débit direct")
+        self.assertFalse(_looks_like_category(eau))
+        self.assertTrue(_looks_like_category(self._snap("https://eau-naturelle.fr/osmoseur/", "Osmoseur")))
+
+    def test_libertos_is_not_extended(self):
+        from crawler.candidate_worker import _extend_model_from_slug, clean_model
+        self.assertEqual("Libertos", _extend_model_from_slug("Libertos", "https://www.josmose.fr/libertos-a-osmoseur-fontaine-75gpd-mobile"))
+        self.assertEqual("Libertos", clean_model("Libertos à", "OJA"))
+
+    def test_model_spelling_follows_the_stored_record(self):
+        import tempfile, os
+        from database.repository import ProductRepository
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = ProductRepository(os.path.join(tmp, "a.sqlite"))
+            with repo._connect() as c:
+                c.execute("INSERT INTO products (brand, model, status, source_url, product_json) VALUES (?,?,?,?,?)",
+                          ("North Star", "NSC 17L", "VERIFIED", "https://x/nsc-17l", "{}"))
+            self.assertEqual("NSC 17L", repo.model_spelling("North Star", "NSC-17L"))
+            self.assertIsNone(repo.model_spelling("North Star", "NSC 42L"))
+
+    def test_owned_brands_are_not_foreign(self):
+        from crawler.candidate_worker import foreign_brand
+        self.assertIsNone(foreign_brand(self._snap("https://www.pentair.eu/p/everpure-h-104", "Everpure H-104"), "Pentair"))

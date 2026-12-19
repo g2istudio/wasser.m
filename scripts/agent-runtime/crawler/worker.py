@@ -321,6 +321,8 @@ async def process_url(
                     repository.rename_product(previous["id"], model)
                 else:
                     model = previous["model"]
+        if brand and model and not expected_model:
+            model = repository.model_spelling(brand, model) or model  # "NSC-17L" -> stored "NSC 17L"
         if not brand or not model:
             detail = "Identity unavailable before extraction; blocked to prevent an unchecked duplicate"
             repository.update_queue_status(url, "DRAFT", detail)

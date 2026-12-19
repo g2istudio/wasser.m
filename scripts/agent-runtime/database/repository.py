@@ -547,6 +547,17 @@ class ProductRepository:
                 ),
             )
 
+    def model_spelling(self, brand: str, model: str) -> str | None:
+        """The model as already stored for this brand when it differs only in spaces, hyphens or case
+        ("NSC-17L" for the stored "NSC 17L"), so the same product never gets a second record."""
+        key = re.sub(r"[^a-z0-9]", "", (model or "").casefold())
+        if not key or not brand:
+            return None
+        with self._connect() as connection:
+            rows = connection.execute("SELECT model FROM products WHERE lower(brand)=lower(?)", (brand,)).fetchall()
+        same = [row["model"] for row in rows if re.sub(r"[^a-z0-9]", "", row["model"].casefold()) == key]
+        return same[0] if len(same) == 1 else None
+
     def rename_product(self, product_id: int, model: str) -> None:
         """A refined model on the same page ("25L" -> "25L Fleck 5600 SXT"): the record keeps its row."""
         with self._connect() as connection:
