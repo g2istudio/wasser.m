@@ -304,6 +304,17 @@ class Batch1FixesTest(unittest.TestCase):
         _set_weight(t, ("400 g", "Gewicht: 400 g"), "https://alb.example/p")
         self.assertAlmostEqual(0.4, float(t.weight_kg.value))
 
+    def test_osmodyn_parts_and_josmose_sections(self):
+        from crawler.candidate_worker import _looks_like_accessory, _looks_like_category
+        for title in ("PE Rohr 1/4 Zoll 10 m", "Erneuerungsset für Osmoseanlage", "Rohrschneider", "Glas-Karaffe 1 L",
+                      "Schottdurchführung 1/4", "Analyse Ihres Trinkwassers"):
+            self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://osmodyn.example/p", title=title, visible_text="")), title)
+        self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://osmodyn.example/p/umkehrosmoseanlage-rohrlos",
+                                                            title="Umkehrosmoseanlage Compact 400", visible_text="")))
+        for url in ("https://josmose.fr/osmoseur-design", "https://josmose.fr/brand/14-midea", "https://josmose.fr/location/osmoseur-x",
+                    "https://topaqua.example/gewinnspiel/", "https://josmose.fr/produits-reconditionnes"):
+            self.assertTrue(_looks_like_category(PageSnapshot(url=url, title="Josmose", visible_text="")), url)
+
     def test_hoses_and_vouchers_are_accessories(self):
         from crawler.candidate_worker import _looks_like_accessory
         for title in ("AQUASAFE Ablaufschlauch 2 m", "Geschenkgutschein 50 €"):

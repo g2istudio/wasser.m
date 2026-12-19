@@ -580,6 +580,9 @@ class CommercialData(BaseModel):
 
     current_price: ProductValue = Field(default_factory=ProductValue)
 
+    # the shop's price is without VAT ("HT", "zzgl. MwSt."): the site says so next to it
+    price_excludes_vat: ProductValue = Field(default_factory=ProductValue)
+
     msrp: ProductValue = Field(default_factory=ProductValue)
 
     currency: ProductValue = Field(default_factory=ProductValue)

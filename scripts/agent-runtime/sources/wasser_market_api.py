@@ -8,7 +8,7 @@ import json
 import os
 import time
 import uuid
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
@@ -61,9 +61,14 @@ class WasserMarketApiClient:
             "User-Agent": "WasserMarketAgent/0.2",
         }
 
+    # the site restarts during a deploy: connection refused/reset for a minute or two
+    NETWORK_WAITS = (5, 10, 20, 40, 60, 60, 60, 60)
+
     def _send(self, path: str, body: bytes, idempotency_key: str, timeout: int = 60, attempts: int = 4) -> dict:
-        """POST with a fresh signature per attempt; on 429/503 wait for Retry-After and try again."""
-        for attempt in range(attempts):
+        """POST with a fresh signature per attempt; on 429/503 wait for Retry-After and try again; on a refused or
+        reset connection (502/504 from the proxy too) keep trying for about five minutes with the same idempotency key."""
+        attempt, network_failures = 0, 0
+        while True:
             request = Request(f"{self.base_url}/{path.lstrip('/')}", data=body, method="POST",
                               headers=self.signed_headers(body, idempotency_key))
             try:
@@ -71,14 +76,24 @@ class WasserMarketApiClient:
                     result = json.load(response)
                 break
             except HTTPError as error:
-                if error.code not in (429, 503) or attempt == attempts - 1:
+                if error.code in (502, 504) and network_failures < len(self.NETWORK_WAITS):
+                    time.sleep(self.NETWORK_WAITS[network_failures])
+                    network_failures += 1
+                    continue
+                attempt += 1
+                if error.code not in (429, 503) or attempt >= attempts:
                     raise
                 retry_after = error.headers.get("Retry-After") if error.headers else None
                 try:
                     wait = min(90, max(1, int(retry_after)))
                 except (TypeError, ValueError):
-                    wait = 15 * (attempt + 1)
+                    wait = 15 * attempt
                 time.sleep(wait)
+            except (URLError, ConnectionError, TimeoutError) as error:
+                if network_failures >= len(self.NETWORK_WAITS):
+                    raise
+                time.sleep(self.NETWORK_WAITS[network_failures])
+                network_failures += 1
         if not isinstance(result, dict):
             raise RuntimeError("Wasser.Market API returned a non-object response")
         return result

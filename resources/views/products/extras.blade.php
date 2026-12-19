@@ -14,7 +14,7 @@
 <svg class="price-chart" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Preisverlauf"><polyline fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" points="{{ $points }}"/></svg>
 <p class="price-stats"><span data-de="Tiefstpreis" data-en="Lowest">Tiefstpreis</span>: <b>{{ number_format($min, 0, ',', '.') }} €</b> · <span data-de="Höchstpreis" data-en="Highest">Höchstpreis</span>: <b>{{ number_format($max, 0, ',', '.') }} €</b> · <span data-de="seit" data-en="since">seit</span> {{ $history->first()->recorded_at->format('d.m.Y') }}</p>
 @else
-<p class="price-stats"><span data-de="Aktueller Preis" data-en="Current price">Aktueller Preis</span>: <b>{{ number_format((float) $product->price, 0, ',', '.') }} €</b>. <span data-de="Wir erfassen den Preis ab jetzt regelmäßig." data-en="We track the price regularly from now on.">Wir erfassen den Preis ab jetzt regelmäßig.</span></p>
+<p class="price-stats"><span data-de="Aktueller Preis" data-en="Current price">Aktueller Preis</span>: <b>{{ number_format((float) $product->price, 0, ',', '.') }} €</b>@if ($product->extra['price_excl_vat'] ?? false) <span data-de="zzgl. MwSt." data-en="excl. VAT">zzgl. MwSt.</span>@endif. <span data-de="Wir erfassen den Preis ab jetzt regelmäßig." data-en="We track the price regularly from now on.">Wir erfassen den Preis ab jetzt regelmäßig.</span></p>
 @endif
 <form class="price-alert-form" data-product="{{ $product->slug }}">
 <label><span data-de="E-Mail" data-en="Email">E-Mail</span><input type="email" name="email" required autocomplete="email"></label>

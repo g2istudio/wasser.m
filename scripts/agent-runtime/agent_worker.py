@@ -15,6 +15,7 @@ import threading
 import sys
 import time
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from sources.wasser_market_api import WasserMarketApiClient
@@ -30,12 +31,23 @@ def refresh_catalog(client: WasserMarketApiClient) -> None:
         _refresh_catalog(client)
 
 
+def _fetch_json(url: str, waits: tuple[int, ...] = (5, 10, 20, 40, 60, 60, 60, 60)):
+    """The site restarts during a deploy: retry a refused or reset connection for about five minutes."""
+    for wait in (*waits, None):
+        try:
+            with urlopen(url, timeout=60) as response:
+                return json.load(response)
+        except OSError as error:  # URLError, HTTPError, ConnectionResetError, timeouts
+            if wait is None or (isinstance(error, HTTPError) and error.code < 500):
+                raise
+            time.sleep(wait)
+
+
 def _refresh_catalog(client: WasserMarketApiClient) -> None:
     site = client.base_url.removesuffix("/api")
     target = Path(os.getenv("WASSER_MARKET_PRODUCTS_JSON", str(ROOT / "data" / "products.json")))
     target.parent.mkdir(parents=True, exist_ok=True)
-    with urlopen(f"{site}/data/products.json", timeout=60) as response:
-        data = json.load(response)
+    data = _fetch_json(f"{site}/data/products.json")
     if not isinstance(data, list):
         raise RuntimeError("site catalog is not a list")
     _write_atomic(target, json.dumps(data, ensure_ascii=False))
@@ -44,8 +56,7 @@ def _refresh_catalog(client: WasserMarketApiClient) -> None:
         # Signed list: public brands plus companies of the current discovery batch (hidden on the site).
         brands = client.post_json("/agent/jobs/sites", {}).get("sites", [])
     except Exception:
-        with urlopen(f"{site}/data/brands.json", timeout=60) as response:
-            brands = json.load(response)
+        brands = _fetch_json(f"{site}/data/brands.json")
     sites = [{"domain": b["website"], "brand": b["name"], "evidence_url": f"{site}/brands/{b.get('slug', '')}"}
              for b in brands if isinstance(b, dict) and b.get("website") and b.get("name")]
     official = target.parent / "official_sites.json"

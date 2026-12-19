@@ -52,6 +52,7 @@ class AgentProductImporter
             'source_url' => Arr::get($card, 'sources.manufacturer_url') ?: $existing?->source_url,
             'specs' => $this->specs($card),
             'extra' => array_merge($existing?->extra ?? [], [
+                'price_excl_vat' => (bool) $this->value($card, 'commercial.price_excludes_vat'),
                 'agent_card' => $card,
                 'agent_import' => [
                     'canonical_product_id' => $card['canonical_product_id'] ?? null,

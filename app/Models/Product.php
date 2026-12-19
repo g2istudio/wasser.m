@@ -204,7 +204,7 @@ class Product extends Model
             'name' => $this->name,
             'cat' => $this->category?->name_en ?? $this->category_label ?? '—',
             'cat_de' => $this->category?->name_de,
-            'price' => $this->price ? number_format($this->price, 0, ',', '.').' €' : '—',
+            'price' => $this->price ? number_format($this->price, 0, ',', '.').' €'.(($this->extra['price_excl_vat'] ?? false) ? ' zzgl. MwSt.' : '') : '—',
             'priceValue' => $this->price,
             'features' => [],
             'image' => preg_match('#^https?://#', $this->photo()) ? $this->photo() : ltrim($this->photo(), '/'),

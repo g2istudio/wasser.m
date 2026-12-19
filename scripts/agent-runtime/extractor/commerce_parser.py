@@ -309,7 +309,7 @@ def _primary_image(node: dict, soup: BeautifulSoup, url: str, model: str = "") -
         return image
     og = _absolute_image(_meta(soup, "og:image", "twitter:image"), url)
     # a theme's share picture (water-tech /themes/…/share-header.jpg) is not the product
-    generic = r"(?i)/themes?/|share|header|default|og-image|banner|placeholder|logo|ogp|teilen|menu_image|example\.com"
+    generic = r"(?i)/themes?/|share|partage|header|default|og-image|banner|placeholder|logo|ogp|teilen|menu_image|example\.com"
     if og and re.search(generic, og):
         og = ""  # the site's share picture or logo (AQMOS-MAIN-LOGO.png, teilen-standard.jpg) is not the product
     if og:
@@ -343,6 +343,25 @@ def _primary_image(node: dict, soup: BeautifulSoup, url: str, model: str = "") -
         if image:
             return image
     return ""
+
+
+NET_PRICE = re.compile(r"(?i)\d[\d .,]*\s*€\s*(?:HT|H\.T\.)\b|€\s*hors\s+taxes?|\bprix\s+HT\b|zzgl\.?\s*(?:MwSt|USt)|"
+                       r"exkl\.?\s*(?:MwSt|USt)|excl\.?\s*(?:VAT|BTW|IVA)|\bsin\s+IVA\b|\bIVA\s+esclusa\b|\+\s*IVA\b")
+GROSS_PRICE = re.compile(r"(?i)\d[\d .,]*\s*€\s*TTC\b|inkl\.?\s*(?:MwSt|USt)|incl\.?\s*(?:VAT|BTW|IVA)|IVA\s+incluida")
+
+
+def _net_price_quote(offers: dict, text: str) -> str:
+    """The shop shows the price without VAT ("1 290,00 € HT", priceSpecification valueAddedTaxIncluded false):
+    the quote that says so, or "" when the price includes VAT or nothing says."""
+    spec = offers.get("priceSpecification")
+    specs = spec if isinstance(spec, list) else [spec]
+    for item in specs:
+        if isinstance(item, dict) and str(item.get("valueAddedTaxIncluded")).casefold() == "false":
+            return "valueAddedTaxIncluded: false"
+    net = NET_PRICE.search(text or "")
+    if not net or GROSS_PRICE.search(text or ""):
+        return ""
+    return net.group(0).strip()
 
 
 def _find_quote(text: str, *terms: str) -> str:
@@ -924,6 +943,9 @@ def extract_commerce_product(url: str, brand: str, model: str,
         currency = _clean(offers.get("priceCurrency"))
         if price is not None and _number(str(price)) is not None:
             product.commercial.current_price = _evidence(_number(str(price)), str(price), source, currency or None)
+            net = _net_price_quote(offers, page_visible_text)
+            if net:
+                product.commercial.price_excludes_vat = _evidence(True, net, source)
         if currency:
             product.commercial.currency = _evidence(currency, currency, source)
     product.sources = ProductSources(

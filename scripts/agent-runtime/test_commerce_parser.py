@@ -197,3 +197,15 @@ class CommerceParserTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NetPriceTest(unittest.TestCase):
+    def test_net_price_quote(self):
+        from extractor.commerce_parser import _net_price_quote
+        self.assertEqual("1 290,00 € HT", _net_price_quote({}, "Prix 1 290,00 € HT livraison"))
+        self.assertEqual("", _net_price_quote({}, "1 290,00 € HT soit 1 548,00 € TTC"))
+        self.assertEqual("", _net_price_quote({}, "Hochtemperatur HT-Filter 299 € inkl. MwSt."))
+        self.assertEqual("valueAddedTaxIncluded: false",
+                         _net_price_quote({"priceSpecification": {"valueAddedTaxIncluded": False}}, ""))
+        self.assertEqual("zzgl. MwSt", _net_price_quote({}, "Preis 4.900 € zzgl. MwSt. und Versand"))
+

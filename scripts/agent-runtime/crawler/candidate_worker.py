@@ -77,6 +77,8 @@ ACCESSORY_TITLE_URL_TERMS = (
     "manometro", "kit acople", "siliphos", "regeneratiezout", "zoutblokken", "zouttabletten",
     "desinfektionslösung", "desinfektionsloesung", "mischbettharz", "ionenaustauscherharz", "regeneriersalz",
     "salztabletten", "calcite", "kg sack", "l sack", " sack ", "nachfüllharz", "filtermaterial", "filtermedium",
+    "rohrschneider", "karaffe", "schottdurchführung", "schottdurchfuehrung", "erneuerungsset", "erneuerung",
+    " rohr ", "pack promo",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
 )
 
@@ -105,7 +107,7 @@ def _looks_like_accessory(snapshot) -> bool:
         return True  # an empty filter housing ("Doppel-Wasserfilter-Gehäuse")
     title_now = (snapshot.title or "").casefold()
     # services ("Einbau des Wasserfiltersystems inkl. Anfahrt")
-    if re.match(r"\s*(einbau|installation|montage|wartung|service|inbetriebnahme|anfahrt)\b", title_now):
+    if re.match(r"\s*(einbau|installation|montage|wartung|service|inbetriebnahme|anfahrt|analyse|wasseranalyse|trinkwasseranalyse)\b", title_now):
         return True
     # "/en/spare-parts-and-consumables/…", "/recambios/…": the shop files it under parts
     if any(re.search(r"spare|consumable|consommable|accessoires|recambio|repuesto|pecas|ricambi|ersatzteil|verbrauch|onderdel|bac-a-sel", part)
@@ -200,6 +202,7 @@ SERVICE_PAGE_SEGMENTS = {
     "newsletter", "newsletter-modulo", "installazioni", "condizioni", "spedizioni", "privacy", "index",
     "qui-sommes-nous", "contactez-nous", "over-ons", "klantenservice", "panier", "carrito", "contacto",
     "frequently", "work", "join", "technical-service", "trolley", "cart", "faq", "faqs",
+    "gewinnspiel", "location", "produits-reconditionnes", "reconditionnes",
     "cerca", "diventa", "ricerca", "concessionario", "concessionari", "rivenditori", "distributori", "lavora-con-noi",
 }
 
@@ -207,7 +210,8 @@ SERVICE_PAGE_SEGMENTS = {
 # section names that only count as the LAST segment ("/nuestros-productos/" is a section,
 # "/nuestros-productos/descalcificadores/descalcificador-x" and "/portfolio/home-water-connect/" are products)
 SECTION_LAST_SEGMENTS = {"servicios", "services", "nuestros-productos", "productos", "our-products", "prodotti", "produits",
-                         "produkte", "inicio", "home", "servicewelt", "installationsvideos", "wartungsvideos",
+                         "produkte", "inicio", "home", "servicewelt", "osmoseur-design", "osmoseur-industriel",
+                         "fontaine-de-bureau", "dynamiseur", "analyse-d-eau", "analyse-eau", "wasseranalyse", "installationsvideos", "wartungsvideos",
                          "einbauservice", "das-system", "international", "gewerbeimmobilien", "projektloesung",
                          "projektloesungen", "referenzen", "videos"}
 
@@ -219,6 +223,9 @@ def _looks_like_service_page(snapshot) -> bool:
     if any(seg in SERVICE_PAGE_SEGMENTS or seg.split("-")[0] in SERVICE_PAGE_SEGMENTS - {"index"} for seg in segments):
         return True
     if segments and segments[-1] in SECTION_LAST_SEGMENTS:
+        return True
+    # "/brand/14-midea": a shop's page for a manufacturer, not a product
+    if len(segments) == 2 and segments[0] in {"brand", "brands", "marque", "marques", "marca", "marche", "hersteller", "marken"}:
         return True
     # "/legionellenfilter-einrichtungen/": a page for a sector (facilities, applications), not a product
     if segments and re.search(r"-(einrichtungen|anwendungen|branchen|bereiche|applications|secteurs|settori|sectores)$", segments[-1]):
