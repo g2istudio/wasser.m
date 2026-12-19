@@ -1023,3 +1023,45 @@ class Batch3Round3Test(unittest.TestCase):
                       "Entrada 3/8", "Siliphos-Kartusche", "Keukenkraan RVS"):
             self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x.nl/p/a", title=title, visible_text="")), title)
         self.assertEqual("Ecosoft", foreign_brand(PageSnapshot(url="https://aqua-at-home.nl/p/e", title="Ecosoft RObust 1000", visible_text=""), "Aqua at Home"))
+
+
+class SitemapDiscoveryFixesTest(unittest.TestCase):
+    def _run(self, files, home):
+        from unittest import mock
+        import crawler.sitemap as sm
+        def fake(url):
+            if url not in files:
+                raise OSError("404")
+            return files[url].encode(), "text/xml"
+        with mock.patch.object(sm, "_download", side_effect=fake):
+            return sm.discover_sitemap_product_urls_sync(home)
+
+    def _urlset(self, *urls):
+        return "<urlset xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'>" + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>"
+
+    def _index(self, *urls):
+        return "<sitemapindex xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'>" + "".join(f"<sitemap><loc>{u}</loc></sitemap>" for u in urls) + "</sitemapindex>"
+
+    def test_wordpress_products_without_www_and_private_sitemaps_skipped(self):
+        files = {
+            "https://www.water-tech.be/wp-sitemap.xml": self._index("https://www.water-tech.be/wp-sitemap-posts-product-1.xml",
+                                                                    "https://www.water-tech.be/wp-sitemap-posts-newsletter-1.xml"),
+            "https://www.water-tech.be/wp-sitemap-posts-product-1.xml": self._urlset("https://www.water-tech.be/produit/adoucisseur-ergo/",
+                                                                                   "https://www.water-tech.be/produit/flipper/"),
+            "https://www.water-tech.be/wp-sitemap-posts-newsletter-1.xml": self._urlset("https://www.water-tech.be/newsletter/jean-dupont/"),
+        }
+        found = self._run(files, "https://www.water-tech.be/")
+        self.assertEqual({"https://www.water-tech.be/produit/adoucisseur-ergo", "https://www.water-tech.be/produit/flipper"}, set(found))
+
+    def test_broken_robots_line_and_page_fallback(self):
+        files = {
+            "https://eurofontanilla.es/robots.txt": "Sitemap: https://https://www.eurofontanilla.es/sitemap_index.xml",
+            "https://www.eurofontanilla.es/sitemap_index.xml": self._index("https://www.eurofontanilla.es/page-sitemap.xml"),
+            "https://www.eurofontanilla.es/page-sitemap.xml": self._urlset(
+                "https://www.eurofontanilla.es/descalcificadores/descalcificador-compacto-lizer/",
+                "https://www.eurofontanilla.es/osmosis-inversa-domestica/osmotic-smart-concept/",
+                "https://www.eurofontanilla.es/contacto/"),
+        }
+        found = self._run(files, "https://eurofontanilla.es/")
+        self.assertIn("https://www.eurofontanilla.es/descalcificadores/descalcificador-compacto-lizer", found)
+        self.assertNotIn("https://www.eurofontanilla.es/contacto", found)

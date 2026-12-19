@@ -142,7 +142,7 @@ NAVIGATION_EXCLUSIONS = (
 
 def _canonical_product_url(url: str) -> str | None:
     parsed = urlparse(url)
-    match = re.search(r"/(?:products|product|produkt)/([^/]+)", parsed.path)
+    match = re.search(r"/(?:products|product|produkt|produit|prodotto|producto|produto)/([^/]+)", parsed.path)
     if not match:
         return None
     prefix = match.group(0).split("/")[1]
@@ -171,6 +171,10 @@ NON_PRODUCT_PATH_TERMS = (
     "annuaire", "mentions", "legales", "tarifs", "tarif", "politique", "conditions", "cgv", "recrutement",
     "assistenza", "azienda", "siamo", "chisiamo", "contatti", "contatto", "condizioni", "spedizioni",
     "sommes", "contactez", "overons", "klantenservice", "garanzia", "lavora",
+    # form entries some WordPress sites publish in their sitemap (names and e-mails of customers): never opened
+    "newsletter", "intervention", "interventions", "register", "registration", "quotation", "quotations", "quote",
+    "devis", "preventivo", "presupuesto", "order", "orders", "commande", "user", "users", "author", "submission",
+    "submissions", "entry", "entries", "lead", "leads", "formulaire", "inscription", "candidature", "flamingo",
 )
 
 PRODUCT_HINT_TERMS = (
