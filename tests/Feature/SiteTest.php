@@ -51,6 +51,12 @@ class SiteTest extends TestCase
         $this->get('/products/test-brand-x1')->assertOk()->assertSee('Test Brand X1')->assertSee('Durchfluss (l/min)');
         $p->update(['status' => 'review']);
         $this->get('/products/test-brand-x1')->assertNotFound();
+
+        // Admins see unpublished cards as a marked, non-indexed preview.
+        $admin = \App\Models\User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->get('/products/test-brand-x1')->assertOk()
+            ->assertSee('Vorschau für Admins')->assertSee('Test Brand X1')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->actingAs(\App\Models\User::factory()->create(['is_admin' => false]))->get('/products/test-brand-x1')->assertNotFound();
     }
 
     public function test_reviews_are_moderated(): void

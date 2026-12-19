@@ -49,8 +49,11 @@ class PageController extends Controller
             return redirect('/en/'.substr($path, 0, -3), 301);
         }
 
+        // Unpublished products are visible to admins only, as a marked preview.
+        $preview = null;
         if ($page && $page->pageable instanceof Product && $page->pageable->status !== Product::STATUS_PUBLISHED) {
-            abort(404);
+            abort_unless(self::isAdmin(), 404);
+            $preview = $page->pageable;
         }
         if ($page) {
             if ($page->raw_html !== null) {
@@ -67,18 +70,46 @@ class PageController extends Controller
                 $page->main_html = \App\Support\CatalogGrid::sync($page->main_html);
             }
 
-            return response()->view('pages.show', ['page' => $page]);
+            return self::markPreview(response()->view('pages.show', ['page' => $page]), $preview);
         }
 
         // Products added after the migration (admin panel or import agent)
         // have no legacy page and are rendered from the template.
         if (preg_match('#^products/([a-z0-9-]+)$#', $path, $m)) {
-            $product = Product::published()->with('brand')->where('slug', $m[1])->firstOrFail();
+            $query = self::isAdmin() ? Product::query() : Product::published();
+            $product = $query->with('brand')->where('slug', $m[1])->firstOrFail();
 
-            return response()->view('products.show', ['product' => $product]);
+            return self::markPreview(response()->view('products.show', ['product' => $product]),
+                $product->status !== Product::STATUS_PUBLISHED ? $product : null);
         }
 
         abort(404);
+    }
+
+    private static function isAdmin(): bool
+    {
+        return (bool) auth()->user()?->is_admin;
+    }
+
+    /** Banner, noindex and no caching for an admin preview of an unpublished product. */
+    private static function markPreview($response, ?Product $product)
+    {
+        if (! $product) {
+            return $response;
+        }
+        $html = $response instanceof \Illuminate\Http\Response ? $response->getContent() : (string) $response->render();
+        $edit = url('/admin/products/'.$product->id.'/edit');
+        $banner = '<div style="position:sticky;top:0;z-index:9999;background:#b45309;color:#fff;padding:10px 16px;font:600 14px/1.4 system-ui,sans-serif;text-align:center">'
+            .'Vorschau für Admins: dieses Produkt ist nicht veröffentlicht (Status: '.e($product->status).'). '
+            .'<a href="'.e($edit).'" style="color:#fff;text-decoration:underline">Im Admin bearbeiten</a></div>';
+        $html = preg_replace('/<body([^>]*)>/i', '<body$1>'.$banner, $html, 1);
+        $html = preg_replace('/<head([^>]*)>/i', '<head$1><meta name="robots" content="noindex,nofollow">', $html, 1);
+
+        return new Response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'X-Robots-Tag' => 'noindex, nofollow',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     private static function injectBeforeMainEnd(string $html, string $block): string
