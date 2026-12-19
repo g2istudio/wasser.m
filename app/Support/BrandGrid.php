@@ -33,12 +33,14 @@ class BrandGrid
         $cards = $brands->map(function (Brand $b) {
             $code = strtoupper((string) $b->country);
             [$en, $de] = self::COUNTRIES[$code] ?? [mb_strtolower((string) $b->country), (string) $b->country];
-            $models = $b->products_count.' '.($b->products_count === 1 ? 'Modell' : 'Modelle');
+            $one = $b->products_count === 1;
+            $metaDe = trim($de.' · '.$b->products_count.' '.($one ? 'Modell' : 'Modelle'), ' ·');
+            $metaEn = trim(ucwords($en).' · '.$b->products_count.' '.($one ? 'model' : 'models'), ' ·');
 
             return '<a class="brand-directory-card" href="/brands/'.e($b->slug).'" data-brand-name="'.e(mb_strtolower($b->name)).'" data-brand-country="'.e($en).'">'
                 .'<div class="brand-logo-wrap"><span class="brand-logo-text">'.e($b->name).'</span></div>'
                 .'<div class="brand-card-body"><span class="badge" data-de="Wasseraufbereitung" data-en="Water treatment">Wasseraufbereitung</span>'
-                .'<h3>'.e($b->name).'</h3><p class="brand-meta">'.e(trim($de.' · '.$models, ' ·')).'</p>'
+                .'<h3>'.e($b->name).'</h3><p class="brand-meta" data-de="'.e($metaDe).'" data-en="'.e($metaEn).'">'.e($metaDe).'</p>'
                 .'<span class="brand-link" data-de="Marke ansehen →" data-en="View brand →">Marke ansehen →</span></div></a>';
         })->implode('');
 
@@ -52,6 +54,6 @@ class BrandGrid
         }
         $total = substr_count($html, 'class="brand-directory-card"');
 
-        return preg_replace('/\d+(\s+(bekannte Hersteller|known manufacturers))/u', $total.'$1', $html);
+        return preg_replace('/\d+(\s+(?:bekannte|known|established)\s+(?:Hersteller|manufacturers))/u', $total.'$1', $html);
     }
 }
