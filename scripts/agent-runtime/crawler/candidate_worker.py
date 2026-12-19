@@ -244,9 +244,13 @@ def _looks_like_category(snapshot) -> bool:
     last = re.sub(r"_\d+(\.html?)?$|\.html?$", "", last)
     # "/osmoseur/", "/entsalzungsanlagen/", "adoucisseurs-residentiels_1012173.html": a product class, not a product
     named = _names_a_model(snapshot)
-    if not named and re.fullmatch(r"(osmoseur|osmoseurs|adoucisseur|adoucisseurs|purificateurs?|osmoseanlagen?|umkehrosmoseanlagen|"
-                    r"entsalzungsanlagen?|wasserfilter|enthärtungsanlagen|enthaertungsanlagen|addolcitori|depuratori)"
-                    r"(-[a-z]+)?", last) and not re.search(r"\d", last):
+    klass = re.fullmatch(r"(osmoseur|osmoseurs|adoucisseur|adoucisseurs|purificateurs?|osmoseanlagen?|umkehrosmoseanlagen|"
+                         r"entsalzungsanlagen?|wasserfilter|enthärtungsanlagen|enthaertungsanlagen|addolcitori|depuratori)"
+                         r"(-[a-z]+)?", last)
+    # "adoucisseurs-residentiels" is a class; "adoucisseur-ergo" names the product ERGO
+    if klass and klass.group(2) and not (klass.group(2)[1:].endswith(("s", "x")) or klass.group(2)[1:] in GENERIC_MODEL_WORDS):
+        klass = None
+    if not named and klass and not re.search(r"\d", last):
         return True
     title = snapshot.title.split("|", 1)[0].casefold()
     # "Entsalzungsanlage kaufen": a shop's category headline
@@ -660,7 +664,7 @@ FOREIGN_BRANDS = ("BWT", "Kinetico", "Culligan", "Grünbeck", "Gruenbeck", "Judo
                   "Hidrowater", "IPS", "Swiss Aqua Technologies", "Pentair", "Aquaphor", "EcoWater", "Atlas Filtri", "Everpure",
                   "3M", "Waterdrop", "Vontron", "Filmtec", "Osmio", "Kalyxx", "Water Pik", "Philips", "Laica", "Hydropure",
                   "Robosoft", "CEASA", "Watermark", "Waterhome", "Aquatrol", "Cillit", "Ecosoft", "PWG", "AQV",
-                  "Aqualine", "EWO", "Puretap")
+                  "Aqualine", "EWO", "Puretap", "Cintropur")
 BRAND_OWNERS = {"Everpure": ("Pentair",), "PURELAB": ("ELGA", "Veolia"), "ELGA": ("Veolia",), "Kalyxx": ("IPS",),
                 "Fleck": ("Pentair",), "Autotrol": ("Pentair",), "Filmtec": ("DuPont", "Dow")}
 VALVE_BRANDS = ("Autotrol", "Fleck", "Clack", "Canature", "Runxin")  # foreign only as the first word ("Autotrol 255")

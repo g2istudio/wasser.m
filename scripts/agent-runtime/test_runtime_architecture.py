@@ -1073,7 +1073,7 @@ class BbaguaLanguageTest(unittest.TestCase):
         from crawler.candidate_worker import clean_model
         urls = ["https://bbagua.com/tienda/a", "https://bbagua.com/tienda/b", "https://bbagua.com/tienda/c",
                 "https://bbagua.com/en/shop/a", "https://bbagua.com/pt-pt/loja/b"]
-        self.assertEqual(urls[3:], one_language(urls, ["en", "pt-pt"]))
+        self.assertEqual(urls[3:4], one_language(urls, ["en", "en", "pt-pt"]))
         self.assertEqual(urls[:3], one_language(urls))
         self.assertEqual("Ceramic Pilot 2.5", clean_model("Ceramic Pilot 2.5. Descalcificador", "Bbagua"))
 
@@ -1089,3 +1089,21 @@ class BbaguaLanguageTest(unittest.TestCase):
                             title="Pack de Tratamiento: Ceramic Pilot 2.5 + Efficient", visible_text="")
         self.assertNotEqual("Pilot-2", resolve_identity(snap, reg)[1])
         self.assertEqual("DOLCE ECO 12", _extend_model_from_slug("DOLCE", "https://x.it/shop/dolce-acqua-eco-12").replace("ACQUA ", ""))
+
+
+class Batch3Round4Test(unittest.TestCase):
+    def test_ergo_is_a_product_and_spanish_info_pages_skipped(self):
+        from crawler.candidate_worker import _looks_like_category
+        from crawler.discovery import url_priority
+        self.assertFalse(_looks_like_category(PageSnapshot(url="https://www.water-tech.be/produit/adoucisseur-ergo", title="Adoucisseur ERGO", visible_text="")))
+        self.assertTrue(_looks_like_category(PageSnapshot(url="https://x.fr/adoucisseurs-residentiels", title="Adoucisseurs résidentiels", visible_text="")))
+        for path in ("garantia", "contacto", "mantenimiento", "empresa", "plan-renove"):
+            self.assertIsNone(url_priority(f"https://www.eurofontanilla.es/{path}/"), path)
+
+    def test_theme_share_image_is_not_the_product(self):
+        from bs4 import BeautifulSoup
+        from extractor.commerce_parser import _primary_image
+        html = ('<meta property="og:image" content="https://www.water-tech.be/wp-content/themes/wt/img/share-header.jpg">'
+                '<img src="https://www.water-tech.be/wp-content/uploads/2023/05/flipper.jpg">')
+        self.assertEqual("https://www.water-tech.be/wp-content/uploads/2023/05/flipper.jpg",
+                         _primary_image({}, BeautifulSoup(html, "html.parser"), "https://www.water-tech.be/produit/flipper/"))

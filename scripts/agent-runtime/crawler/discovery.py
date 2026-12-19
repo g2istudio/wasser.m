@@ -175,6 +175,8 @@ NON_PRODUCT_PATH_TERMS = (
     "newsletter", "intervention", "interventions", "register", "registration", "quotation", "quotations", "quote",
     "devis", "preventivo", "presupuesto", "order", "orders", "commande", "user", "users", "author", "submission",
     "submissions", "entry", "entries", "lead", "leads", "formulaire", "inscription", "candidature", "flamingo",
+    "garantia", "contacto", "opiniones", "opinion", "comparativa", "comparar", "comprar", "envio", "envios", "mantenimiento",
+    "empresa", "renove", "quienes", "nosotros", "aviso", "legal", "devoluciones", "testimonios", "resenas",
 )
 
 PRODUCT_HINT_TERMS = (
@@ -231,7 +233,10 @@ def one_language(urls, prefer: list[str] | None = None) -> list[str]:
     # would give the same models a second time under other names
     chosen = [lang for lang in (prefer or []) if lang in groups]
     if chosen:
-        keep_set = {url for lang in chosen for url in groups[lang]}
+        # the one language with most published cards (Bbagua: en); pages in other languages would come back
+        # under other model names
+        best = max(chosen, key=lambda lang: (prefer.count(lang), len(groups[lang])))
+        keep_set = set(groups[best])
         return [url for url in urls if url in keep_set]
     if groups.get("") and len(groups[""]) >= 3:
         keep = ""

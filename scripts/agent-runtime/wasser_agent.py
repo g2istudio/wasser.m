@@ -206,8 +206,8 @@ async def discover_products(repository, meter, args) -> dict:
         try:
             from crawler.catalog_guard import load_site_catalog
             published = [str(p.get("source") or p.get("source_url") or "") for p in load_site_catalog()]
-            prefer = sorted({language_of(u) for u in published
-                             if urlsplit(u).netloc.lower().removeprefix("www.") in accepted_hosts})
+            prefer = [language_of(u) for u in published
+                      if urlsplit(u).netloc.lower().removeprefix("www.") in accepted_hosts]  # one entry per card
         except Exception:
             prefer = []
         found = [u for u in one_language(prioritize_urls(found), prefer)

@@ -300,12 +300,27 @@ def _model_image(soup: BeautifulSoup, url: str, model: str) -> str:
 
 
 def _primary_image(node: dict, soup: BeautifulSoup, url: str, model: str = "") -> str:
-    image = _absolute_image(node.get("image"), url) or _absolute_image(
-        _meta(soup, "og:image", "twitter:image"), url
-    )
+    image = _absolute_image(node.get("image"), url)
     if image:
         return image
+    og = _absolute_image(_meta(soup, "og:image", "twitter:image"), url)
+    # a theme's share picture (water-tech /themes/…/share-header.jpg) is not the product
+    if og and not re.search(r"(?i)/themes?/|share|header|default|og-image|banner|placeholder", og):
+        return og
     image = _model_image(soup, url, model)
+    if image:
+        return image
+    # an upload whose file name shares a word with the page address ("…/uploads/…/flipper.jpg" on /produit/flipper)
+    slug_words = {w for w in re.findall(r"[a-z0-9]{4,}", url.rsplit("/", 2)[-2 if url.endswith("/") else -1].casefold())}
+    for candidate in soup.select("img"):
+        src = _clean(candidate.get("src") or candidate.get("data-src"))
+        name = src.rsplit("/", 1)[-1].casefold()
+        if "upload" in src.casefold() and slug_words & set(re.findall(r"[a-z0-9]{4,}", name)):
+            found = _absolute_image(src, url)
+            if found:
+                return found
+    if og:
+        return og
     if image:
         return image
     # Some Shopify themes omit Product JSON-LD and OpenGraph images while the
