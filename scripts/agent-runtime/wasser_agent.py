@@ -97,7 +97,11 @@ async def discover_products(repository, meter, args) -> dict:
             if root not in roots:
                 roots.append(root)
     if args.domain:
-        roots.insert(0, args.domain if args.domain.endswith("/") else args.domain + "/")
+        domain = args.domain if "://" in args.domain else "https://" + args.domain
+        domain = f"{urlsplit(domain).scheme}://{urlsplit(domain).netloc}/"
+        if domain in roots:
+            roots.remove(domain)
+        roots.insert(0, domain)
     products = []
     for root in roots[:args.domain_limit]:
         meter.consume("http", "requests", 1, metadata={"url": root, "purpose": "sitemap"})

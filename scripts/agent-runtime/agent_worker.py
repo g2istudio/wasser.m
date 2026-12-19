@@ -52,6 +52,11 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
         refresh_catalog(client)
         code, out = run_agent(command)
         log.append(f"$ {' '.join(command)}\n{out}")
+        if code == 0 and command[0] in {"discover", "discover-brands"}:
+            # Discovery only queues product URLs; extract them before publishing.
+            limit = os.getenv("WASSER_WORKER_PROCESS_LIMIT", "10")
+            code, out = run_agent(["process-pending", "--limit", limit])
+            log.append(f"$ process-pending --limit {limit}\n{out}")
         if code != 0:
             status = "failed"
         else:

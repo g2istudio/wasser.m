@@ -34,7 +34,7 @@ class CrawlSource extends Model
         return match ($this->kind) {
             'product_url' => ['process-url', '--url', $this->url, '--brand', $brand],
             'search' => ['discover-brands', '--query', $this->url ?: $this->name],
-            default => array_values(array_filter(['discover', '--brand', $brand, $host ? '--domain' : null, $host])),
+            default => array_values(array_filter(['discover', '--brand', $brand, $host ? '--domain' : null, $host ? 'https://'.$host : null])),
         };
     }
 }
