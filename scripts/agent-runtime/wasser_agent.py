@@ -173,7 +173,8 @@ async def process_pending(repository, meter, args) -> dict:
         # Classify discovered URLs (system vs. cartridge/accessory, duplicates) first.
         preflight = []
         requeued = repository.requeue_rate_limited()
-        candidates = [u for u in repository.queued_urls(limit=max(args.limit * 10, 50)) if is_likely_system_url(u)]
+        candidates = [u for u in repository.queued_urls(limit=max(args.limit * 10, 50), domain=getattr(args, "domain", None))
+                      if is_likely_system_url(u)]
         throttled: set[str] = set()
         for url in candidates[: max(args.limit * 3, 20)]:
             host = urlsplit(url).netloc
@@ -338,6 +339,7 @@ def parser() -> argparse.ArgumentParser:
 
     pending = sub.add_parser("process-pending")
     pending.add_argument("--limit", type=int, default=10)
+    pending.add_argument("--domain", help="only URLs of this site (the brand of the current job)")
     pending.add_argument("--force", action="store_true")
 
     resume = sub.add_parser("resume")

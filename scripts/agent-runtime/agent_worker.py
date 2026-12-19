@@ -72,7 +72,10 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
             if command[0] != "process-pending":
                 # Discovery only queues product URLs; classify and extract them before publishing.
                 limit = os.getenv("WASSER_WORKER_PROCESS_LIMIT", "10")
-                code, out = run_agent(["process-pending", "--limit", limit])
+                extra = []
+                if "--domain" in command:
+                    extra = ["--domain", command[command.index("--domain") + 1]]
+                code, out = run_agent(["process-pending", "--limit", limit, *extra])
                 log.append(f"$ process-pending --limit {limit}\n{out}")
             result = parsed(out)
             pre = [item.get("status") for item in result.get("preflight", [])]

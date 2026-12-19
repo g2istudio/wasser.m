@@ -52,6 +52,35 @@ def _looks_like_accessory(snapshot) -> bool:
     return bool(re.search(r"\bfilter\w*\s+(für|fuer|for)\b|\b(serie|series)\b.*\bfilter|\bfilter\w*\b.*\b(serie|series)\b|filterset|kartusche|cartridge", title))
 
 
+def _jsonld_types(snapshot) -> set[str]:
+    types: set[str] = set()
+    for raw in snapshot.json_ld or []:
+        for t in re.findall(r'"@type"\s*:\s*"([^"]+)"', raw):
+            types.add(t.casefold())
+    return types
+
+
+def _jsonld_product_name(snapshot) -> str | None:
+    for raw in snapshot.json_ld or []:
+        if re.search(r'"@type"\s*:\s*"Product"', raw):
+            match = re.search(r'"name"\s*:\s*"([^"]{2,120})"', raw)
+            if match:
+                return match.group(1).strip()
+    return None
+
+
+def _looks_like_category(snapshot) -> bool:
+    path = re.sub(r"https?://[^/]+", "", snapshot.url).casefold()
+    if re.search(r"/(collections?|kategorie|category|categories|c|shop|produkte|products)/?$|/collections/[^/]+/?$|/(anlagen|osmoseanlagen|wasserfilter)-mit-", path):
+        return True
+    types = _jsonld_types(snapshot)
+    if types & {"collectionpage", "itemlist", "offercatalog"} and "product" not in types:
+        return True
+    title = snapshot.title.split("|", 1)[0].casefold()
+    # Plural headline without any product structured data: "Osmoseanlagen mit Leitungsanschluss"
+    return "product" not in types and bool(re.match(r"^(osmoseanlagen|wasserfilter|umkehrosmoseanlagen|filteranlagen|wasserspender)\b", title))
+
+
 _MODEL_CODE = re.compile(r"\b([A-Z]{1,5}(?:-?[A-Z0-9]+)*\d[A-Z0-9]*(?:-[A-Z0-9]+)*)\b")
 
 
@@ -146,6 +175,10 @@ def preflight_url(
             return CandidateResult(url, "SKIPPED", None, None, detail)
 
         snapshot = collect_page_http(url)
+        if _looks_like_category(snapshot):
+            detail = "Category or listing page, not a single product"
+            repository.classify_url(url, "SKIP", detail)
+            return CandidateResult(url, "SKIPPED", None, None, detail)
         if _looks_like_accessory(snapshot):
             detail = "Accessory, replacement filter, vessel, or service add-on"
             repository.classify_url(url, "SKIP", detail)
@@ -163,7 +196,15 @@ def preflight_url(
         model = _model_from_visible_properties(snapshot) or model
         model = _model_from_official_title(snapshot, brand, model)
         if not model or not re.search(r"\d", model):
-            model = _model_code(snapshot) or model
+            code = _model_code(snapshot)
+            name = _jsonld_product_name(snapshot)
+            if name and brand:
+                name = re.sub(rf"(?i)^{re.escape(brand)}\s+", "", name)
+            name = re.split(r"\s+[|–—-]\s+", name or "", maxsplit=1)[0].strip()
+            if code:
+                model = code
+            elif name and len(name.split()) <= 6 and normalized_identity_part(name) != normalized_identity_part(brand or ""):
+                model = name
         if not brand or not model:
             detail = "Identity unavailable without AI; held for manual identity review"
             repository.update_queue_status(url, "DRAFT", detail)

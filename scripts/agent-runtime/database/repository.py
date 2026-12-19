@@ -674,12 +674,19 @@ class ProductRepository:
                     connection.execute("DELETE FROM url_queue WHERE url=?", (row["url"],))
         return self.enqueue_urls(sorted(canonical), source_url)
 
-    def queued_urls(self, limit: int = 100) -> list[str]:
+    def queued_urls(self, limit: int = 100, domain: str | None = None) -> list[str]:
         with self._connect() as connection:
-            rows = connection.execute(
-                "SELECT url FROM url_queue WHERE status='QUEUED' ORDER BY id LIMIT ?",
-                (limit,),
-            ).fetchall()
+            if domain:
+                host = domain.split("://", 1)[-1].split("/", 1)[0].lower().removeprefix("www.")
+                rows = connection.execute(
+                    "SELECT url FROM url_queue WHERE status='QUEUED' AND (url LIKE ? OR url LIKE ?) ORDER BY id LIMIT ?",
+                    (f"%://{host}/%", f"%://www.{host}/%", limit),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    "SELECT url FROM url_queue WHERE status='QUEUED' ORDER BY id LIMIT ?",
+                    (limit,),
+                ).fetchall()
         return [row["url"] for row in rows]
 
     def work_urls(self, limit: int = 100) -> list[str]:
