@@ -15,7 +15,13 @@ class RateLimited(RuntimeError):
     """The site keeps answering 429; try the URL again in a later run."""
 
 
-def _delay() -> float:
+def _delay(host: str = "") -> float:
+    """WASSER_HOST_DELAY (default 6 s); per host: WASSER_HOST_DELAYS="waterdropfilter.de=60,example.com=20"."""
+    for item in os.getenv("WASSER_HOST_DELAYS", "").split(","):
+        name, _, value = item.partition("=")
+        name = name.strip().lower()
+        if name and value and (host == name or host.endswith("." + name)):
+            return float(value)
     return float(os.getenv("WASSER_HOST_DELAY", "6"))
 
 
@@ -23,7 +29,7 @@ def wait_for_host(url: str) -> None:
     host = (urlsplit(url).hostname or "").lower()
     if not host:
         return
-    wait = _last.get(host, 0.0) + _delay() - time.monotonic()
+    wait = _last.get(host, 0.0) + _delay(host) - time.monotonic()
     if wait > 0:
         time.sleep(wait)
     _last[host] = time.monotonic()
