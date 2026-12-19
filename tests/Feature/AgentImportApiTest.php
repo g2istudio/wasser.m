@@ -268,4 +268,17 @@ class AgentImportApiTest extends TestCase
         \App\Models\CrawlJob::where('crawl_source_id', $a->id)->where('status', 'running')->update(['started_at' => now()->subHours(3)]);
         $this->assertNotNull($this->send([], 'pw3', path: '/api/agent/jobs/claim')->json('job'));
     }
+
+    public function test_same_company_under_another_domain_is_not_a_new_candidate(): void
+    {
+        \App\Models\Brand::create(['name' => 'Krusta', 'slug' => 'krusta', 'website' => 'https://krusta.at']);
+        $vet = ['kind' => 'manufacturer', 'sells_own_water_treatment_systems' => true, 'confidence' => 0.9, 'country' => 'DE'];
+        app(\App\Services\CompanyDiscovery::class)->ingestCandidates([
+            ['domain' => 'krusta-wasserfilter.de', 'vet' => $vet + ['brand_name' => 'KRUSTA GmbH']],
+            ['domain' => 'newco.example', 'vet' => $vet + ['brand_name' => 'NewCo']],
+            ['domain' => 'newco-shop.example', 'vet' => $vet + ['brand_name' => 'NewCo']],
+        ], 'DE', 'de', 'q');
+        $this->assertSame(['krusta-wasserfilter.de' => 'existing', 'newco-shop.example' => 'existing', 'newco.example' => 'candidate'],
+            \App\Models\CompanyCandidate::orderBy('domain')->pluck('status', 'domain')->all());
+    }
 }

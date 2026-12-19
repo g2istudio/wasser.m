@@ -86,6 +86,10 @@ class CompanyDiscovery
     {
         $known = Brand::whereNotNull('website')->pluck('website')
             ->map(fn ($w) => self::host($w))->filter()->flip();
+        // the same company under another domain (krusta.at / krusta-wasserfilter.de) is a duplicate
+        $knownNames = Brand::pluck('name')->map(fn ($n) => self::nameKey($n))->filter()
+            ->merge(CompanyCandidate::whereNotIn('status', ['rejected', 'unvetted'])->pluck('name')->map(fn ($n) => self::nameKey($n))->filter())
+            ->flip();
         $minConfidence = config('wasser.discovery.min_confidence');
         $new = 0;
         foreach ($hits as $hit) {
@@ -107,6 +111,7 @@ class CompanyDiscovery
                 && (float) ($vet['confidence'] ?? 0) >= $minConfidence;
             $status = match (true) {
                 ! empty($hit['known']) || $known->has($domain) => 'existing',
+                $isBrand && ($nk = self::nameKey((string) ($vet['brand_name'] ?? ''))) && $knownNames->has($nk) => 'existing',
                 ! $vet || ($vet['kind'] ?? 'unknown') === 'unknown' => 'unvetted',
                 $isBrand => 'candidate',
                 default => 'rejected',
@@ -132,6 +137,9 @@ class CompanyDiscovery
             } else {
                 CompanyCandidate::create($attributes);
                 $new++;
+            }
+            if ($status === 'candidate' && ($key = self::nameKey($attributes['name']))) {
+                $knownNames->put($key, true);
             }
         }
 
@@ -414,6 +422,15 @@ class CompanyDiscovery
             }
         }
         $batch->update(['notified_at' => now()]);
+    }
+
+    /** "Krusta GmbH" and "KRUSTA" are one company. */
+    public static function nameKey(?string $name): ?string
+    {
+        $key = preg_replace('/\b(gmbh|ag|kg|ltd|inc|sa|srl|bv|co|e\.?k\.?|ohg|ug|wasser(technik|filter)?|water)\b/u', '', mb_strtolower((string) $name));
+        $key = preg_replace('/[^\p{L}\p{N}]+/u', '', (string) $key);
+
+        return mb_strlen((string) $key) >= 3 ? $key : null;
     }
 
     public static function host(?string $url): ?string
