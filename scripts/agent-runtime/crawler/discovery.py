@@ -38,6 +38,21 @@ SYSTEM_TERMS = (
     "wasserfilter system",
     "trinkwasserfilter",
     "wasseraufbereitungsanlage",
+    "wasserfilter",
+    "campingfilter",
+    "filteranlage",
+    "filtersystem",
+    "enthärtungsanlage",
+    "wasserenthärter",
+    "entkalkungsanlage",
+    "uv-anlage",
+    "uv anlage",
+    "duschfilter",
+    "kalkfilter",
+    "untertischfilter",
+    "kombifilter",
+    "water filter",
+    "water softener",
 )
 
 SKIP_TERMS = (
@@ -74,7 +89,7 @@ SKIP_TERMS = (
 )
 
 STRONG_ACCESSORY_TERMS = (
-    "replacement", "cartridge", "filter set", "kit for", "valve",
+    "replacement", "cartridge", "filter set", "kit for", "valve", "ersatz", "kartusche", "filterkerze",
     "adapter", "quick fitting", "drain saddle", "mounting kit",
     "sliding tray", "housing wrench", "filter timer", "leak detector",
 )

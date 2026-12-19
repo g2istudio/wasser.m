@@ -47,9 +47,18 @@ def _retry_after(response: requests.Response, attempt: int) -> float:
 def polite_get(url: str, retries: int = 2, **kwargs) -> requests.Response:
     for attempt in range(retries + 1):
         wait_for_host(url)
-        response = requests.get(url, **kwargs)
-        if response.status_code != 429:
+        try:
+            response = requests.get(url, **kwargs)
+        except (requests.Timeout, requests.ConnectionError):
+            # slow shops (sws.swiss) sometimes don't answer for 30 s: one more try after a pause
+            if attempt < retries:
+                time.sleep(10 * (attempt + 1))
+                continue
+            raise
+        if response.status_code not in {429, 502, 503, 504}:
             return response
         if attempt < retries:
             time.sleep(_retry_after(response, attempt))
+    if response.status_code != 429:
+        return response
     raise RateLimited(f"429 Too Many Requests from {urlsplit(url).hostname} after {retries + 1} attempts")

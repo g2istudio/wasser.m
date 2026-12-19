@@ -460,3 +460,12 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
     def test_valves_and_adapters_are_accessories(self):
         from crawler.candidate_worker import _looks_like_accessory
         self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://riva.example/eckventil-t-stueck", title="Eckventil mit T-Stück", visible_text="")))
+
+    def test_camping_filter_is_a_system_and_replacement_is_not(self):
+        from crawler.discovery import classify_snapshot
+        camp = PageSnapshot(url="https://sws.example.ch/campingfilter-12-volt-sws-ca-12", title="Campingfilter 12 Volt SWS-CA-12", visible_text="",
+                            json_ld=['{"@type":"Product","name":"Campingfilter 12 Volt SWS-CA-12"}'])
+        self.assertEqual("SYSTEM", classify_snapshot(camp).value)
+        spare = PageSnapshot(url="https://x.example/ersatz", title="Ersatzkartusche Wasserfilter", visible_text="",
+                             json_ld=['{"@type":"Product","name":"Ersatzkartusche Wasserfilter"}'])
+        self.assertEqual("SKIP", classify_snapshot(spare).value)
