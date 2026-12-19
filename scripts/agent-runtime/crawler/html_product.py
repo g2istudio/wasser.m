@@ -10,7 +10,39 @@ from html import unescape
 CART_WORDS = re.compile(r"(?i)in den warenkorb|warenkorb legen|add to cart|ajouter au panier|aggiungi al carrello|"
                         r"añadir al carrito|in winkelwagen|jetzt kaufen|buy now|kaufen</")
 _NUM = r"(?<![\d.,])(\d{1,3}(?:[.,'’ \u00a0]\d{3})+(?:[.,]\d{2}|\.–|,-)?(?![\d])|\d+(?:[.,]\d{2}|\.–|,-)?(?![\d.,]\d))"
-PRICE = re.compile(_NUM + r"\s*(€|EUR|CHF|Fr\.)|(€|EUR|CHF|Fr\.)\s*" + _NUM)
+_CUR = r"(€|EUR|CHF|Fr\.)"
+# currency first ("CHF 1,095.00"), then number first with at most one space and no line break ("1.095,00 €")
+PRICE_CURRENCY_FIRST = re.compile(_CUR + r"[ \u00a0]?" + _NUM)
+PRICE_NUMBER_FIRST = re.compile(r"(?<![\w-])" + _NUM + r"[ \u00a0]?" + _CUR)
+
+
+class _Match:
+    def __init__(self, amount: str, currency: str):
+        self.amount, self.currency = amount, currency
+
+
+def _find_price(text: str):
+    first = PRICE_CURRENCY_FIRST.search(text)
+    second = PRICE_NUMBER_FIRST.search(text)
+    if first and (not second or first.start() <= second.start()):
+        return _Match(first.group(2), first.group(1))
+    if second:
+        return _Match(second.group(1), second.group(2))
+    return None
+
+
+def _price_from_elements(html: str):
+    """Price inside the product's own price element (.price, .woocommerce-Price-amount, .product-price)."""
+    try:
+        from bs4 import BeautifulSoup
+    except ImportError:
+        return None
+    soup = BeautifulSoup(_without_side_blocks(html), "html.parser")
+    for node in soup.select(".woocommerce-Price-amount, .product-detail-price, .product-price, [class*=price]"):
+        found = _find_price(re.sub(r"\s+", " ", node.get_text(" ")))
+        if found:
+            return found
+    return None
 
 
 def _meta(html: str, prop: str) -> str | None:
@@ -104,11 +136,13 @@ def synthesize_product_jsonld(html: str, url: str | None = None) -> str | None:
     price = _price_number(_itemprop(html, "price") or _meta(html, "product:price:amount") or _meta(html, "og:price:amount"))
     currency = _itemprop(html, "priceCurrency") or _meta(html, "product:price:currency")
     if price is None and (cart or og_product):
-        body = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", html, flags=re.I | re.S)
-        match = PRICE.search(unescape(re.sub(r"<[^>]+>", " ", body)))
+        match = _price_from_elements(html)
+        if match is None:
+            body = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", _without_side_blocks(html), flags=re.I | re.S)
+            match = _find_price(unescape(re.sub(r"<[^>]+>", " ", body)))
         if match:
-            price = _price_number(match.group(1) or match.group(4))
-            currency = currency or _currency(match.group(2) or match.group(3))
+            price = _price_number(match.amount)
+            currency = currency or _currency(match.currency)
     if price is not None and not currency:
         currency = "CHF" if re.search(r"\bCHF\b", html) or (url and re.search(r"\.ch(/|$)", url.split("?")[0])) else "EUR"
     image = (_itemprop(html, "image") if microdata else None) or _meta(html, "og:image")

@@ -125,6 +125,20 @@
       "minimum_publishable_evidence_fields": 2
     },
     {
+      "name": "membrane_filtration",
+      "terms": [
+        "membrane filtration",
+        "molekularmembran",
+        "membranfilter"
+      ],
+      "required": [
+        [
+          "system.installation_type"
+        ]
+      ],
+      "minimum_publishable_evidence_fields": 2
+    },
+    {
       "name": "uv_disinfection",
       "terms": [
         "uv disinfection",

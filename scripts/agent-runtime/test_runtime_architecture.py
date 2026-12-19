@@ -471,17 +471,34 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         self.assertEqual("SKIP", classify_snapshot(spare).value)
 
     def test_swiss_prices_headlines_and_cleaners(self):
-        from crawler.html_product import _price_number, PRICE
+        from crawler.html_product import _price_number, _find_price
         from crawler.candidate_worker import _looks_like_accessory, clean_model
         from crawler.discovery import classify_snapshot
         for text, value in (("1,095.00", 1095.0), ("1'095.00", 1095.0), ("1.095,00", 1095.0), ("1 095,00", 1095.0),
                             ("895.00", 895.0), ("49.–", 49.0), ("1,345.00", 1345.0)):
             self.assertEqual(value, _price_number(text), text)
-        match = PRICE.search("Preis CHF 1,095.00 inkl. MwSt")
-        self.assertEqual("1,095.00", match.group(4))
+        self.assertEqual("1,095.00", _find_price("Preis CHF 1,095.00 inkl. MwSt").amount)
         self.assertIsNone(clean_model("Moderne Enthärtungsanlage für Ein- und Mehrfamilienhäuser", "AQUASAFE"))
         for title in ("Alb Clean Tankreiniger", "AQUASTOP Wasserstopp"):
             self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x.example/p", title=title, visible_text="")), title)
         ar12 = PageSnapshot(url="https://sws.example.ch/sws-ar12", title="SWS-AR12", visible_text="",
                             json_ld=['{"@type":"Product","name":"SWS-AR12","description":"Wasserveredelung mit Molekularmembrane 600GPD"}'])
         self.assertEqual("SYSTEM", classify_snapshot(ar12).value)
+
+    def test_model_digits_are_not_prices_and_membrane_technology(self):
+        import json
+        from crawler.html_product import synthesize_product_jsonld
+        from crawler.candidate_worker import _looks_like_accessory
+        from extractor.category_rules import classify_technology
+        from extractor.commerce_parser import _find_quote, _lookup
+        html = ('<head><meta property="og:title" content="Campingfilter 12 Volt SWS-CA-12 - Swiss Water Systems"></head><body>'
+                '<div>SWS-CA-12\n\t\t\t\n</div><div class="product-detail-price">CHF 1,095.00</div>'
+                '<button>In den Warenkorb</button></body>')
+        node = json.loads(synthesize_product_jsonld(html, "https://sws.example.ch/campingfilter"))
+        self.assertEqual(1095.0, node["offers"]["price"])
+        plain = '<title>Filter SWS-CA-12</title><p>SWS-CA-12\n\n CHF 1\'095.00</p><button>In den Warenkorb</button>'
+        self.assertEqual(1095.0, json.loads(synthesize_product_jsonld(plain))["offers"]["price"])
+        found = classify_technology("https://sws.example.ch/c", "Campingfilter 12 Volt", "", "", {}, find_quote=_find_quote,
+                                    lookup=_lookup, keyword_text="Molekularmembran 600 GPD für Camping")
+        self.assertEqual("Membrane Filtration", found[0])
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://riva.example/wasserwirbler", title="riva Wasserwirbler", visible_text="")))

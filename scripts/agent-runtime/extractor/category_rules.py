@@ -84,6 +84,8 @@ KEYWORD_TECHNOLOGIES = (
     ("Ion Exchange Water Softening", ("Enthärtungsanlage", "Wasserenthärter", "Enthärter", "Ionenaustausch",
                                       "water softener", "ion exchange", "adoucisseur", "addolcitore", "descalcificador")),
     ("Ultrafiltration", ("Ultrafiltration", "Hohlfasermembran", "hollow fiber", "hollow fibre")),
+    # the shop names only a "Molekularmembran": membrane filtration, not claimed as reverse osmosis
+    ("Membrane Filtration", ("Molekularmembran", "Membranfilter", "membrane filtration")),
     ("UV Disinfection", ("UV-Entkeimung", "UV-C", "UV-Desinfektion", "UV disinfection", "UV steriliz")),
     ("Activated Carbon Filtration", ("Aktivkohleblock", "Aktivkohle", "Kohleblock", "activated carbon", "carbon block",
                                      "charbon actif", "carbone attivo", "carbón activado")),
