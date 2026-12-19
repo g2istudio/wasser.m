@@ -449,7 +449,7 @@ def parser() -> argparse.ArgumentParser:
     costs.add_argument("--job-id")
     costs.add_argument("--product-id")
 
-    for item in (brands, discover, process, direct, pending, resume, again, validate):
+    for item in (brands, discover, process, direct, pending, resume, again, validate, vet, contacts):
         add_budget_args(item)
     return root
 

@@ -272,3 +272,13 @@ class CleanModelTest(unittest.TestCase):
         from companies import rule_vet
         html = "<body>" + " ".join(["Grünbeck Wasseraufbereitung Enthärtungsanlage softliQ"] * 6) + "</body>"
         self.assertIn(rule_vet("gruenbeck.de", "", "", html, ["BWT", "Judo"])["kind"], {"brand", "manufacturer"})
+
+
+class CliBudgetArgsTest(unittest.TestCase):
+    def test_every_job_command_accepts_budget_arguments(self):
+        import wasser_agent
+        parser = wasser_agent.parser()
+        for argv in (["vet-companies", "--domains", "a.example"], ["contacts", "--domain", "https://a.example"]):
+            args = parser.parse_args(argv)
+            self.assertTrue(hasattr(args, "max_brave_queries"))
+            wasser_agent.budgets_from_args(args)
