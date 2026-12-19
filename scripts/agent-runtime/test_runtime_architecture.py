@@ -700,5 +700,13 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
     def test_same_page_keeps_identity(self):
         with tempfile.TemporaryDirectory() as tmp:
             repository = ProductRepository(Path(tmp) / "agent.db")
-            self.assertEqual(repository.url_key("https://www.riva.example/duschfilter-riva-multi-slim/?x=1"),
+            self.assertEqual(repository.url_key("https://www.riva.example/duschfilter-riva-multi-slim/?utm_source=x&variant=2"),
                              repository.url_key("https://riva.example/duschfilter-riva-multi-slim"))
+            self.assertNotEqual(repository.url_key("https://aqua-global.example/?mode=artikel&detailid=1189"),
+                                repository.url_key("https://aqua-global.example/?mode=artikel&detailid=1457"))
+            self.assertEqual("", repository.url_key("https://www.aqua-global.example/"))
+            from extractor.category_rules import classify_technology
+            from extractor.commerce_parser import _find_quote, _lookup
+            self.assertEqual("UV Disinfection", classify_technology(
+                "https://gewapur.example/gw300-kompakt-uv-wasserfilter-hr60", "GW300 Kompakt Osmose-Vorstufe", "", "", {},
+                find_quote=_find_quote, lookup=_lookup)[0])

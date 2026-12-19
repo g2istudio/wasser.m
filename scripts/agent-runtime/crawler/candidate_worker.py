@@ -66,7 +66,7 @@ ACCESSORY_TITLE_URL_TERMS = (
     "additional year",
     "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
     "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset",
-    "tankreiniger", "reiniger", "herstellergarantie", "jahr garantie", "jahre garantie", "garantieverlängerung", "garantie verlängerung", "karton", "werkzeug", "schlüssel",
+    "tankreiniger", "reiniger", "filterwechsel tool", " tool ", "herstellergarantie", "jahr garantie", "jahre garantie", "garantieverlängerung", "garantie verlängerung", "karton", "werkzeug", "schlüssel",
     "gobelet", "gobelets", "bonbonne", "bonbonnes", "becher", "trinkbecher", "cups", "bidon",
     "wassertest", "testkit", "test kit", "reagenz", "reagenzien", "chemikalien", "chemicals", "webinar", "webinare", "seminar", "schulung", "montageservice", "montage service",
     "installationsservice", "testomat", "messgerät", "testgerät", "teststreifen", "trinkflasche", "flasche", "bottle", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",

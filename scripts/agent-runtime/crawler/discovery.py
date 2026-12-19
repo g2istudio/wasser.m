@@ -124,6 +124,8 @@ CATALOG_TERMS = (
     "undersink", "under sink", "countertop", "whole house",
     "produkte", "wasserfilter", "filtersysteme", "umkehrosmose",
     "osmoseanlagen", "wasseraufbereitung", "trinkwasser", "anlagen",
+    "adoucisseur", "osmoseur", "osmose", "produits", "purificateur", "traitement", "gamme", "fontaine",
+    "waterontharder", "producten", "addolcitore", "depuratori", "prodotti",
 )
 
 CATALOG_PATH_TERMS = (
@@ -216,7 +218,8 @@ def _catalog_score(label: str, url: str) -> int:
     path = urlparse(url).path.lower()
     # "/osmoseanlagen-1", "/umkehrosmoseanlagen": the path names a product class even if the menu label is an image
     score += 2 if any(term in path for term in ("osmose", "wasserfilter", "filteranlage", "enthaert", "enthärt",
-                                                "produkte", "products", "anlagen", "systeme", "filter")) else 0
+                                                "produkte", "products", "anlagen", "systeme", "filter",
+                                                "adoucisseur", "produits", "gamme", "prodotti", "producten")) else 0
     if any(term in text for term in ("replacement", "accessories", "parts")):
         score -= 5
     return score

@@ -570,19 +570,27 @@ class ProductRepository:
 
     @staticmethod
     def url_key(url: str) -> str:
-        from urllib.parse import urlsplit
+        """Host+path+sorted query without tracking/variant params; "" for a home page."""
+        from urllib.parse import parse_qsl, urlencode, urlsplit
         parts = urlsplit((url or "").strip())
-        return parts.netloc.lower().removeprefix("www.") + parts.path.lower().rstrip("/")
+        path = parts.path.lower().rstrip("/")
+        query = sorted((k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+                       if not re.match(r"(?i)^(utm_.*|gclid|fbclid|srsltid|variant|currency|ref|sid|phpsessid|_pos|_sid|_ss)$", k))
+        qs = "?" + urlencode(query) if query else ""
+        if not path and not qs:
+            return ""
+        return parts.netloc.lower().removeprefix("www.") + path + qs
 
     def product_by_source_url(self, url: str, brand: str | None = None) -> dict | None:
         """The record already made from this page (to keep its identity when the model name is refined)."""
         key = self.url_key(url)
+        if not key:
+            return None
         with self._connect() as connection:
             rows = connection.execute("SELECT id, brand, model, source_url FROM products WHERE source_url IS NOT NULL").fetchall()
-        for row in rows:
-            if self.url_key(row["source_url"]) == key and (not brand or row["brand"].casefold() == brand.casefold()):
-                return dict(row)
-        return None
+        matches = [dict(row) for row in rows
+                   if self.url_key(row["source_url"]) == key and (not brand or row["brand"].casefold() == brand.casefold())]
+        return matches[0] if len(matches) == 1 else None
 
     def product_rows(self, brand: str | None = None) -> list[dict]:
         query = (

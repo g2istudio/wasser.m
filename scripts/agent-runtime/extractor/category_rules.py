@@ -69,6 +69,11 @@ def classify_technology(
                 "Osmose", "reverse osmosis")
     # "UV-Anlage für Osmoseanlagen": the UV unit, not a reverse osmosis system
     uv = find_quote(scoped_text, "UV-Wasserfilter", "UV Wasserfilter", "UV-Filter", "UV-Anlage", "UV-Entkeimung", "UV-C", "UV-Desinfektion", "UV disinfection", "UV-Lampe", "UV-Strahler", "UV Sterilisator")
+    if not uv and re.search(r"(?i)(^|[/-])uv-(wasserfilter|anlage|filter|entkeimung|sterilisator)|-uv-wasserfilter", source_url or ""):
+        uv = "UV"
+        if find_quote(scoped_text, "UV"):
+            uv = find_quote(scoped_text, "UV")
+        return "UV Disinfection", uv
     if uv:
         low = scoped_text.casefold()
         uv_at = low.find(uv.casefold())

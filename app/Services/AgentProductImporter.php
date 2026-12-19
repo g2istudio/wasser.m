@@ -31,8 +31,9 @@ class AgentProductImporter
         // update that card instead of creating a duplicate.
         if (! $existing && ($sourceUrl = Arr::get($card, 'sources.manufacturer_url'))) {
             $key = self::urlKey($sourceUrl);
-            $existing = Product::where('brand_id', $brand->id)->whereNotNull('source_url')->get()
-                ->first(fn (Product $p) => self::urlKey($p->source_url) === $key);
+            $matches = $key === '' ? collect() : Product::where('brand_id', $brand->id)->whereNotNull('source_url')->get()
+                ->filter(fn (Product $p) => self::urlKey($p->source_url) === $key);
+            $existing = $matches->count() === 1 ? $matches->first() : null;  // ambiguous: never pick one
         }
 
         $price = $this->value($card, 'commercial.current_price') ?? $this->value($card, 'commercial.msrp');
@@ -74,13 +75,18 @@ class AgentProductImporter
         return [$product, true];
     }
 
-    /** URL identity: no scheme, www, query, fragment or trailing slash. */
+    /** URL identity: no scheme, www, fragment or trailing slash; query kept (sorted) without tracking/variant params. */
     public static function urlKey(?string $url): string
     {
         $parts = parse_url(trim((string) $url)) ?: [];
         $host = preg_replace('/^www\./', '', strtolower($parts['host'] ?? ''));
+        $path = rtrim(strtolower($parts['path'] ?? ''), '/');
+        parse_str($parts['query'] ?? '', $query);
+        $query = array_filter($query, fn ($v, $k) => ! preg_match('/^(utm_.*|gclid|fbclid|srsltid|variant|currency|ref|sid|phpsessid|_pos|_sid|_ss)$/i', (string) $k), ARRAY_FILTER_USE_BOTH);
+        ksort($query);
+        $qs = $query ? '?'.http_build_query($query) : '';
 
-        return $host.rtrim(strtolower($parts['path'] ?? ''), '/');
+        return ($path === '' && $qs === '') ? '' : $host.$path.$qs;  // a home page never identifies a product
     }
 
     /** Fields whose agent changes go live at once; everything else needs review on published products. */

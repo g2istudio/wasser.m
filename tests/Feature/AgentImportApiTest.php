@@ -315,4 +315,18 @@ class AgentImportApiTest extends TestCase
         $this->assertSame($first->id, $second->id);
         $this->assertSame(1, \App\Models\Product::count());
     }
+
+    public function test_query_identified_products_stay_separate(): void
+    {
+        $importer = app(\App\Services\AgentProductImporter::class);
+        $card = fn ($model, $url) => ['identity' => ['brand' => ['value' => 'Aqua Global'], 'model' => ['value' => $model], 'product_name' => ['value' => $model]],
+            'sources' => ['manufacturer_url' => $url], 'taxonomy' => 'water_filtration'];
+        $importer->import($card('AG 1189', 'https://aqua-global.example/?mode=artikel&detailid=1189&wg_id=1098'), 'review');
+        [, $created] = $importer->import($card('AG 1457', 'https://aqua-global.example/?mode=artikel&detailid=1457&wg_id=1098'), 'review');
+        $this->assertTrue($created);
+        [, $created] = $importer->import($card('AG 1457 Plus', 'https://aqua-global.example/?wg_id=1098&detailid=1457&mode=artikel&variant=3&utm_source=x'), 'review');
+        $this->assertFalse($created);
+        $this->assertSame(2, \App\Models\Product::count());
+        $this->assertSame('', \App\Services\AgentProductImporter::urlKey('https://www.aqua-global.example/'));
+    }
 }

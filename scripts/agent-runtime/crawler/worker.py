@@ -303,7 +303,8 @@ async def process_url(
             # a page already made into a record keeps its identity ("Multi SLIM" must not become a second
             # card "Multi SLIM Duschfilter" after a better title rule)
             previous = repository.product_by_source_url(snapshot.url, brand) or repository.product_by_source_url(url, brand)
-            if previous:
+            # only a refinement keeps the old identity; a wrong old model (a review text) is replaced
+            if previous and model and (previous["model"].casefold() in model.casefold() or model.casefold() in previous["model"].casefold()):
                 model = previous["model"]
         if not brand or not model:
             detail = "Identity unavailable before extraction; blocked to prevent an unchecked duplicate"
