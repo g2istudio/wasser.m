@@ -74,7 +74,9 @@ def find_existing_site_product(
             or len(catalog_brand) >= 4 and catalog_brand in wanted_brand
             or len(wanted_brand) >= 4 and wanted_brand in catalog_brand
         )
-        same_model = _same_model(model, existing_model)
+        # the site name carries the brand ("Bbagua EUR 35"); the agent model does not ("EUR 35")
+        bare_model = re.sub(rf"(?i)^\s*{re.escape(existing_brand)}\s+", "", existing_model) if existing_brand else existing_model
+        same_model = _same_model(model, existing_model) or _same_model(model, bare_model)
         if same_model and same_brand:
             return product
     return None

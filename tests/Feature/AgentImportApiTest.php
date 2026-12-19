@@ -316,6 +316,15 @@ class AgentImportApiTest extends TestCase
         $this->assertSame(1, \App\Models\Product::count());
     }
 
+    public function test_agent_profile_taxonomy_gets_a_category(): void
+    {
+        \App\Support\Taxonomy::ensureCategories();
+        $card = ['identity' => ['brand' => ['value' => 'Apic'], 'model' => ['value' => 'Zetes 22L'], 'product_name' => ['value' => 'Adoucisseur Zetes 22L']],
+            'sources' => ['manufacturer_url' => 'https://apic.example/zetes-22l'], 'taxonomy' => 'water_softener'];
+        [$product] = app(\App\Services\AgentProductImporter::class)->import($card, 'review');
+        $this->assertSame('water-softeners', $product->category?->slug);
+    }
+
     public function test_query_identified_products_stay_separate(): void
     {
         $importer = app(\App\Services\AgentProductImporter::class);

@@ -1141,3 +1141,26 @@ class DiscoverProgressTest(unittest.TestCase):
         self.assertEqual(20, first["product_urls"])
         self.assertEqual(11, second["product_urls"])  # the other 10 systems and, last, the accessory
         self.assertEqual(20, second["already_known"])
+
+
+class WaveFixesTest(unittest.TestCase):
+    def test_parts_sections_wipes_and_thumbnails(self):
+        from crawler.candidate_worker import _looks_like_accessory, _looks_like_category, _looks_like_article
+        from extractor.commerce_parser import _absolute_image
+        snap = lambda url, title: PageSnapshot(url=url, title=title, visible_text="")
+        self.assertTrue(_looks_like_accessory(snap("https://bbagua.com/en/spare-parts-and-consumables/membrane-75", "RO membrane 75 GPD")))
+        self.assertTrue(_looks_like_accessory(snap("https://riva.de/p/tuecher", "Reinigungstücher 10 Stück")))
+        for path in ("nuestros-productos", "osmosis", "servicios"):
+            self.assertTrue(_looks_like_category(snap(f"https://depuralba.com/{path}/", "Depuralba")), path)
+        self.assertTrue(_looks_like_article(snap("https://riva.de/legionellen", "Legionellen im Trinkwasser")))
+        self.assertEqual("https://bbagua.com/wp-content/uploads/2024/01/eur-35.jpg",
+                         _absolute_image("https://bbagua.com/wp-content/uploads/2024/01/eur-35-150x150.jpg", "https://bbagua.com/en/p"))
+
+    def test_site_name_with_brand_matches_agent_model(self):
+        import json, tempfile, os
+        from crawler.catalog_guard import find_existing_site_product
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "p.json")
+            open(path, "w").write(json.dumps([{"id": 1, "brand": "Bbagua", "name": "Bbagua EUR 35"}]))
+            self.assertIsNotNone(find_existing_site_product("Bbagua", "EUR 35", path))
+            self.assertIsNone(find_existing_site_product("Bbagua", "EUR 50", path))

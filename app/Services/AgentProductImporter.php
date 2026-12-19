@@ -42,7 +42,10 @@ class AgentProductImporter
             'brand_name' => $brand->name,
             'name' => $this->value($card, 'identity.product_name') ?: $model,
             'category_label' => $this->categoryLabel($card['taxonomy'] ?? null),
-            'category_id' => $existing?->category_id ?? \App\Support\Taxonomy::categoryIdFor($card['taxonomy'] ?? null, $model.' '.($this->value($card, 'system.installation_type') ?? '')),
+            // the taxonomy is a profile name ("water_softener"); its label ("Water Softener") maps to a category
+            'category_id' => $existing?->category_id ?? \App\Support\Taxonomy::categoryIdFor(
+                $this->categoryLabel($card['taxonomy'] ?? null) ?? ($card['taxonomy'] ?? null),
+                $model.' '.($this->value($card, 'identity.product_name') ?? '').' '.($this->value($card, 'system.installation_type') ?? '')),
             'price' => is_numeric($price) ? $price : null,
             'currency' => $this->value($card, 'commercial.currency') ?: 'EUR',
             'image' => Arr::get($card, 'image.url') ?: $existing?->image,

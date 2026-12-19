@@ -260,6 +260,8 @@ def _absolute_image(value: object, url: str) -> str:
     if isinstance(value, dict):
         value = value.get("url") or value.get("contentUrl") or ""
     candidate = urljoin(url, _clean(value))
+    # WordPress thumbnails ("…-150x150.jpg"): the full-size file has the same name without the size
+    candidate = re.sub(r"-\d{2,4}x\d{2,4}(?=\.(?:jpe?g|png|webp|gif|avif)(?:\?|$))", "", candidate, flags=re.I)
     if not candidate.startswith("https://") or candidate.rstrip("/") == url.rstrip("/"):
         return ""
     path = candidate.split("?", 1)[0].casefold()

@@ -107,6 +107,13 @@ def _looks_like_accessory(snapshot) -> bool:
     # services ("Einbau des Wasserfiltersystems inkl. Anfahrt")
     if re.match(r"\s*(einbau|installation|montage|wartung|service|inbetriebnahme|anfahrt)\b", title_now):
         return True
+    # "/en/spare-parts-and-consumables/…", "/recambios/…": the shop files it under parts
+    if any(re.search(r"spare|consumable|recambio|repuesto|pecas|ricambi|ersatzteil|verbrauch|onderdel", part)
+           for part in segments[:-1]):
+        return True
+    # cleaning wipes (riva)
+    if re.search(r"tücher|tuecher|wipes|lingettes", title_now):
+        return True
     # "Zubehör" named in the title beats any system word ("Filteranlagen Zubehör Anschluss 1-Zoll")
     if re.search(r"zubehör|zubehoer", title_now) and not re.search(r"\b(mit|inkl|inklusive|with)\b[^|–-]*zubehör", title_now):
         return True
@@ -176,7 +183,7 @@ def _jsonld_product_name(snapshot) -> str | None:
     return None
 
 
-ARTICLE_PATH = re.compile(r"/(actualidad|noticias|actualites|actualités|notizie|novita|aktuelles|blog|blogs|news|magazin|magazine|ratgeber|wissen|glossar|lexikon|artikel|article|articles|journal|beitrag|beitraege|presse|faq|stories)(/|$)", re.I)
+ARTICLE_PATH = re.compile(r"/(legionell\w*|actualidad|noticias|actualites|actualités|notizie|novita|aktuelles|blog|blogs|news|magazin|magazine|ratgeber|wissen|glossar|lexikon|artikel|article|articles|journal|beitrag|beitraege|presse|faq|stories)(/|$)", re.I)
 
 
 def _looks_like_article(snapshot) -> bool:
@@ -192,7 +199,8 @@ SERVICE_PAGE_SEGMENTS = {
     "assistenza", "azienda", "chi-siamo", "chisiamo", "contatti", "contatto", "carrello", "categorie", "categoria",
     "newsletter", "newsletter-modulo", "installazioni", "condizioni", "spedizioni", "privacy", "index",
     "qui-sommes-nous", "contactez-nous", "over-ons", "klantenservice", "panier", "carrito", "contacto",
-    "frequently", "work", "join", "technical-service", "trolley", "cart", "faq", "faqs",
+    "servicios", "services", "nuestros-productos", "productos", "our-products", "prodotti", "produits", "produkte",
+    "inicio", "home", "frequently", "work", "join", "technical-service", "trolley", "cart", "faq", "faqs",
     "cerca", "diventa", "ricerca", "concessionario", "concessionari", "rivenditori", "distributori", "lavora-con-noi",
 }
 
@@ -246,7 +254,8 @@ def _looks_like_category(snapshot) -> bool:
     # "/osmoseur/", "/entsalzungsanlagen/", "adoucisseurs-residentiels_1012173.html": a product class, not a product
     named = _names_a_model(snapshot)
     klass = re.fullmatch(r"(osmoseur|osmoseurs|adoucisseur|adoucisseurs|purificateurs?|osmoseanlagen?|umkehrosmoseanlagen|"
-                         r"entsalzungsanlagen?|wasserfilter|enthärtungsanlagen|enthaertungsanlagen|addolcitori|depuratori)"
+                         r"entsalzungsanlagen?|wasserfilter|enthärtungsanlagen|enthaertungsanlagen|addolcitori|depuratori|"
+                         r"osmosis|osmose|descalcificadores|ósmosis)"
                          r"(-[a-z]+)?", last)
     # "adoucisseurs-residentiels" is a class; "adoucisseur-ergo" names the product ERGO
     if klass and klass.group(2) and not (klass.group(2)[1:].endswith(("s", "x")) or klass.group(2)[1:] in GENERIC_MODEL_WORDS):
