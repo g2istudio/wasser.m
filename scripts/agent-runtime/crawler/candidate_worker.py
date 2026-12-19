@@ -615,15 +615,13 @@ def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
         if all(w in GENERIC_MODEL_WORDS or w in brand_words or w in {"descalcificador", "descalcificadores"} for w in rest):
             model = code_in_model.group(1)  # "Descalcificador Osiris-1 Bbagua" -> "Osiris-1"
     if not model:
-        # "Descalcificador … Osiris-1 Bbagua", ".../...-osiris-1-bbagua": a name-number code
-        tail = re.search(r"\b([A-Z][a-z]{2,}-\d{1,3})\b", (snapshot.title or "").split("|", 1)[0])
-        slug_code = re.search(r"(?:^|-)([a-z]{3,}-\d{1,3})(?:-|$)", "-".join(_slug_tokens(snapshot.url)))
+        model = _model_from_slug(snapshot.url, brand)  # "adoucisseur-apic-zetes-22l" -> "Zetes 22L"
+    if not model:
+        # last: a name-number code written with its hyphen in the title ("Descalcificador Osiris-1 Bbagua");
+        # never from the address alone ("pilot-2-5" is version 2.5, "eco-12" is Dolce Eco 12)
+        tail = re.search(r"\b([A-Z][a-z]{2,}-\d{1,3})\b(?![.,]\d)", (snapshot.title or "").split("|", 1)[0])
         if tail:
             model = tail.group(1)
-        elif slug_code and slug_code.group(1).split("-")[0] not in GENERIC_MODEL_WORDS:
-            model = slug_code.group(1).capitalize()
-    if not model:
-        model = _model_from_slug(snapshot.url, brand)  # "adoucisseur-apic-zetes-22l" -> "Zetes 22L"
     elif not re.search(r"\d", model):
         model = _extend_model_from_slug(model, snapshot.url)  # "DOLCE" + dolce-acqua-20 -> "DOLCE ACQUA 20"
     if model:

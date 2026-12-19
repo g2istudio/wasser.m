@@ -1081,3 +1081,11 @@ class BbaguaLanguageTest(unittest.TestCase):
         from crawler.candidate_worker import resolve_identity
         snap = PageSnapshot(url="https://bbagua.com/tienda/descalcificador-osiris-1-bbagua", title="Descalcificador Osiris-1 Bbagua", visible_text="")
         self.assertEqual("Osiris-1", resolve_identity(snap, {"bbagua.com": {"brand": "Bbagua", "domain": "bbagua.com", "evidence_url": "https://bbagua.com/"}})[1])
+
+    def test_address_codes_do_not_cut_versions(self):
+        from crawler.candidate_worker import resolve_identity, _extend_model_from_slug
+        reg = {"bbagua.com": {"brand": "Bbagua", "domain": "bbagua.com", "evidence_url": "https://bbagua.com/"}}
+        snap = PageSnapshot(url="https://bbagua.com/tienda/descalcificador-pilot-2-5-osmosis-inversa-efficient",
+                            title="Pack de Tratamiento: Ceramic Pilot 2.5 + Efficient", visible_text="")
+        self.assertNotEqual("Pilot-2", resolve_identity(snap, reg)[1])
+        self.assertEqual("DOLCE ECO 12", _extend_model_from_slug("DOLCE", "https://x.it/shop/dolce-acqua-eco-12").replace("ACQUA ", ""))
