@@ -735,3 +735,41 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         cped = BeautifulSoup('<img src="https://cped.example/next-mini.png" alt="BWT Next Mini 2-en-1">'
                              '<img src="https://cped.example/bwt-next_face.png?itok=x" alt="BWT Next">', "html.parser")
         self.assertEqual("https://cped.example/bwt-next_face.png?itok=x", _model_image(cped, "https://cped.example/p", "BWT NEXT"))
+
+
+class Batch2ItalianAndRefillFixesTest(unittest.TestCase):
+    def test_italian_service_pages_are_not_products(self):
+        from crawler.discovery import url_priority
+        for url in ("https://www.depursistemitalia.it/assistenza-tecnica", "https://www.depursistemitalia.it/azienda.php",
+                    "https://www.depursistemitalia.it/contatti.php", "https://x.it/chi-siamo"):
+            self.assertIsNone(url_priority(url), url)
+        self.assertIsNotNone(url_priority("https://www.depursistemitalia.it/shop/addolcitore-acqua-ecologico"))
+
+    def test_site_address_and_french_fragments_are_not_models(self):
+        from crawler.candidate_worker import _is_navigation_word
+        for bad in ("www.depursistemitalia.it", "depursistemitalia.it", "Adoucisseur d", "Membrane de rechange"):
+            self.assertTrue(_is_navigation_word(bad), bad)
+        self.assertFalse(_is_navigation_word("Luxis RO-UX-600G"))
+        self.assertFalse(_is_navigation_word("MICRO ACQUA UF"))
+
+    def test_refills_are_accessories(self):
+        from crawler.candidate_worker import _looks_like_accessory
+        for title in ("TAPP Water Nachfüllungen", "Filter refills 3-pack", "Membrane de rechange"):
+            self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x/p", title=title, visible_text="")), title)
+        self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://x/p/countertop-ro-smr",
+                                                            title="Countertop RO SMR", visible_text="")))
+
+    def test_softener_and_uf_urls_beat_osmosis_menu_text(self):
+        from extractor.category_rules import classify_technology
+        from extractor.commerce_parser import _find_quote, _lookup
+        menu = "Osmosi inversa | Addolcitore acqua ecologico | Ultrafiltrazione"
+        tech = classify_technology("https://www.depursistemitalia.it/shop/addolcitore-acqua-ecologico", menu, menu, "", {},
+                                   find_quote=_find_quote, lookup=_lookup)
+        self.assertEqual("Ion Exchange Water Softening", tech[0])
+        text = "MICRO ACQUA UF depuratore sottolavello. Osmosi inversa nel menu."
+        tech = classify_technology("https://www.depursistemitalia.it/shop/micro-acqua-uf", text, text, "", {},
+                                   find_quote=_find_quote, lookup=_lookup)
+        self.assertEqual("Ultrafiltration", tech[0])
+        ro = "Osmosi inversa RO 5 stadi"
+        tech = classify_technology("https://x.it/shop/osmosi-inversa-5", ro, ro, "", {}, find_quote=_find_quote, lookup=_lookup)
+        self.assertEqual("Reverse Osmosis", tech[0])

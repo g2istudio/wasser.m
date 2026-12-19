@@ -71,6 +71,7 @@ ACCESSORY_TITLE_URL_TERMS = (
     "wassertest", "testkit", "test kit", "reagenz", "reagenzien", "chemikalien", "chemicals", "webinar", "webinare", "seminar", "schulung", "montageservice", "montage service",
     "installationsservice", "testomat", "messgerät", "testgerät", "teststreifen", "trinkflasche", "flasche", "bottle", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
     "wechselpad", "wartungs set", "wartungsset", "austauschaktion", "anschluss set für", "anschlussset für", "travel anschluss", "wasserwirbler", "wirbler", "verwirbler", "reinigungsmittel", "aquastop", "wasserstop", "leckage", "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
+    "nachfüllung", "nachfuellung", "nachfüllpack", "refill", "rechange", "ricambio", "ricambi", "recambio",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
 )
 
@@ -293,6 +294,9 @@ GENERIC_MODEL_WORDS = {
     "filtertechnik", "wassertechnik", "produkte", "sortiment", "kategorie", "übersicht", "zubehoer",
     "wasseraufbereitung", "patronenentsalzung", "entsalzung", "schweiz", "österreich", "industrie", "pharma",
     "dienstleistung", "dienstleistungen", "service", "lösungen", "loesungen", "solutions",
+    "adoucisseur", "adoucisseurs", "osmoseur", "purificateur", "eau", "d", "de", "du", "l", "la", "le",
+    "depuratore", "depuratori", "addolcitore", "addolcitori", "acqua", "filtro", "filtri", "osmosi", "inversa",
+    "membrane", "membrana", "rechange", "ricambio", "waterfilter", "waterontharder",
 }
 NAVIGATION_WORDS = {
     "start", "startseite", "home", "homepage", "partner", "shop", "produkte", "products", "product", "kontakt",
@@ -310,6 +314,9 @@ def _is_navigation_word(value: str | None) -> bool:
         return False
     v = value.strip()
     if v.casefold() in NAVIGATION_WORDS or v.casefold() in COMPANY_WORDS or SPEC_TOKEN.match(v):
+        return True
+    # the site's address ("www.depursistemitalia.it") is not a model
+    if re.fullmatch(r"(?i)(https?://)?(www\.)?[\w-]+(\.[\w-]+)*\.[a-z]{2,6}/?", v):
         return True
     # page headings ("Get in Touch", "Know Your Water", "Compare Ionizers") are not models
     if re.match(r"(?i)^(get|know|compare|learn|discover|find|shop|contact|explore|why|how|what|our|your|about|meet)\b", v):

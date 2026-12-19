@@ -26,6 +26,24 @@ def classify_technology(
     lookup: Lookup,
     keyword_text: str | None = None,
 ) -> tuple[str, str] | None:
+    # the product's own address names a softener or ultrafiltration unit: menu text about
+    # "osmosi inversa" elsewhere on the page must not turn it into reverse osmosis
+    slug = re.sub(r"https?://[^/]+", "", source_url or "").casefold()
+    if not re.search(r"osmos|osmoseur", slug):
+        if re.search(r"addolcitor|adoucisseur|enthaert|enthärt|softener|descalcificador|waterontharder", slug):
+            soft = find_quote(scoped_text, "addolcitore", "adoucisseur", "Enthärtungsanlage", "Enthärter",
+                              "water softener", "softener", "descalcificador", "waterontharder") \
+                or find_quote(visible_text, "addolcitore", "adoucisseur", "Enthärter", "softener", "descalcificador")
+            if soft:
+                return "Ion Exchange Water Softening", soft
+        if re.search(r"ultrafiltra|(^|[/_-])uf($|[/_.-])", slug) or re.search(r"(?<![\w-])UF(?![\w-])", scoped_text[:200]) \
+                and not re.search(r"(?i)osmos", scoped_text[:200]):
+            bare_uf = re.search(r"(?<![\w-])UF(?![\w-])", scoped_text)
+            uf = find_quote(scoped_text, "ultrafiltrazione", "Ultrafiltration", "ultrafiltración") \
+                or find_quote(visible_text, "ultrafiltrazione", "Ultrafiltration", "ultrafiltración") \
+                or (bare_uf.group(0) if bare_uf else "")
+            if uf:
+                return "Ultrafiltration", uf
     quote = find_quote(
         scoped_text, "reverse osmosis", "umkehrosmose", "osmoseanlage", "RO membrane", "RO filtration"
     )

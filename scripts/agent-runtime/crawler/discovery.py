@@ -169,6 +169,8 @@ NON_PRODUCT_PATH_TERMS = (
     "glossar", "lexikon", "wissen", "ratgeber", "journal", "stories", "datenblatt", "datenblaetter",
     "datasheet", "referenzen", "referenz", "projekte", "projekt", "beratung", "infopaket", "kosten", "contributeur",
     "annuaire", "mentions", "legales", "tarifs", "tarif", "politique", "conditions", "cgv", "recrutement",
+    "assistenza", "azienda", "siamo", "chisiamo", "contatti", "contatto", "condizioni", "spedizioni",
+    "sommes", "contactez", "overons", "klantenservice", "garanzia", "lavora",
 )
 
 PRODUCT_HINT_TERMS = (
