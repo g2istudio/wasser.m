@@ -1189,3 +1189,11 @@ class WaveFixesTest(unittest.TestCase):
             html = f'<meta property="og:image" content="{og}">'
             self.assertEqual("", _primary_image({}, BeautifulSoup(html, "html.parser"), "https://x.example/p/a"), og)
         self.assertEqual("https://apic.fr/1234-large_default/zetes.jpg", _absolute_image("https://apic.fr/1234-cart_default/zetes.jpg", "https://apic.fr/p"))
+
+    def test_service_worlds_and_consumable_sections(self):
+        from crawler.candidate_worker import _looks_like_category, _looks_like_accessory
+        snap = lambda url, title: PageSnapshot(url=url, title=title, visible_text="")
+        for url in ("https://aquasafe.de/servicewelt", "https://aquasafe.de/einbauservice", "https://sws.swiss/das-system/",
+                    "https://aqua-service.ch/gewerbeimmobilien/"):
+            self.assertTrue(_looks_like_category(snap(url, "Seite")), url)
+        self.assertTrue(_looks_like_accessory(snap("https://traitementdeleau.fr/consommables-et-accessoires-adoucisseur/sel-25kg", "Sel 25 kg")))

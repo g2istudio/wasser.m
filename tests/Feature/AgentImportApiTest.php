@@ -119,6 +119,18 @@ class AgentImportApiTest extends TestCase
         $this->send([], 'claim-3', 'wrong', path: '/api/agent/jobs/claim')->assertUnauthorized();
     }
 
+    public function test_stalled_running_job_is_requeued_once(): void
+    {
+        $source = \App\Models\CrawlSource::create(['name' => 'Alb', 'kind' => 'domain', 'url' => 'https://alb.example', 'frequency_hours' => 24]);
+        $job = \App\Models\CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'running', 'started_at' => now()->subHours(2), 'command' => ['discover', '--brand', 'Alb']]);
+        $claimed = $this->send([], 'claim-stale-1', path: '/api/agent/jobs/claim')->assertOk()->json('job');
+        $this->assertSame($job->id, $claimed['id']);
+        $this->assertStringContainsString('requeued after a stalled run', (string) $job->fresh()->log);
+        \App\Models\CrawlJob::whereKey($job->id)->update(['started_at' => now()->subHours(3)]);
+        $this->send([], 'claim-stale-2', path: '/api/agent/jobs/claim')->assertOk();
+        $this->assertSame('failed', $job->fresh()->status);
+    }
+
     public function test_company_discovery_batches_contacts_filters_and_approval(): void
     {
         config(['wasser.discovery.batch_size' => 2, 'wasser.discovery.candidate_buffer' => 1]);

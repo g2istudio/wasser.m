@@ -15,6 +15,16 @@ class AgentJobController extends Controller
     {
         // One claim at a time: between reading the running sources and the commit a parallel worker
         // could otherwise take a second job of the same site.
+        // a job left "running" by a worker that died (connection reset, restart) goes back to the queue once,
+        // after the longest possible run (discover + process-pending + publish) plus a margin
+        $stale = (int) config('wasser.agent_stale_minutes', 75);
+        CrawlJob::where('status', 'running')->where('started_at', '<', now()->subMinutes($stale))->get()
+            ->each(function (CrawlJob $j) {
+                $retried = str_contains((string) $j->log, '[requeued after a stalled run]');
+                $j->update($retried
+                    ? ['status' => 'failed', 'finished_at' => now(), 'log' => trim($j->log."\nstalled twice, given up")]
+                    : ['status' => 'queued', 'started_at' => null, 'log' => trim($j->log."\n[requeued after a stalled run]")]);
+            });
         $job = \Illuminate\Support\Facades\Cache::lock('agent-jobs-claim', 15)->block(10, fn () => DB::transaction(function () {
             // Company searches (no source) go first so new candidates do not wait behind long brand crawls.
             // Then the companies of the running discovery batch, then routine re-crawls of known brands.

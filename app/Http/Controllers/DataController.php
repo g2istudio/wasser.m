@@ -75,8 +75,10 @@ class DataController extends Controller
         $pages = Page::where('in_sitemap', true)->with('pageable')->orderBy('path')->get();
         $paths = $pages->pluck('path')->flip();
         $extra = Product::published()->with('brand')->get()->reject(fn ($p) => isset($paths['products/'.$p->slug]));
+        $brands = \App\Models\Brand::public()->whereHas('products', fn ($q) => $q->published())->get()
+            ->reject(fn ($b) => isset($paths['brands/'.$b->slug]));
 
-        return response()->view('sitemap', compact('site', 'pages', 'extra'))
+        return response()->view('sitemap', compact('site', 'pages', 'extra', 'brands'))
             ->header('Content-Type', 'application/xml; charset=UTF-8');
     }
 }

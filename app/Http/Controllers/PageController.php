@@ -83,6 +83,15 @@ class PageController extends Controller
                 $product->status !== Product::STATUS_PUBLISHED ? $product : null);
         }
 
+        // Brands added by the discovery batches have no legacy page: rendered from the template
+        if (preg_match('#^brands/([a-z0-9-]+)$#', $path, $m)) {
+            $brand = \App\Models\Brand::public()->where('slug', $m[1])->firstOrFail();
+            $products = $brand->products()->published()->with('category')->orderBy('name')->get();
+            abort_if($products->isEmpty(), 404);
+
+            return response()->view('brands.show', ['brand' => $brand, 'products' => $products]);
+        }
+
         abort(404);
     }
 

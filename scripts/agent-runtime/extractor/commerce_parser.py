@@ -557,6 +557,10 @@ def extract_commerce_product(url: str, brand: str, model: str,
         title = document_title
     # Shop titles carry slogans after "|" or "–" ("riva Multi SLIM – Der Duschfilter für …"): keep the product part.
     title = unescape(unescape(title or ""))
+    if "%" in title:  # "Doulton%C2%AE …": an encoded name from the shop's data
+        from urllib.parse import unquote
+        title = unquote(title)
+    title = re.sub(r"[®™]", "", title).strip()
     # "- 1/2" IG / Ja / Ja": variant choices, never part of the name
     title = re.sub(r'\s+-\s+[^-]{0,40}\s/\s.*$', "", title).strip()
     # "– Schlauchanschlussset: Ja": a variant attribute, never part of the name

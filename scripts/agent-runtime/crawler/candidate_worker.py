@@ -108,7 +108,7 @@ def _looks_like_accessory(snapshot) -> bool:
     if re.match(r"\s*(einbau|installation|montage|wartung|service|inbetriebnahme|anfahrt)\b", title_now):
         return True
     # "/en/spare-parts-and-consumables/…", "/recambios/…": the shop files it under parts
-    if any(re.search(r"spare|consumable|recambio|repuesto|pecas|ricambi|ersatzteil|verbrauch|onderdel", part)
+    if any(re.search(r"spare|consumable|consommable|accessoires|recambio|repuesto|pecas|ricambi|ersatzteil|verbrauch|onderdel|bac-a-sel", part)
            for part in segments[:-1]):
         return True
     # cleaning wipes (riva)
@@ -127,7 +127,7 @@ def _looks_like_accessory(snapshot) -> bool:
             and not re.search(r"\b(mit|inkl|inklusive|with)\b", title_now):
         return True
     # spare parts named first ("Bypass", "Cabinet", "Portafiltro 10\"", "Wash Ball"), not "Adoucisseur … avec by-pass"
-    if re.match(r"\s*(membraan|membrane|membrana|voorfilter|nafilter|zout|entrada|by-?pass|cabinet|portafiltro|porta filtro|porte-?filtre|wash ?ball|vaso|bombola|cartuccia|"
+    if re.match(r"\s*(robinet|mitigeur|membraan|membrane|membrana|voorfilter|nafilter|zout|entrada|by-?pass|cabinet|portafiltro|porta filtro|porte-?filtre|wash ?ball|vaso|bombola|cartuccia|"
                 r"cartouche|valvola|vanne|tête de vanne|testata|resina|résine|resin|sale|sel|salt|tablet|pastiglie)\b",
                 title_now) and not SYSTEM_TITLE_WORDS.search(title_now.split(" ", 1)[-1] if " " in title_now else ""):
         return True
@@ -207,7 +207,9 @@ SERVICE_PAGE_SEGMENTS = {
 # section names that only count as the LAST segment ("/nuestros-productos/" is a section,
 # "/nuestros-productos/descalcificadores/descalcificador-x" and "/portfolio/home-water-connect/" are products)
 SECTION_LAST_SEGMENTS = {"servicios", "services", "nuestros-productos", "productos", "our-products", "prodotti", "produits",
-                         "produkte", "inicio", "home"}
+                         "produkte", "inicio", "home", "servicewelt", "installationsvideos", "wartungsvideos",
+                         "einbauservice", "das-system", "international", "gewerbeimmobilien", "projektloesung",
+                         "projektloesungen", "referenzen", "videos"}
 
 
 def _looks_like_service_page(snapshot) -> bool:

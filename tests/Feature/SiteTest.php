@@ -190,4 +190,16 @@ class SiteTest extends TestCase
         $this->artisan('wasser:outreach --plan')->assertSuccessful();
         $this->assertSame(1, \App\Models\OutreachMessage::where('kind', 'reminder')->count());
     }
+
+    public function test_brand_pages_for_discovered_brands(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Durlem', 'slug' => 'durlem', 'website' => 'https://durlem.example', 'country' => 'BE']);
+        \App\Models\Product::create(['slug' => 'durlem-vslim', 'brand_id' => $brand->id, 'brand_name' => 'Durlem', 'name' => 'VSlim 4+', 'status' => 'published']);
+        \App\Models\Product::create(['slug' => 'durlem-hidden', 'brand_id' => $brand->id, 'brand_name' => 'Durlem', 'name' => 'Hidden Part', 'status' => 'review']);
+        $this->get('/brands/durlem')->assertOk()->assertSee('VSlim 4+')->assertDontSee('Hidden Part')->assertSee('Offizielle Website');
+        $pending = \App\Models\Brand::create(['name' => 'Pending', 'slug' => 'pending', 'discovery_status' => 'pending']);
+        \App\Models\Product::create(['slug' => 'pending-x', 'brand_id' => $pending->id, 'brand_name' => 'Pending', 'name' => 'X', 'status' => 'published']);
+        $this->get('/brands/pending')->assertNotFound();
+        $this->get('/sitemap.xml')->assertOk()->assertSee('/brands/durlem');
+    }
 }

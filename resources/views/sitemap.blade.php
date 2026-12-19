@@ -20,6 +20,9 @@
 @foreach (\App\Models\Installer::published()->where('sample', false)->get() as $installer)
 <url><loc>{{ $site }}/professionals/{{ $installer->slug }}</loc><lastmod>{{ $installer->updated_at->toDateString() }}</lastmod></url>
 @endforeach
+@foreach ($brands ?? [] as $brand)
+<url><loc>{{ $site }}/brands/{{ $brand->slug }}</loc></url>
+@endforeach
 @foreach ($extra as $product)
 <url><loc>{{ $site }}/products/{{ $product->slug }}</loc><lastmod>{{ $product->updated_at->toDateString() }}</lastmod></url>
 @endforeach
