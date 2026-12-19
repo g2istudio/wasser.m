@@ -372,8 +372,12 @@ class CompanyDiscovery
             return true;
         }
         $last = $crawlJobs->where('status', 'done')->sortByDesc('id')->first();
+        // the job limit counts the current round only: jobs since the latest discover (a reopened company
+        // with nine old jobs still gets its full round)
+        $since = (int) $crawlJobs->filter(fn ($j) => ($j->command[0] ?? null) === 'discover')->max('id');
+        $round = $crawlJobs->filter(fn ($j) => $j->id >= $since)->count();
         if ($last && (int) (($last->stats ?? [])['remaining'] ?? 0) <= 0
-            && $crawlJobs->count() < config('wasser.discovery.max_jobs_per_company')) {
+            && $round < config('wasser.discovery.max_jobs_per_company')) {
             // the queue is done but discovery left pages out (more than --max-products): discover the next ones
             $discover = $crawlJobs->filter(fn ($j) => ($j->command[0] ?? null) === 'discover' && $j->status === 'done')->sortByDesc('id')->first();
             if ($discover && (int) (($discover->stats ?? [])['left'] ?? 0) > 0
@@ -384,7 +388,7 @@ class CompanyDiscovery
             }
         }
         if (! $last || (int) (($last->stats ?? [])['remaining'] ?? 0) <= 0
-            || $crawlJobs->count() >= config('wasser.discovery.max_jobs_per_company')) {
+            || $round >= config('wasser.discovery.max_jobs_per_company')) {
             return false;
         }
         CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued',
