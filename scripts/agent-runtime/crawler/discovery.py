@@ -214,16 +214,25 @@ LANG_PREFIX = re.compile(r"^/([a-z]{2}(?:[-_][a-z]{2})?)(?=/)", re.I)
 LANGS = {"de", "en", "fr", "it", "es", "nl", "pt", "pl", "cs", "sk", "hu", "da", "sv", "fi", "no", "ro", "el", "ca", "eu"}
 
 
-def one_language(urls) -> list[str]:
+def language_of(url: str) -> str:
+    match = LANG_PREFIX.match(urlparse(url).path)
+    return match.group(1).lower().replace("_", "-") if match and match.group(1)[:2].lower() in LANGS else ""
+
+
+def one_language(urls, prefer: list[str] | None = None) -> list[str]:
     """A shop in several languages (/en/…, /pt-pt/…, /es/…) gives every product once per language: keep one.
     Pages without a language prefix (the shop's default language) win; else German, English, then the largest group."""
     groups: dict[str, list[str]] = {}
     for url in urls:
-        match = LANG_PREFIX.match(urlparse(url).path)
-        lang = match.group(1).lower().replace("_", "-") if match and match.group(1)[:2].lower() in LANGS else ""
-        groups.setdefault(lang, []).append(url)
+        groups.setdefault(language_of(url), []).append(url)
     if len(groups) <= 1:
         return list(urls)
+    # the languages of the company's cards already on the site win (Bbagua /en/, /pt-pt/): another language
+    # would give the same models a second time under other names
+    chosen = [lang for lang in (prefer or []) if lang in groups]
+    if chosen:
+        keep_set = {url for lang in chosen for url in groups[lang]}
+        return [url for url in urls if url in keep_set]
     if groups.get("") and len(groups[""]) >= 3:
         keep = ""
     else:

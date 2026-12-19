@@ -441,6 +441,10 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
     value = re.sub(r"[®™©]", "", value).strip()
     value = re.sub(r"(?i)\bc2ae\b|\be284a2\b", "", value).strip()
     # "Libertos à Osmoseur Fontaine 75GPD Mobile": what follows "à/pour/for" describes the product
+    # "Ceramic Pilot 2.5. Descalcificador": the class word after the version is not the model
+    value = re.sub(r"(\d)\.\s+[\wÀ-ÿ\s]+$", lambda m: m.group(1) if all(
+        w in GENERIC_MODEL_WORDS or w in {"descalcificador", "descalcificadores", "osmosis", "inversa", "domestico", "doméstico"}
+        for w in re.findall(r"[\wÀ-ÿ]+", m.group(0)[2:].casefold())) else m.group(0), value)
     split = re.match(r"^(.{3,}?)\s+(?:à|pour)\s+(.+)$", value)
     # only a name before "à" ("Libertos à eau osmosée"); never a class word ("Filtre à eau Pure 200") and never
     # when the rest carries a number or a name ("Osmoseur 700 GPD à débit direct" stays whole)
@@ -604,6 +608,20 @@ def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
                          unescape(re.sub(r"<[^>]+>", " ", h1.group(1))) if h1 else "")
         if code:
             model = code.group(0)  # WilTec article 50801 -> H1 "SOFT-C1", "NW-RO50-NP35"
+    code_in_model = re.search(r"\b([A-Z][a-z]{2,}-\d{1,3})\b", model or "")
+    if code_in_model:
+        rest = re.findall(r"[\wÀ-ÿ]+", (model or "").replace(code_in_model.group(1), " ").casefold())
+        brand_words = set(re.findall(r"[\wÀ-ÿ]+", (brand or "").casefold()))
+        if all(w in GENERIC_MODEL_WORDS or w in brand_words or w in {"descalcificador", "descalcificadores"} for w in rest):
+            model = code_in_model.group(1)  # "Descalcificador Osiris-1 Bbagua" -> "Osiris-1"
+    if not model:
+        # "Descalcificador … Osiris-1 Bbagua", ".../...-osiris-1-bbagua": a name-number code
+        tail = re.search(r"\b([A-Z][a-z]{2,}-\d{1,3})\b", (snapshot.title or "").split("|", 1)[0])
+        slug_code = re.search(r"(?:^|-)([a-z]{3,}-\d{1,3})(?:-|$)", "-".join(_slug_tokens(snapshot.url)))
+        if tail:
+            model = tail.group(1)
+        elif slug_code and slug_code.group(1).split("-")[0] not in GENERIC_MODEL_WORDS:
+            model = slug_code.group(1).capitalize()
     if not model:
         model = _model_from_slug(snapshot.url, brand)  # "adoucisseur-apic-zetes-22l" -> "Zetes 22L"
     elif not re.search(r"\d", model):

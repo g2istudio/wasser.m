@@ -1065,3 +1065,19 @@ class SitemapDiscoveryFixesTest(unittest.TestCase):
         found = self._run(files, "https://eurofontanilla.es/")
         self.assertIn("https://www.eurofontanilla.es/descalcificadores/descalcificador-compacto-lizer", found)
         self.assertNotIn("https://www.eurofontanilla.es/contacto", found)
+
+
+class BbaguaLanguageTest(unittest.TestCase):
+    def test_published_language_wins_and_models_cleaned(self):
+        from crawler.discovery import one_language
+        from crawler.candidate_worker import clean_model
+        urls = ["https://bbagua.com/tienda/a", "https://bbagua.com/tienda/b", "https://bbagua.com/tienda/c",
+                "https://bbagua.com/en/shop/a", "https://bbagua.com/pt-pt/loja/b"]
+        self.assertEqual(urls[3:], one_language(urls, ["en", "pt-pt"]))
+        self.assertEqual(urls[:3], one_language(urls))
+        self.assertEqual("Ceramic Pilot 2.5", clean_model("Ceramic Pilot 2.5. Descalcificador", "Bbagua"))
+
+    def test_osiris_code_from_title_or_address(self):
+        from crawler.candidate_worker import resolve_identity
+        snap = PageSnapshot(url="https://bbagua.com/tienda/descalcificador-osiris-1-bbagua", title="Descalcificador Osiris-1 Bbagua", visible_text="")
+        self.assertEqual("Osiris-1", resolve_identity(snap, {"bbagua.com": {"brand": "Bbagua", "domain": "bbagua.com", "evidence_url": "https://bbagua.com/"}})[1])

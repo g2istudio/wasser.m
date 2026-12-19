@@ -202,8 +202,15 @@ async def discover_products(repository, meter, args) -> dict:
             if not host.endswith("." + root_host) and _name_token(host) == _name_token(root_host) \
                     and add_official_alias(host, args.brand, root):
                 accepted_hosts.add(host)
-        from crawler.discovery import one_language
-        found = [u for u in one_language(prioritize_urls(found))
+        from crawler.discovery import language_of, one_language
+        try:
+            from crawler.catalog_guard import load_site_catalog
+            published = [str(p.get("source") or p.get("source_url") or "") for p in load_site_catalog()]
+            prefer = sorted({language_of(u) for u in published
+                             if urlsplit(u).netloc.lower().removeprefix("www.") in accepted_hosts})
+        except Exception:
+            prefer = []
+        found = [u for u in one_language(prioritize_urls(found), prefer)
                  if any(urlsplit(u).netloc.lower().removeprefix("www.").endswith(h) for h in accepted_hosts)]
         accepted_for_root = []
         remaining = max(0, args.max_products - len(products))
