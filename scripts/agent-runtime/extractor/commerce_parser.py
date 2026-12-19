@@ -492,6 +492,9 @@ def extract_commerce_product(url: str, brand: str, model: str,
     if tail and len(head) >= 3 and (model_in_head and " | " in title or slogan and (
             not model or model_in_head or model.casefold() not in title.casefold())):
         title = head
+    # a slogan as headline ("Leistungsstark, flexibel. Wasseraufbereitung … mit den ASANA® Mobi-Connect-Anlagen")
+    if model and len(title.split()) > 8:
+        title = f"{brand} {model}".strip() if brand else model
     # the page name is the site's name ("TRINK K LAR - OSMOSE Wasserfilter"): brand + model says more
     if model and model.casefold() not in title.casefold() and _alnum_key(model) not in _alnum_key(title):
         title = f"{brand} {model}".strip() if brand else model

@@ -281,4 +281,15 @@ class AgentImportApiTest extends TestCase
         $this->assertSame(['krusta-wasserfilter.de' => 'existing', 'newco-shop.example' => 'existing', 'newco.example' => 'candidate'],
             \App\Models\CompanyCandidate::orderBy('domain')->pluck('status', 'domain')->all());
     }
+
+    public function test_twin_candidates_are_not_both_started(): void
+    {
+        $batch = \App\Models\DiscoveryBatch::create(['number' => 1]);
+        $a = \App\Models\CompanyCandidate::create(['domain' => 'apic.example', 'name' => 'APIC', 'status' => 'candidate']);
+        $b = \App\Models\CompanyCandidate::create(['domain' => 'apic-shop.example', 'name' => 'Apic GmbH', 'status' => 'candidate']);
+        $service = app(\App\Services\CompanyDiscovery::class);
+        $this->assertTrue($service->start($batch, $a));
+        $this->assertFalse($service->start($batch, $b));
+        $this->assertSame('existing', $b->fresh()->status);
+    }
 }

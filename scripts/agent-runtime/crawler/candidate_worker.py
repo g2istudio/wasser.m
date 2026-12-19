@@ -44,7 +44,7 @@ ACCESSORY_TITLE_URL_TERMS = (
     "additional year",
     "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
     "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset",
-    "tankreiniger", "reiniger", "filterelement", "filter element", "filtereinsatz", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
+    "tankreiniger", "reiniger", "testomat", "messgerät", "testgerät", "teststreifen", "trinkflasche", "flasche", "bottle", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
     "wechselpad", "wartungs set", "wartungsset", "austauschaktion", "anschluss set für", "anschlussset für", "travel anschluss", "wasserwirbler", "wirbler", "verwirbler", "reinigungsmittel", "aquastop", "wasserstop", "leckage", "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
 )
@@ -65,7 +65,10 @@ def _looks_like_accessory(snapshot) -> bool:
         return True
     # a hose on its own is an accessory; "Trinkwasserfilter … mit Schlauchanschluss" is a system
     title = (snapshot.title or "").casefold().replace("-", " ")
-    bare_title = re.sub(r"\s+[-–|].*$", "", (snapshot.title or "")).casefold().strip()
+    raw_title = (snapshot.title or "").casefold()
+    if re.search(r"(?<![\w-])(kombi|ersatz|aktivkohle|sediment|kalkschutz)?-?(filterelement|filter-element|filtereinsatz|filter element)\b", raw_title):
+        return True  # a replacement element, judged by the title only (alb ".../trinkwasserfilter-element-nano" is a system)
+    bare_title = re.sub(r"\s*\([^)]*\)", "", re.sub(r"\s+[-–|].*$", "", (snapshot.title or ""))).casefold().strip()
     if re.search(r"(gehäuse|gehaeuse|housing)$", bare_title) and not re.search(r"\bmit\b", bare_title):
         return True  # an empty filter housing ("Doppel-Wasserfilter-Gehäuse")
     included = re.search(r"\bmit\s+[\w ]{0,20}?(schlauch|anschluss|kupplung)", f"{title} {text}")
@@ -208,6 +211,8 @@ GENERIC_MODEL_WORDS = {
     "duschfilter", "dusche", "shower", "wohnmobil", "camping", "caravan", "boot", "zubehör", "accessories", "kalkfilter",
     "wasserfilter", "wohnwagen", "reise", "travel", "outdoor", "dosierung", "dosieranlage", "dosiertechnik",
     "filtertechnik", "wassertechnik", "produkte", "sortiment", "kategorie", "übersicht", "zubehoer",
+    "wasseraufbereitung", "patronenentsalzung", "entsalzung", "schweiz", "österreich", "industrie", "pharma",
+    "dienstleistung", "dienstleistungen", "service", "lösungen", "loesungen", "solutions",
 }
 NAVIGATION_WORDS = {
     "start", "startseite", "home", "homepage", "partner", "shop", "produkte", "products", "product", "kontakt",
@@ -278,6 +283,7 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
         return code.group(1)
     value = re.sub(r"\s+", " ", value).strip(" -–|,")
     value = re.sub(r"(?i)(^|\s)\.(eu|de|com|at|ch|net|org|shop)\b", " ", value).strip()  # "Evodrop .eu"
+    value = re.sub(r"(?<=\d)\s+(EU|UK|US|INT|DE)$", "", value)  # regional variant of one model ("Osmo Pro 100 EU")
 
     if snapshot is not None and value and " " not in value and not re.search(r"\d", value):
         value = _extend_family_word(value, brand, snapshot)
@@ -324,16 +330,26 @@ def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
     return brand, model
 
 
-def _language_alternates(snapshot) -> list[str]:
+def _language_alternates(snapshot, with_lang: bool = False) -> list:
     """hreflang links: /umkehrosmose/fatro-a200 and /en/reverse-osmosis/fatro-a200 are one product."""
     raw = snapshot.raw_content or ""
-    urls = []
+    found = []
     for tag in re.findall(r"<link\b[^>]*>", raw, re.I):
         if re.search(r'rel=["\']alternate["\']', tag, re.I) and re.search(r"hreflang=", tag, re.I):
             href = re.search(r'href=["\']([^"\']+)', tag, re.I)
-            if href and not re.search(r'hreflang=["\']x-default', tag, re.I):
-                urls.append(unescape(href.group(1)))
-    return urls
+            lang = re.search(r'hreflang=["\']([^"\']+)', tag, re.I)
+            if href and lang and lang.group(1).casefold() != "x-default":
+                found.append((lang.group(1).casefold(), unescape(href.group(1))))
+    return found if with_lang else [url for _, url in found]
+
+
+def _page_language(snapshot) -> str:
+    match = re.search(r'<html\b[^>]*\blang=["\']([a-zA-Z-]+)', snapshot.raw_content or "", re.I)
+    if match:
+        return match.group(1).casefold()
+    path = re.sub(r"https?://[^/]+", "", snapshot.url)
+    match = re.match(r"/([a-z]{2})(/|$)", path)
+    return match.group(1) if match else ""
 
 
 def preflight_url(
@@ -348,6 +364,11 @@ def preflight_url(
             repository.update_queue_status(url, "SKIPPED", detail)
             return CandidateResult(url, "SKIPPED", None, None, detail)
 
+        path_only = re.sub(r"https?://[^/]+", "", url).split("?")[0].strip("/")
+        if not path_only or re.fullmatch(r"[a-z]{2}(-[a-z]{2})?", path_only):
+            detail = "Home page, not a product"
+            repository.update_queue_status(url, "SKIPPED", detail)
+            return CandidateResult(url, "SKIPPED", None, None, detail)
         snapshot = collect_page_http(url)
         if _looks_like_article(snapshot):
             detail = "Article, blog post or glossary entry, not a product"
@@ -389,12 +410,21 @@ def preflight_url(
             repository.update_queue_status(url, "SKIPPED", detail)
             return CandidateResult(url, "SKIPPED", brand, model, detail)
 
-        for alternate in _language_alternates(snapshot):
+        own_lang = _page_language(snapshot)
+        for lang, alternate in _language_alternates(snapshot, with_lang=True):
             if alternate.rstrip("/") == snapshot.url.rstrip("/"):
                 continue
             used = find_site_product_by_url(alternate)
-            if used is not None or repository.queue_status(alternate) in {"SAVED", "PUBLISHED", "EXTRACTING"}:
+            status = repository.queue_status(alternate)
+            if used is not None or status in {"SAVED", "PUBLISHED", "EXTRACTING"}:
                 detail = f"Language version of an already processed page: {alternate}"
+                repository.update_queue_status(url, "SKIPPED", detail)
+                return CandidateResult(url, "SKIPPED", brand, model, detail)
+            # of a pair still waiting, the German page is taken (German-language catalogue)
+            if lang.startswith("de") and not own_lang.startswith("de") and status in {"QUEUED", "IDENTIFIED", None}:
+                if status is None:
+                    repository.enqueue_urls([alternate], snapshot.url)
+                detail = f"Other language version; German page preferred: {alternate}"
                 repository.update_queue_status(url, "SKIPPED", detail)
                 return CandidateResult(url, "SKIPPED", brand, model, detail)
 

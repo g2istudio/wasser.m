@@ -198,6 +198,18 @@ class CompanyDiscovery
 
                 return false;
             }
+            // the same company already crawled or on the site under another domain (APIC / Apic)
+            $key = self::nameKey($candidate->name);
+            if ($key) {
+                $twin = CompanyCandidate::where('id', '!=', $candidate->id)->whereIn('status', ['crawling', 'ready', 'approved'])->get()
+                    ->first(fn ($c) => self::nameKey($c->name) === $key);
+                $twinBrand = $brand ? null : Brand::whereNull('discovery_status')->get()->first(fn ($b) => self::nameKey($b->name) === $key && $b->products()->published()->exists());
+                if ($twin || $twinBrand) {
+                    $candidate->update(['status' => 'existing', 'reason' => 'Same company as '.($twin?->domain ?? $twinBrand->name)]);
+
+                    return false;
+                }
+            }
             $brand ??= Brand::create(['slug' => $slug, 'name' => $candidate->name, 'extra' => ['created_by' => 'discovery']]);
             $brand->update([
                 'website' => $brand->website ?: $candidate->url(),

@@ -582,3 +582,16 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         for title in ("Kombifilter-Element 10 Zoll", "Doppel-Wasserfilter-Gehäuse - 1/2\" IG / Ja / Ja"):
             self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://wm.example/p", title=title, visible_text="")), title)
         self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://riva.example/p", title="rivaALVA Life EM mit EM-Keramik & Edelstahlgehäuse", visible_text="")))
+
+    def test_review_round_two(self):
+        from crawler.candidate_worker import _looks_like_accessory, clean_model, _page_language
+        self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://alb.example/products/trinkwasserfilter-element-nano",
+                                                            title="Untertisch Nano", visible_text="")))
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://wm.example/p", title="Doppel-Wasserfilter-Gehäuse (Größe M)", visible_text="")))
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://frei.example/testomat-evo-th", title="Testomat EVO TH", visible_text="")))
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://aquaphor.example/city-cool", title="Aquaphor City Cool 0.6L Flasche", visible_text="")))
+        self.assertEqual("Osmo Pro 100", clean_model("Osmo Pro 100 EU", "Aquaphor"))
+        from crawler.candidate_worker import _is_navigation_word
+        self.assertTrue(_is_navigation_word("Wasseraufbereitung Schweiz"))
+        self.assertTrue(_is_navigation_word("Patronenentsalzung"))
+        self.assertEqual("en", _page_language(PageSnapshot(url="https://frei.example/en/x", title="", visible_text="")))
