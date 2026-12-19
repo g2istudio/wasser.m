@@ -59,7 +59,26 @@ def classify_technology(
         quote = find_quote(visible_text, *terms)
         if quote:
             return value, quote
+
+    # Generic technologies from the product's own title/description first, then the page text.
+    for text in (scoped_text, visible_text):
+        for value, terms in KEYWORD_TECHNOLOGIES:
+            quote = find_quote(text, *terms)
+            if quote and (text is scoped_text or quote in visible_text):
+                return value, quote
     return None
+
+
+KEYWORD_TECHNOLOGIES = (
+    ("Ion Exchange Water Softening", ("Enthärtungsanlage", "Wasserenthärter", "Enthärter", "Ionenaustausch",
+                                      "water softener", "ion exchange", "adoucisseur", "addolcitore", "descalcificador")),
+    ("Ultrafiltration", ("Ultrafiltration", "Hohlfasermembran", "hollow fiber", "hollow fibre")),
+    ("UV Disinfection", ("UV-Entkeimung", "UV-C", "UV-Desinfektion", "UV disinfection", "UV steriliz")),
+    ("Activated Carbon Filtration", ("Aktivkohleblock", "Aktivkohle", "Kohleblock", "activated carbon", "carbon block",
+                                     "charbon actif", "carbone attivo", "carbón activado")),
+    ("Water Filtration", ("Trinkwasserfilter", "Wasserfilter", "Filtersystem", "water filter", "filtration system",
+                          "filtre à eau", "filtro acqua", "filtro de agua", "waterfilter")),
+)
 
 
 def classify_installation(

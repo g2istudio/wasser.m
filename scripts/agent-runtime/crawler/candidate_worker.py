@@ -41,6 +41,9 @@ ACCESSORY_TITLE_URL_TERMS = (
     "ersatzfilter",
     "weiteres jahr",
     "additional year",
+    "schlauch", "hose", "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
+    "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset", "anschlussset",
+    "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
 )
 
 
@@ -164,6 +167,13 @@ def _canonical_official_brand(url: str, extracted: str | None, registry: dict[st
 
 
 
+COMPANY_WORDS = {"gmbh", "made", "ag", "kg", "ltd", "inc", "co", "germany", "deutschland", "original", "eu", "de"}
+GENERIC_MODEL_WORDS = {
+    "trinkwasserfilter", "wasserfilter", "untertisch", "auftisch", "untertischfilter", "filter", "system", "anlage",
+    "osmoseanlage", "umkehrosmoseanlage", "umkehrosmose", "osmose", "water", "filtration", "drinking", "under", "sink",
+    "countertop", "reverse", "osmosis", "softener", "enthärtungsanlage", "wasserenthärter", "aktivkohle", "kohle",
+    "für", "mit", "and", "und", "the", "for", "küche", "kitchen", "set", "komplett", "komplettset", "trinkwasser",
+}
 NAVIGATION_WORDS = {
     "start", "startseite", "home", "homepage", "partner", "shop", "produkte", "products", "product", "kontakt",
     "contact", "about", "service", "news", "blog", "menu", "menü", "account", "login", "anmelden", "suche", "search",
@@ -179,7 +189,11 @@ def _is_navigation_word(value: str | None) -> bool:
     if not value:
         return False
     v = value.strip()
-    return v.casefold() in NAVIGATION_WORDS or bool(SPEC_TOKEN.match(v))
+    if v.casefold() in NAVIGATION_WORDS or v.casefold() in COMPANY_WORDS or SPEC_TOKEN.match(v):
+        return True
+    words = re.findall(r"[\wäöüß]+", v.casefold())
+    # only category words ("Trinkwasserfilter Untertisch"): not a model, would merge different products
+    return bool(words) and all(w in GENERIC_MODEL_WORDS for w in words)
 
 
 def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | None:
@@ -187,11 +201,14 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
     and a lone family word ("InterFlo") extended by the product name ("InterFlo QuadPro SST")."""
     if not model:
         return model
-    value = re.sub(r"[®™©]", "", model).strip()
+    from urllib.parse import unquote
+    value = re.sub(r"[®™©]", "", unquote(model)).strip()
+    value = re.sub(r"(?i)\bc2ae\b|\be284a2\b", "", value).strip()
     value = re.sub(r"(?i)^the\s+", "", value)
     if brand:
         for _ in range(2):
             value = re.sub(rf"(?i)^{re.escape(brand)}\s*", "", value).strip()
+    value = re.sub(r"(?i)^(gmbh|ag|kg|ltd|inc|made in \w+)\b[\s,.-]*", "", value).strip()
     code = re.search(r"\(([A-Z0-9][A-Z0-9./-]{2,24})\)", value)
     if code and re.search(r"\d|-", code.group(1)):
         return code.group(1)

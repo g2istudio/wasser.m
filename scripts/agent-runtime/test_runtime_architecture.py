@@ -282,3 +282,29 @@ class CliBudgetArgsTest(unittest.TestCase):
             args = parser.parse_args(argv)
             self.assertTrue(hasattr(args, "max_brave_queries"))
             wasser_agent.budgets_from_args(args)
+
+
+class Batch1FixesTest(unittest.TestCase):
+    def test_company_and_category_words_are_not_models(self):
+        from crawler.candidate_worker import _is_navigation_word, clean_model
+        for bad in ("GmbH", "MADE", "Trinkwasserfilter Untertisch", "Untertisch Wasserfilter"):
+            self.assertTrue(_is_navigation_word(bad), bad)
+        self.assertFalse(_is_navigation_word("Untertisch Active"))
+        self.assertEqual("V8 Pro", clean_model("V8%C2%AE Pro", "Viomi"))
+        self.assertEqual("Active 3", clean_model("GmbH Active 3", "Alb Filter"))
+
+    def test_generic_technology_and_weight_in_grams(self):
+        from extractor.category_rules import classify_technology
+        from extractor.commerce_parser import _find_quote, _lookup, _set_weight
+        tech = classify_technology("https://alb.example/p/active", "Alb Filter Active Untertisch Aktivkohleblock",
+                                   "Aktivkohleblock filtert Chlor", "", {}, find_quote=_find_quote, lookup=_lookup)
+        self.assertEqual("Activated Carbon Filtration", tech[0])
+        class Target: weight_kg = None
+        t = Target()
+        _set_weight(t, ("400 g", "Gewicht: 400 g"), "https://alb.example/p")
+        self.assertAlmostEqual(0.4, float(t.weight_kg.value))
+
+    def test_hoses_and_vouchers_are_accessories(self):
+        from crawler.candidate_worker import _looks_like_accessory
+        for title in ("AQUASAFE Ablaufschlauch 2 m", "Geschenkgutschein 50 €"):
+            self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x/p", title=title, visible_text="")), title)

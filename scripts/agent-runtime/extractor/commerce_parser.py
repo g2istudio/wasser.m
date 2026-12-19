@@ -419,6 +419,19 @@ def _set_number(target, attr: str, item: tuple[str, str] | None, url: str, unit:
         setattr(target, attr, _evidence(_number(item[0]), item[1], url, unit))
 
 
+def _set_weight(target, item: tuple[str, str] | None, url: str) -> None:
+    """Weight in kg; values given in grams ("400 g") are converted."""
+    if not item or _number(item[0]) is None:
+        return
+    value = _number(item[0])
+    raw = str(item[0]).casefold()
+    if re.search(r"\d\s*(g|gr|gramm|grams?)\b", raw) and not re.search(r"\bkg\b", raw):
+        value = round(float(value) / 1000, 3)
+    elif re.search(r"\b(lb|lbs|pounds?)\b", raw):
+        value = round(float(value) * 0.4536, 2)
+    setattr(target, "weight_kg", _evidence(value, item[1], url, "kg"))
+
+
 def extract_commerce_product(url: str, brand: str, model: str,
                              snapshot: PageSnapshot | None = None,
                              request_hook=None, document_hook=None) -> tuple[WaterFilterProduct, PageSnapshot, str]:
@@ -616,7 +629,7 @@ def extract_commerce_product(url: str, brand: str, model: str,
     if dimensions:
         normalized_dimensions = re.sub(r"(?<=\d)\s*[^\w\s.,]\s*(?=\d)", " × ", dimensions[0])
         product.physical.dimensions_raw = _evidence(normalized_dimensions, dimensions[1], dimensions_source)
-    _set_number(product.physical, "weight_kg", _lookup(specs, "net weight", "weight", "gewicht netto", "gewicht"), source, "kg")
+    _set_weight(product.physical, _lookup(specs, "net weight", "weight", "gewicht netto", "gewicht"), source)
     _set_boolean(product.water_output, "remineralization", _lookup(specs, "remineralization", "remineralisierung"), source)
     if product.water_output.remineralization.value is None:
         remineralization_quote = _find_quote(

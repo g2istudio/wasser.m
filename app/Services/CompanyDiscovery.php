@@ -227,6 +227,9 @@ class CompanyDiscovery
         if ($jobs->isEmpty() || $jobs->contains(fn ($j) => in_array($j->status, ['queued', 'running'], true))) {
             return 'crawling';
         }
+        if ($this->continueCrawl($company)) {
+            return 'crawling'; // pages left: never close a company with an unfinished queue
+        }
         $this->refreshCounts($company);
         $company->refresh();
         $status = $company->products_count > 0 ? 'ready' : 'empty';
@@ -270,13 +273,31 @@ class CompanyDiscovery
 
         // Keep crawling a discovery company until its queue is empty.
         $company = CompanyCandidate::where('crawl_source_id', $source->id)->where('status', 'crawling')->first();
-        if ($company && in_array($command[0] ?? null, ['discover', 'process-pending'], true) && $job->status === 'done'
-            && (int) ($stats['remaining'] ?? 0) > 0
-            && $source->jobs()->count() < config('wasser.discovery.max_jobs_per_company')
-            && ! $source->jobs()->whereIn('status', ['queued', 'running'])->exists()) {
-            CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued',
-                'command' => ['process-pending', '--domain', $source->url, '--limit', '10']]);
+        if ($company && in_array($command[0] ?? null, ['discover', 'process-pending'], true) && $job->status === 'done') {
+            $this->continueCrawl($company);
         }
+    }
+
+    /** Queue the next process-pending run while pages are left. A queued contacts job does not count. */
+    public function continueCrawl(CompanyCandidate $company): bool
+    {
+        $source = $company->source;
+        if (! $source) {
+            return false;
+        }
+        $crawlJobs = $source->jobs()->get()->filter(fn ($j) => in_array($j->command[0] ?? null, ['discover', 'process-pending'], true));
+        if ($crawlJobs->contains(fn ($j) => in_array($j->status, ['queued', 'running'], true))) {
+            return true;
+        }
+        $last = $crawlJobs->where('status', 'done')->sortByDesc('id')->first();
+        if (! $last || (int) (($last->stats ?? [])['remaining'] ?? 0) <= 0
+            || $crawlJobs->count() >= config('wasser.discovery.max_jobs_per_company')) {
+            return false;
+        }
+        CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued',
+            'command' => ['process-pending', '--domain', $source->url, '--limit', '10']]);
+
+        return true;
     }
 
     public function saveContacts(int $brandId, array $contacts): int
@@ -340,6 +361,24 @@ class CompanyDiscovery
         $company->update(['status' => 'approved']);
 
         return $n;
+    }
+
+    /** Crawl a company again (e.g. after an agent fix). */
+    public function reopen(CompanyCandidate $company): void
+    {
+        $source = $company->source;
+        if (! $source) {
+            return;
+        }
+        $company->update(['status' => 'crawling']);
+        $source->update(['active' => true]);
+        CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued', 'command' => $source->command()]);
+        if (! BrandContact::where('brand_id', $company->brand_id)->exists()) {
+            CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued', 'command' => ['contacts', '--domain', $source->url]]);
+        }
+        if ($company->batch && $company->batch->status === 'ready') {
+            $company->batch->update(['status' => 'crawling', 'ready_at' => null]);
+        }
     }
 
     public function declineCompany(CompanyCandidate $company): void

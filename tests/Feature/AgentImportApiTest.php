@@ -234,4 +234,24 @@ class AgentImportApiTest extends TestCase
         $batchJob = \App\Models\CrawlJob::create(['crawl_source_id' => $new->id, 'status' => 'queued', 'command' => ['discover', '--brand', 'New']]);
         $this->assertSame($batchJob->id, $this->send([], 'p1', path: '/api/agent/jobs/claim')->json('job.id'));
     }
+
+    public function test_crawl_continues_while_contacts_job_waits_and_company_is_not_closed_early(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Alb', 'slug' => 'alb', 'website' => 'https://alb.example', 'discovery_status' => 'pending']);
+        $source = \App\Models\CrawlSource::create(['brand_id' => $brand->id, 'name' => 'Alb', 'kind' => 'domain', 'url' => 'https://alb.example']);
+        $batch = \App\Models\DiscoveryBatch::create(['number' => 1]);
+        $company = \App\Models\CompanyCandidate::create(['domain' => 'alb.example', 'name' => 'Alb', 'status' => 'crawling',
+            'discovery_batch_id' => $batch->id, 'brand_id' => $brand->id, 'crawl_source_id' => $source->id]);
+        $discover = \App\Models\CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'running', 'command' => ['discover', '--brand', 'Alb']]);
+        \App\Models\CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued', 'command' => ['contacts', '--domain', 'https://alb.example']]);
+
+        $this->send(['status' => 'done', 'stats' => ['remaining' => 14]], 'a1', path: '/api/agent/jobs/'.$discover->id.'/report')->assertOk();
+        $this->assertSame(1, \App\Models\CrawlJob::where('crawl_source_id', $source->id)->where('status', 'queued')
+            ->get()->filter(fn ($j) => $j->command[0] === 'process-pending')->count());
+
+        // even if every job is finished, a company with pages left is continued, not closed
+        \App\Models\CrawlJob::where('crawl_source_id', $source->id)->update(['status' => 'done']);
+        \App\Models\CrawlJob::where('crawl_source_id', $source->id)->orderByDesc('id')->first()->update(['stats' => ['remaining' => 4], 'command' => ['process-pending', '--domain', 'https://alb.example']]);
+        $this->assertSame('crawling', app(\App\Services\CompanyDiscovery::class)->progress($company->fresh()));
+    }
 }
