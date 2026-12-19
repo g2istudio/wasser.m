@@ -183,3 +183,21 @@ class SiteSourceUrlGuardTest(unittest.TestCase):
         a = {"price": {"value": 5, "checked_at": "2026-01-01"}}
         self.assertEqual(content_hash(a), content_hash({"price": {"value": 5, "checked_at": "2026-02-01"}}))
         self.assertNotEqual(content_hash(a), content_hash({"price": {"value": 6, "checked_at": "2026-01-01"}}))
+
+
+class DiscoveryPriorityTest(unittest.TestCase):
+    def test_unknown_slugs_are_kept_and_junk_is_dropped_before_limiting(self):
+        from crawler.discovery import prioritize_urls
+        urls = ["https://carbonit.com/a-wasserhahn", "https://philips.de/product/760061", "https://x.de/datenschutz",
+                "https://aquaphor.com/app.apk", "https://x.de/umkehrosmoseanlage-pro", "https://x.de/wasserfilter-duo"]
+        self.assertEqual(["https://x.de/umkehrosmoseanlage-pro", "https://x.de/wasserfilter-duo",
+                          "https://philips.de/product/760061"], prioritize_urls(urls))
+
+    def test_brand_scoped_queue_includes_sister_domains(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repository = ProductRepository(Path(tmp) / "agent.db")
+            repository.enqueue_urls(["https://water.viomi.com/p/1", "https://www.viomi.com/p/2",
+                                     "https://walutec-germany.de/p/3", "https://other.com/viomi-review"], "seed")
+            self.assertEqual(["https://water.viomi.com/p/1", "https://www.viomi.com/p/2"],
+                             repository.queued_urls(domain="https://www.viomi.com"))
+            self.assertEqual(["https://walutec-germany.de/p/3"], repository.queued_urls(domain="walutec.de"))

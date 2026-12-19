@@ -675,19 +675,32 @@ class ProductRepository:
         return self.enqueue_urls(sorted(canonical), source_url)
 
     def queued_urls(self, limit: int = 100, domain: str | None = None) -> list[str]:
+        """QUEUED URLs; with a domain, every host of that brand (sub-domains and sister domains
+        such as water.viomi.com or walutec-germany.de for viomi.com / walutec.de)."""
         with self._connect() as connection:
-            if domain:
-                host = domain.split("://", 1)[-1].split("/", 1)[0].lower().removeprefix("www.")
-                rows = connection.execute(
-                    "SELECT url FROM url_queue WHERE status='QUEUED' AND (url LIKE ? OR url LIKE ?) ORDER BY id LIMIT ?",
-                    (f"%://{host}/%", f"%://www.{host}/%", limit),
-                ).fetchall()
-            else:
+            if not domain:
                 rows = connection.execute(
                     "SELECT url FROM url_queue WHERE status='QUEUED' ORDER BY id LIMIT ?",
                     (limit,),
                 ).fetchall()
-        return [row["url"] for row in rows]
+                return [row["url"] for row in rows]
+            host = domain.split("://", 1)[-1].split("/", 1)[0].lower().removeprefix("www.")
+            labels = host.split(".")
+            base = ".".join(labels[-3:]) if len(labels) >= 3 and labels[-2] in {"co", "com", "org", "net"} else ".".join(labels[-2:])
+            token = base.split(".")[0]
+            pattern = f"%{token}%" if len(token) >= 4 else f"%{base}%"
+            rows = connection.execute(
+                "SELECT url FROM url_queue WHERE status='QUEUED' AND url LIKE ? ORDER BY id",
+                (pattern,),
+            ).fetchall()
+        out = []
+        for row in rows:
+            url_host = row["url"].split("://", 1)[-1].split("/", 1)[0].lower().removeprefix("www.")
+            if url_host == host or url_host.endswith("." + base) or url_host == base or (len(token) >= 4 and token in url_host):
+                out.append(row["url"])
+            if len(out) >= limit:
+                break
+        return out
 
     def work_urls(self, limit: int = 100) -> list[str]:
         with self._connect() as connection:

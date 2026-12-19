@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urldefrag, urljoin, urlparse
 from urllib.request import Request, urlopen
 
-from crawler.discovery import _canonical_product_url, is_likely_system_url
+from crawler.discovery import _canonical_product_url, prioritize_urls, url_priority
 
 
 SITEMAP_HINTS = ("product", "produkt", "shop")
@@ -96,9 +96,9 @@ def discover_sitemap_product_urls_sync(home_url: str, max_sitemaps: int = 30) ->
             if not canonical and has_product_image:
                 clean = urldefrag(url)[0]
                 canonical = urlparse(clean)._replace(query="").geturl().rstrip("/")
-            if canonical and is_likely_system_url(canonical):
+            if canonical and url_priority(canonical) is not None:
                 products.add(canonical)
-    return sorted(products)
+    return prioritize_urls(sorted(products))
 
 
 async def discover_sitemap_product_urls(home_url: str, max_sitemaps: int = 30) -> list[str]:

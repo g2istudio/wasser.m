@@ -13,7 +13,7 @@ import sys
 from urllib.parse import urlsplit
 
 from crawler.candidate_worker import preflight_url
-from crawler.discovery import discover_site_product_urls, is_likely_system_url
+from crawler.discovery import discover_site_product_urls, prioritize_urls
 from crawler.official_sites import canonical_domain, load_official_registry, official_site_for_url
 from crawler.sitemap import discover_sitemap_product_urls
 from crawler.worker import process_url, run_batch
@@ -104,12 +104,19 @@ async def discover_products(repository, meter, args) -> dict:
             roots.remove(domain)
         roots.insert(0, domain)
     products = []
+    root_errors = []
     for root in roots[:args.domain_limit]:
-        meter.consume("http", "requests", 1, metadata={"url": root, "purpose": "sitemap"})
-        found = await discover_sitemap_product_urls(root)
-        if not found:
-            meter.consume("http", "requests", 1, metadata={"url": root, "purpose": "catalog"})
-            _, found = await discover_site_product_urls(root, catalog_limit=args.max_depth * 2)
+        try:
+            meter.consume("http", "requests", 1, metadata={"url": root, "purpose": "sitemap"})
+            found = await discover_sitemap_product_urls(root)
+            if not found:
+                meter.consume("http", "requests", 1, metadata={"url": root, "purpose": "catalog"})
+                _, found = await discover_site_product_urls(root, catalog_limit=args.max_depth * 2)
+        except Exception as error:  # unreachable host, bad certificate, ...: try the next root
+            root_errors.append({"root": root, "error": f"{type(error).__name__}: {error}"[:300]})
+            continue
+        root_host = urlsplit(root).netloc.lower().removeprefix("www.")
+        found = [u for u in prioritize_urls(found) if urlsplit(u).netloc.lower().removeprefix("www.").endswith(root_host)]
         accepted_for_root = []
         remaining = max(0, args.max_products - len(products))
         for url in found[:remaining]:
@@ -118,7 +125,8 @@ async def discover_products(repository, meter, args) -> dict:
                 products.append(url)
         repository.enqueue_urls(accepted_for_root, root, provider="brave")
     meter.event("PRODUCT_URLS_DISCOVERED", "product_discovery", detail={"brand": args.brand, "count": len(products)})
-    return {"job_id": meter.job_id, "brand": args.brand, "product_urls": len(products), "roots": roots}
+    return {"job_id": meter.job_id, "brand": args.brand, "product_urls": len(products), "roots": roots,
+            "root_errors": root_errors}
 
 
 async def process_model(repository, meter, args) -> dict:
@@ -173,15 +181,19 @@ async def process_pending(repository, meter, args) -> dict:
         # Classify discovered URLs (system vs. cartridge/accessory, duplicates) first.
         preflight = []
         requeued = repository.requeue_rate_limited()
-        candidates = [u for u in repository.queued_urls(limit=max(args.limit * 10, 50), domain=getattr(args, "domain", None))
-                      if is_likely_system_url(u)]
+        candidates = prioritize_urls(repository.queued_urls(limit=max(args.limit * 20, 200), domain=getattr(args, "domain", None)))
         throttled: set[str] = set()
         for url in candidates[: max(args.limit * 3, 20)]:
             host = urlsplit(url).netloc
             if host in throttled:
                 continue  # stay QUEUED for the next run
             meter.consume("http", "requests", 1, metadata={"url": url, "purpose": "preflight"})
-            result = preflight_url(repository, url, str(ROOT / "config" / "official_brand_domains.json"))
+            try:
+                result = preflight_url(repository, url, str(ROOT / "config" / "official_brand_domains.json"))
+            except Exception as error:  # one bad URL must not stop the job
+                repository.update_queue_status(url, "ERROR", f"{type(error).__name__}: {error}"[:500])
+                preflight.append({"url": url, "status": "ERROR", "detail": str(error)[:300]})
+                continue
             if result.status == "DEFERRED":
                 throttled.add(host)
             preflight.append(result.__dict__)

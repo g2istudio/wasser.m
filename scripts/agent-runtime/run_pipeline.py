@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 from crawler.candidate_worker import preflight_url
-from crawler.discovery import is_likely_system_url
+from crawler.discovery import prioritize_urls
 from crawler.worker import run_batch
 from database.repository import ProductRepository
 from sources.brave_search import load_local_env
@@ -22,7 +22,7 @@ DEFAULT_SITE = Path(os.getenv("WASSER_SITE_ROOT", str(Path.cwd())))
 
 
 def queued_candidates(repository: ProductRepository, limit: int) -> list[str]:
-    return [url for url in repository.queued_urls(limit=max(limit * 10, limit)) if is_likely_system_url(url)][:limit]
+    return prioritize_urls(repository.queued_urls(limit=max(limit * 10, limit)))[:limit]
 
 
 async def run(args) -> dict:

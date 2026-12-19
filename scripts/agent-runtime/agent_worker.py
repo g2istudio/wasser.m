@@ -68,6 +68,8 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
         code, out = run_agent(command)
         log.append(f"$ {' '.join(command)}\n{out}")
         stats["discovered"] = parsed(out).get("product_urls")
+        if parsed(out).get("root_errors"):
+            stats["root_errors"] = parsed(out)["root_errors"]
         if code == 0 and command[0] in {"discover", "discover-brands", "process-pending"}:
             if command[0] != "process-pending":
                 # Discovery only queues product URLs; classify and extract them before publishing.
@@ -81,7 +83,7 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
             pre = [item.get("status") for item in result.get("preflight", [])]
             stats["preflight"] = {s: pre.count(s) for s in sorted(set(pre))}
             stats["processed"] = len(result.get("results", []))
-            if code == 0 and pre and not stats["processed"] and pre.count("ERROR") == len(pre):
+            if code == 0 and len(pre) >= 3 and not stats["processed"] and pre.count("ERROR") == len(pre):
                 code = 1
                 log.append("All candidate pages failed in preflight.")
         if code != 0:

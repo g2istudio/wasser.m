@@ -117,6 +117,46 @@ def is_likely_system_url(url: str) -> bool:
     return any(term in text for term in SYSTEM_TERMS)
 
 
+FILE_EXTENSIONS = (".pdf", ".apk", ".zip", ".exe", ".dmg", ".jpg", ".jpeg", ".png", ".gif", ".webp",
+                   ".svg", ".mp4", ".mov", ".doc", ".docx", ".xls", ".xlsx", ".xml", ".json", ".csv")
+
+NON_PRODUCT_PATH_TERMS = (
+    "blog", "news", "article", "artikel", "magazin", "ratgeber", "presse", "press", "career", "karriere",
+    "jobs", "privacy", "datenschutz", "policy", "policies", "terms", "agb", "impressum", "imprint", "cookie",
+    "contact", "kontakt", "about", "ueber-uns", "uber-uns", "account", "login", "cart", "warenkorb",
+    "checkout", "faq", "support", "download", "manual", "warranty", "garantie", "event", "recipe", "rezept",
+)
+
+PRODUCT_HINT_TERMS = (
+    "osmose", "osmosis", "filter", "wasser", "water", "purifier", "softener", "enthaert", "enthärt",
+    "aqua", "trinkwasser", "drinking", "hydrogen", "ultrafiltration", "carbon", "aktivkohle",
+)
+
+
+def url_priority(url: str) -> int | None:
+    """Order candidate URLs before limiting: 0 = clearly a system, 1 = water-related, 2 = unknown
+    (open the page and classify by content), None = never a system page (file, policy, accessory)."""
+    path = urlparse(url).path.lower()
+    if not path or path == "/" or path.endswith(FILE_EXTENSIONS):
+        return None
+    segments = [part for part in re.split(r"[/_.-]+", path) if part]
+    if any(term in segments for term in NON_PRODUCT_PATH_TERMS):
+        return None
+    text = path.replace("-", " ").replace("_", " ").replace("/", " ")
+    if any(term in text for term in SKIP_TERMS):
+        return None
+    if any(term in text for term in SYSTEM_TERMS):
+        return 0
+    if any(term in text for term in PRODUCT_HINT_TERMS):
+        return 1
+    return 2
+
+
+def prioritize_urls(urls) -> list[str]:
+    ranked = [(url_priority(url), index, url) for index, url in enumerate(dict.fromkeys(urls))]
+    return [url for rank, _, url in sorted(item for item in ranked if item[0] is not None)]
+
+
 def _catalog_score(label: str, url: str) -> int:
     text = f"{label} {url}".lower()
     if any(term in text for term in NAVIGATION_EXCLUSIONS):
@@ -169,8 +209,11 @@ async def discover_site_product_urls(home_url: str, catalog_limit: int = 12) -> 
     catalogs = await discover_catalogs(home_url, limit=catalog_limit)
     urls: set[str] = set()
     for catalog in catalogs:
-        urls.update(await discover_product_urls(catalog.url))
-    return catalogs, sorted(urls)
+        try:
+            urls.update(await discover_product_urls(catalog.url))
+        except Exception:
+            continue  # one broken catalog page must not stop discovery
+    return catalogs, prioritize_urls(sorted(urls))
 
 
 async def discover_product_urls(catalog_url: str) -> list[str]:
