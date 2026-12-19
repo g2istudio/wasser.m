@@ -533,7 +533,7 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
 
     def test_worker_timeouts_and_sqlite_wal(self):
         import agent_worker
-        self.assertEqual(300, min(agent_worker.COMMAND_TIMEOUTS["contacts"], agent_worker.JOB_TIMEOUT))
+        self.assertEqual(600, min(agent_worker.COMMAND_TIMEOUTS["contacts"], agent_worker.JOB_TIMEOUT))
         with tempfile.TemporaryDirectory() as tmp:
             repository = ProductRepository(Path(tmp) / "agent.db")
             with repository._connect() as connection:
@@ -634,3 +634,41 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         keep = ["Umkehrosmoseanlage RO 400 mit Zubehör", "Osmoseanlage für Aquarium 300 GPD", "New Arctica Untertisch Trinkwasserfilter"]
         for title in keep:
             self.assertFalse(_looks_like_accessory(PageSnapshot(url="https://x.example/p", title=title, visible_text="")), title)
+
+    def test_batch2_fixes(self):
+        import os as _os
+        from crawler.candidate_worker import _jsonld_product_name, _looks_like_accessory, _looks_like_category
+        from crawler.discovery import classify_snapshot, url_priority
+        from crawler.official_sites import add_official_alias, load_official_registry, official_site_for_url
+        from extractor.category_rules import classify_technology
+        from extractor.commerce_parser import _find_quote, _lookup
+        # review names never become product names
+        snap = PageSnapshot(url="https://wh.example/p", title="", visible_text="",
+                            json_ld=['{"@type":"Product","review":[{"@type":"Review","name":"Alles Bestens"}],"name":"Wasserhaus Osmose 5"}'])
+        self.assertEqual("Wasserhaus Osmose 5", _jsonld_product_name(snap))
+        # French systems
+        fr = PageSnapshot(url="https://merkur.example/osmoseur-domestique", title="Osmoseur domestique OD-5", visible_text="",
+                          json_ld=['{"@type":"Product","name":"Osmoseur domestique OD-5"}'])
+        self.assertEqual("SYSTEM", classify_snapshot(fr).value)
+        self.assertEqual("Reverse Osmosis", classify_technology(fr.url, fr.title, "", "", {}, find_quote=_find_quote, lookup=_lookup)[0])
+        # UV unit for RO systems is UV; RO with UV lamp stays RO
+        self.assertEqual("UV Disinfection", classify_technology("u", "UV-Anlage für Osmoseanlagen", "", "", {}, find_quote=_find_quote, lookup=_lookup)[0])
+        self.assertEqual("Reverse Osmosis", classify_technology("u", "Umkehrosmose RO 600 mit UV-C", "", "", {}, find_quote=_find_quote, lookup=_lookup)[0])
+        # pages, sections and junk
+        self.assertIsNone(url_priority("https://topaqua.example/infopaket/"))
+        self.assertIsNone(url_priority("https://frei.example/entkalkungsanlage-kosten-schweiz"))
+        self.assertTrue(_looks_like_category(PageSnapshot(url="https://aqmos.example/c/osmoseanlagen", title="Osmoseanlagen", visible_text="")))
+        for title in ("Garantieverlängerung 5 Jahre", "Karton für Versand", "Gobelets 200 ml"):
+            self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://x.example/p", title=title, visible_text="")), title)
+        # redirect aliases are official
+        with tempfile.TemporaryDirectory() as tmp:
+            _os.environ["WASSER_OFFICIAL_ALIASES"] = str(Path(tmp) / "aliases.json")
+            try:
+                add_official_alias("www.tappwater.co", "TAPP Water", "https://tappwater.at/")
+                registry = load_official_registry("config/official_brand_domains.json")
+                self.assertEqual("TAPP Water", official_site_for_url("https://tappwater.co/products/x", registry)["brand"])
+                repository = ProductRepository(Path(tmp) / "agent.db")
+                repository.enqueue_urls(["https://tappwater.co/p/1", "https://other.example/p/2"], "seed")
+                self.assertEqual(["https://tappwater.co/p/1"], repository.queued_urls(domain="https://tappwater.at"))
+            finally:
+                _os.environ.pop("WASSER_OFFICIAL_ALIASES", None)

@@ -55,6 +55,28 @@ SYSTEM_TERMS = (
     "water softener",
     "wasserveredelung",
     "molekularmembran",
+    "osmoseur",
+    "osmose inverse",
+    "adoucisseur",
+    "purificateur d'eau",
+    "filtre à eau",
+    "filtre a eau",
+    "fontaine à eau",
+    "système de filtration",
+    "waterontharder",
+    "waterfilter",
+    "omgekeerde osmose",
+    "osmose-installatie",
+    "waterzuivering",
+    "depuratore",
+    "addolcitore",
+    "osmosi inversa",
+    "filtro acqua",
+    "descalcificador",
+    "ósmosis inversa",
+    "osmosis inversa",
+    "purificador de agua",
+    "filtro de agua",
 )
 
 SKIP_TERMS = (
@@ -143,7 +165,8 @@ NON_PRODUCT_PATH_TERMS = (
     "contact", "kontakt", "about", "ueber-uns", "uber-uns", "account", "login", "cart", "warenkorb",
     "checkout", "faq", "support", "download", "manual", "warranty", "garantie", "event", "recipe", "rezept",
     "glossar", "lexikon", "wissen", "ratgeber", "journal", "stories", "datenblatt", "datenblaetter",
-    "datasheet", "referenzen", "referenz", "projekte", "projekt",
+    "datasheet", "referenzen", "referenz", "projekte", "projekt", "beratung", "infopaket", "kosten", "contributeur",
+    "annuaire", "mentions", "legales", "tarifs", "tarif", "politique", "conditions", "cgv", "recrutement",
 )
 
 PRODUCT_HINT_TERMS = (

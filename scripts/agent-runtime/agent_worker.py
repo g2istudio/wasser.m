@@ -55,7 +55,7 @@ def _refresh_catalog(client: WasserMarketApiClient) -> None:
 
 # Per-command limits: one hung page or AI call must not hold the queue for hours.
 COMMAND_TIMEOUTS = {
-    "contacts": int(os.getenv("WASSER_TIMEOUT_CONTACTS", "300")),
+    "contacts": int(os.getenv("WASSER_TIMEOUT_CONTACTS", "600")),
     "vet-companies": int(os.getenv("WASSER_TIMEOUT_VET", "900")),
     "discover-brands": int(os.getenv("WASSER_TIMEOUT_DISCOVER_BRANDS", "900")),
     "discover": int(os.getenv("WASSER_TIMEOUT_DISCOVER", "1500")),

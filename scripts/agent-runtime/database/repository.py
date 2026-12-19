@@ -684,29 +684,45 @@ class ProductRepository:
                     connection.execute("DELETE FROM url_queue WHERE url=?", (row["url"],))
         return self.enqueue_urls(sorted(canonical), source_url)
 
-    def queued_urls(self, limit: int = 100, domain: str | None = None) -> list[str]:
+    def queued_urls(self, limit: int = 100, domain: str | None = None, status: str = "QUEUED") -> list[str]:
         """QUEUED URLs; with a domain, every host of that brand (sub-domains and sister domains
         such as water.viomi.com or walutec-germany.de for viomi.com / walutec.de)."""
         with self._connect() as connection:
             if not domain:
                 rows = connection.execute(
-                    "SELECT url FROM url_queue WHERE status='QUEUED' ORDER BY id LIMIT ?",
-                    (limit,),
+                    "SELECT url FROM url_queue WHERE status=? ORDER BY id LIMIT ?",
+                    (status, limit),
                 ).fetchall()
                 return [row["url"] for row in rows]
             host = domain.split("://", 1)[-1].split("/", 1)[0].lower().removeprefix("www.")
             labels = host.split(".")
             base = ".".join(labels[-3:]) if len(labels) >= 3 and labels[-2] in {"co", "com", "org", "net"} else ".".join(labels[-2:])
             token = base.split(".")[0].replace("-", "")
-            pattern = f"%{token}%" if len(token) >= 4 else f"%{base.replace('-', '')}%"
-            rows = connection.execute(
-                "SELECT url FROM url_queue WHERE status='QUEUED' AND REPLACE(url, '-', '') LIKE ? ORDER BY id",
-                (pattern,),
-            ).fetchall()
+            # hosts the brand domain redirects to (apic → traitementdeleau.fr)
+            alias_hosts = set()
+            try:
+                from crawler.official_sites import _aliases_path
+                import json as _json
+                path = _aliases_path()
+                if path.is_file():
+                    for alias, site in _json.loads(path.read_text(encoding="utf-8")).items():
+                        evidence_host = str(site.get("evidence_url", "")).split("://", 1)[-1].split("/", 1)[0].lower().removeprefix("www.")
+                        if evidence_host == host:
+                            alias_hosts.add(alias.lower().removeprefix("www."))
+            except Exception:
+                alias_hosts = set()
+            if alias_hosts:
+                rows = connection.execute("SELECT url FROM url_queue WHERE status=? ORDER BY id", (status,)).fetchall()
+            else:
+                pattern = f"%{token}%" if len(token) >= 4 else f"%{base.replace('-', '')}%"
+                rows = connection.execute(
+                    "SELECT url FROM url_queue WHERE status=? AND REPLACE(url, '-', '') LIKE ? ORDER BY id",
+                    (status, pattern),
+                ).fetchall()
         out = []
         for row in rows:
             url_host = row["url"].split("://", 1)[-1].split("/", 1)[0].lower().removeprefix("www.")
-            if url_host == host or url_host.endswith("." + base) or url_host == base or (len(token) >= 4 and token in url_host.replace("-", "")):
+            if url_host in alias_hosts or url_host == host or url_host.endswith("." + base) or url_host == base or (len(token) >= 4 and token in url_host.replace("-", "")):
                 out.append(row["url"])
             if len(out) >= limit:
                 break

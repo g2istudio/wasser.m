@@ -6,6 +6,7 @@ adapters may enrich them, but the baseline remains platform and brand neutral.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 
@@ -64,7 +65,17 @@ def classify_technology(
     # Generic technologies only from the product's own title/description: an article that merely
     # mentions "Aktivkohle" in its text must not become a product.
     ro_terms = ("Umkehrosmose", "Osmoseanlage", "Osmose-Anlage", "Osmose Wasserfilter", "Osmose-Wasserfilter",
-                "Osmosefilter", "Osmose", "reverse osmosis")
+                "Osmosefilter", "osmose inverse", "osmoseur", "omgekeerde osmose", "osmosi inversa", "ósmosis inversa",
+                "Osmose", "reverse osmosis")
+    # "UV-Anlage für Osmoseanlagen": the UV unit, not a reverse osmosis system
+    uv = find_quote(scoped_text, "UV-Anlage", "UV-Entkeimung", "UV-C", "UV-Desinfektion", "UV disinfection", "UV-Lampe", "UV-Strahler", "UV Sterilisator")
+    if uv:
+        low = scoped_text.casefold()
+        uv_at = low.find(uv.casefold())
+        ro_at = min([i for i in (low.find(t.casefold()) for t in ro_terms) if i >= 0], default=-1)
+        added = re.search(r"(?i)\b(mit|inkl\.?|inklusive|with|\+|und)\s+[\w-]*\s*$", scoped_text[:uv_at])
+        if ro_at < 0 or (uv_at < ro_at and not added):
+            return "UV Disinfection", uv
     quote = find_quote(scoped_text, *ro_terms)
     if quote:
         return "Reverse Osmosis", quote
@@ -94,7 +105,7 @@ def classify_technology(
 
 KEYWORD_TECHNOLOGIES = (
     ("Ion Exchange Water Softening", ("Enthärtungsanlage", "Wasserenthärter", "Enthärter", "Ionenaustausch",
-                                      "water softener", "ion exchange", "adoucisseur", "addolcitore", "descalcificador")),
+                                      "water softener", "ion exchange", "adoucisseur", "addolcitore", "descalcificador", "waterontharder")),
     ("Ultrafiltration", ("Ultrafiltration", "Hohlfasermembran", "hollow fiber", "hollow fibre")),
     # the shop names only a "Molekularmembran": membrane filtration, not claimed as reverse osmosis
     ("Membrane Filtration", ("Molekularmembran", "Membranfilter", "membrane filtration")),
@@ -102,7 +113,7 @@ KEYWORD_TECHNOLOGIES = (
     ("Activated Carbon Filtration", ("Aktivkohleblock", "Aktivkohle", "Kohleblock", "activated carbon", "carbon block",
                                      "charbon actif", "carbone attivo", "carbón activado")),
     ("Water Filtration", ("Trinkwasserfilter", "Wasserfilter", "Filtersystem", "water filter", "filtration system",
-                          "filtre à eau", "filtro acqua", "filtro de agua", "waterfilter")),
+                          "filtre à eau", "filtro acqua", "filtro de agua", "waterfilter", "purificateur", "fontaine", "depuratore")),
 )
 
 

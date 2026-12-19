@@ -27,12 +27,40 @@ def load_official_registry(path: str | Path) -> dict[str, dict]:
             if domain and site.get("brand") and domain not in registry:
                 registry[domain] = {"domain": domain, "brand": site["brand"],
                                     "evidence_url": site.get("evidence_url") or f"https://{domain}/"}
+    # Redirect targets of brand domains found during discovery (tappwater.at → tappwater.co)
+    aliases = _aliases_path()
+    if aliases.is_file():
+        try:
+            for domain, site in json.loads(aliases.read_text(encoding="utf-8")).items():
+                registry.setdefault(domain, site)
+        except ValueError:
+            pass
     return registry
+
+
+def _aliases_path() -> Path:
+    return Path(os.getenv("WASSER_OFFICIAL_ALIASES", str(Path(__file__).resolve().parents[1] / "data" / "official_aliases.json")))
+
+
+def add_official_alias(host: str, brand: str, evidence_url: str) -> None:
+    path = _aliases_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except ValueError:
+        data = {}
+    domain = canonical_domain(f"https://{host}/")
+    if domain and domain not in data:
+        data[domain] = {"domain": domain, "brand": brand, "evidence_url": evidence_url}
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, path)
 
 
 EUROPEAN_TLDS = {
     "com", "eu", "net", "org", "shop", "store", "de", "at", "ch", "li", "lu", "nl", "be", "fr", "it", "es", "pt",
     "pl", "cz", "sk", "hu", "si", "hr", "dk", "se", "no", "fi", "is", "ie", "uk", "gr", "ro", "bg", "ee", "lv", "lt",
+    "co", "io",
 }
 
 

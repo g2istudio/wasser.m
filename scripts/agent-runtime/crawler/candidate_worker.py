@@ -33,6 +33,28 @@ OFFICIAL_PRODUCT_TERMS = (
     "wasserhahnfilter",
     "untertischfilter",
     "whole house filter",
+    "osmoseur",
+    "osmose inverse",
+    "adoucisseur",
+    "purificateur d'eau",
+    "filtre à eau",
+    "filtre a eau",
+    "fontaine à eau",
+    "système de filtration",
+    "waterontharder",
+    "waterfilter",
+    "omgekeerde osmose",
+    "osmose-installatie",
+    "waterzuivering",
+    "depuratore",
+    "addolcitore",
+    "osmosi inversa",
+    "filtro acqua",
+    "descalcificador",
+    "ósmosis inversa",
+    "osmosis inversa",
+    "purificador de agua",
+    "filtro de agua",
 )
 
 ACCESSORY_TITLE_URL_TERMS = (
@@ -44,7 +66,8 @@ ACCESSORY_TITLE_URL_TERMS = (
     "additional year",
     "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
     "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset",
-    "tankreiniger", "reiniger",
+    "tankreiniger", "reiniger", "garantieverlängerung", "garantie verlängerung", "karton", "werkzeug", "schlüssel",
+    "gobelet", "gobelets", "bonbonne", "bonbonnes", "becher", "trinkbecher", "cups", "bidon",
     "wassertest", "testkit", "test kit", "reagenz", "reagenzien", "chemikalien", "chemicals", "webinar", "webinare", "seminar", "schulung", "montageservice", "montage service",
     "installationsservice", "testomat", "messgerät", "testgerät", "teststreifen", "trinkflasche", "flasche", "bottle", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
     "wechselpad", "wartungs set", "wartungsset", "austauschaktion", "anschluss set für", "anschlussset für", "travel anschluss", "wasserwirbler", "wirbler", "verwirbler", "reinigungsmittel", "aquastop", "wasserstop", "leckage", "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
@@ -54,7 +77,8 @@ ACCESSORY_TITLE_URL_TERMS = (
 
 WORD_ACCESSORY = re.compile(r"(?:schlauch|schläuche|(?<![\w])hoses?|anschluss ?set|anschlussset|schnellkupplung)(?![\w])", re.I)
 SYSTEM_TITLE_WORDS = re.compile(r"(?i)trinkwasserfilter|wasserfilter|osmose|filtersystem|filteranlage|water filter|"
-                                r"kalk ?filter|dusch ?filter|kombi ?filter|untertisch ?filter")
+                                r"kalk ?filter|dusch ?filter|kombi ?filter|untertisch ?filter|osmoseur|adoucisseur|purificateur|filtre|waterontharder|"
+                                r"waterfilter|depuratore|addolcitore|osmosi|ósmosis|osmosis")
 
 
 def _looks_like_accessory(snapshot) -> bool:
@@ -114,11 +138,30 @@ def _jsonld_types(snapshot) -> set[str]:
 
 
 def _jsonld_product_name(snapshot) -> str | None:
+    """name of the Product node itself, never of a nested Review/Offer/Brand ("Alles Bestens")."""
+    import json as _json
+
+    def walk(value):
+        if isinstance(value, dict):
+            yield value
+            for key, child in value.items():
+                if key in {"review", "reviews", "aggregateRating", "offers", "brand", "manufacturer", "author"}:
+                    continue
+                yield from walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                yield from walk(child)
+
     for raw in snapshot.json_ld or []:
-        if re.search(r'"@type"\s*:\s*"Product"', raw):
-            match = re.search(r'"name"\s*:\s*"([^"]{2,120})"', raw)
-            if match:
-                return match.group(1).strip()
+        try:
+            data = _json.loads(raw)
+        except (ValueError, TypeError):
+            continue
+        for node in walk(data):
+            types = node.get("@type")
+            types = types if isinstance(types, list) else [types]
+            if "Product" in types and isinstance(node.get("name"), str) and 2 <= len(node["name"].strip()) <= 120:
+                return node["name"].strip()
     return None
 
 
@@ -136,7 +179,7 @@ def _looks_like_article(snapshot) -> bool:
 
 def _looks_like_category(snapshot) -> bool:
     path = re.sub(r"https?://[^/]+", "", snapshot.url).casefold()
-    if re.search(r"/(collections?|kategorie|category|categories|c|shop|produkte|products)/?$|/collections/[^/]+/?$|/(anlagen|osmoseanlagen|wasserfilter)-mit-", path):
+    if re.search(r"/c/[^/]+/?$|/(beratung|beratung-service|service|infopaket)(/|-|$)|/(collections?|kategorie|category|categories|c|shop|produkte|products)/?$|/collections/[^/]+/?$|/(anlagen|osmoseanlagen|wasserfilter)-mit-", path):
         return True
     types = _jsonld_types(snapshot)
     if types & {"collectionpage", "itemlist", "offercatalog"} and "product" not in types:

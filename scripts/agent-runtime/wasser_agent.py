@@ -13,6 +13,7 @@ import sys
 from urllib.parse import urlsplit
 
 from crawler.candidate_worker import preflight_url
+from crawler.politeness import polite_get
 from crawler.discovery import discover_site_product_urls, prioritize_urls
 from crawler.official_sites import canonical_domain, load_official_registry, official_site_for_url
 from crawler.sitemap import discover_sitemap_product_urls
@@ -129,6 +130,20 @@ def vet_companies(meter, args) -> dict:
     return {"job_id": meter.job_id, "brands": items}
 
 
+def resolve_redirect_alias(root: str, brand: str) -> str:
+    """tappwater.at → tappwater.co: the shop the brand domain redirects to is the brand's official site too."""
+    try:
+        response = polite_get(root, headers={"User-Agent": "WasserMarketAgent/0.2"}, timeout=20, allow_redirects=True)
+    except Exception:
+        return root
+    final_host = urlsplit(str(response.url)).netloc.lower()
+    if not final_host or final_host.removeprefix("www.") == urlsplit(root).netloc.lower().removeprefix("www."):
+        return root
+    from crawler.official_sites import add_official_alias
+    add_official_alias(final_host, brand, root)
+    return f"{urlsplit(str(response.url)).scheme}://{final_host}/"
+
+
 async def discover_products(repository, meter, args) -> dict:
     provider = BraveSearchProvider()
     query = args.query or f'{args.brand} {args.category} official products models'
@@ -153,6 +168,7 @@ async def discover_products(repository, meter, args) -> dict:
     products = []
     root_errors = []
     for root in roots[:args.domain_limit]:
+        root = resolve_redirect_alias(root, args.brand)
         try:
             meter.consume("http", "requests", 1, metadata={"url": root, "purpose": "sitemap"})
             found = await discover_sitemap_product_urls(root)
@@ -251,8 +267,8 @@ async def process_pending(repository, meter, args) -> dict:
             preflight.append(result.__dict__)
         if requeued:
             meter.event("RATE_LIMITED_REQUEUED", "preflight", detail={"count": requeued})
-        results = await run_batch(repository, min(args.limit, args.max_products), meter=meter, force=args.force)
         domain = getattr(args, "domain", None)
+        results = await run_batch(repository, min(args.limit, args.max_products), meter=meter, force=args.force, domain=domain)
         return {"job_id": meter.job_id, "preflight": preflight, "results": [item.__dict__ for item in results],
                 "remaining": repository.pending_count(domain),
                 "usage": repository.usage_totals(meter.job_id)}

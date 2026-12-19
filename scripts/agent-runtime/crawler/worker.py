@@ -609,9 +609,11 @@ async def process_url(
 
 
 async def run_batch(repository: ProductRepository, limit: int = 1,
-                    meter: RuntimeMeter | None = None, force: bool = False) -> list[WorkResult]:
+                    meter: RuntimeMeter | None = None, force: bool = False, domain: str | None = None) -> list[WorkResult]:
     results = []
-    for url in repository.work_urls(limit=limit):
+    # a company's job processes only its own pages (stats per company stay true)
+    urls = repository.queued_urls(limit=limit, domain=domain, status="IDENTIFIED") if domain else repository.work_urls(limit=limit)
+    for url in urls:
         if meter:
             meter.consume("pipeline", "products", 1)
         results.append(await process_url(repository, url, meter=meter, force=force))
