@@ -723,3 +723,15 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
             self.assertTrue(_looks_like_category(PageSnapshot(url=url, title=title, visible_text="")), url)
         self.assertFalse(_looks_like_category(PageSnapshot(url="https://north-star.fr/adoucisseur-d-eau-nsc-14l_1012891.html",
                                                            title="Adoucisseur d'eau NSC 14L", visible_text="")))
+
+    def test_model_image_choice(self):
+        from bs4 import BeautifulSoup
+        from extractor.commerce_parser import _model_image
+        ns = BeautifulSoup('<img src="/img/vide.gif"><img src="/img/lave-linge-web.jpg" width="1244">'
+                           '<a href="ressources/10146/85/north-star-adoucisseur-nsc14l.png" class="wuFancyZoom">'
+                           '<img alt="Adoucisseur, réf. NSC 14L" src="/ressources/10146/85/300_250_-north-star-adoucisseur-nsc14l.png"></a>', "html.parser")
+        self.assertEqual("https://www.north-star.fr/ressources/10146/85/north-star-adoucisseur-nsc14l.png",
+                         _model_image(ns, "https://www.north-star.fr/adoucisseur-d-eau-nsc-14l_1012891.html", "NSC 14L"))
+        cped = BeautifulSoup('<img src="https://cped.example/next-mini.png" alt="BWT Next Mini 2-en-1">'
+                             '<img src="https://cped.example/bwt-next_face.png?itok=x" alt="BWT Next">', "html.parser")
+        self.assertEqual("https://cped.example/bwt-next_face.png?itok=x", _model_image(cped, "https://cped.example/p", "BWT NEXT"))

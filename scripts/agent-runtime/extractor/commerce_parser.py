@@ -240,10 +240,45 @@ def _absolute_image(value: object, url: str) -> str:
     return candidate if any(marker in path for marker in image_markers) else ""
 
 
-def _primary_image(node: dict, soup: BeautifulSoup, url: str) -> str:
+def _model_image(soup: BeautifulSoup, url: str, model: str) -> str:
+    """The image that names the model: zoom links and images whose alt or file name carries it
+    (North Star "…-adoucisseur-nsc14l.png", CPED alt="BWT Next" next to "BWT Next Mini 2-en-1")."""
+    key = re.sub(r"[^a-z0-9]", "", (model or "").casefold())
+    if len(key) < 3:
+        return ""
+
+    def usable(src: str) -> bool:
+        return bool(src) and not src.startswith("data:") and not re.search(r"(?i)\.(gif|svg)(\?|$)|logo|icon|sprite|loader|vide\.", src)
+
+    def file_key(src: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", src.rsplit("/", 1)[-1].split("?", 1)[0].rsplit(".", 1)[0].casefold())
+
+    # large version behind a zoom link first
+    for link in soup.select("a[href]"):
+        href = link.get("href") or ""
+        if re.search(r"(?i)\.(jpe?g|png|webp)(\?|$)", href) and usable(href) and key in file_key(href):
+            return _absolute_image(href, url)
+    exact, partial = "", ""
+    for img in soup.select("img"):
+        src = img.get("src") or img.get("data-src") or img.get("data-lazy-src") or ""
+        if not usable(src):
+            continue
+        alt = re.sub(r"[^a-z0-9]", "", (img.get("alt") or "").casefold())
+        if alt == key or alt.endswith(key) and len(alt) - len(key) <= 12 and not exact:
+            exact = exact or src
+        elif key in file_key(src) and not partial:
+            partial = src
+    chosen = exact or partial
+    return _absolute_image(chosen, url) if chosen else ""
+
+
+def _primary_image(node: dict, soup: BeautifulSoup, url: str, model: str = "") -> str:
     image = _absolute_image(node.get("image"), url) or _absolute_image(
         _meta(soup, "og:image", "twitter:image"), url
     )
+    if image:
+        return image
+    image = _model_image(soup, url, model)
     if image:
         return image
     # Some Shopify themes omit Product JSON-LD and OpenGraph images while the
@@ -504,7 +539,7 @@ def extract_commerce_product(url: str, brand: str, model: str,
         doc_head = re.split(r"\s+[|–—]\s+|\s+-\s+", document_title, maxsplit=1)[0].strip()
         if doc_head and (not model or model.casefold() in doc_head.casefold()):
             title = doc_head  # JSON-LD name "Duschfilter" says nothing; the page title names the product
-    image = _primary_image(node, soup, source)
+    image = _primary_image(node, soup, source, model)
     documents = _json_documents(soup)
     logo = _brand_logo(documents, soup, source)
 

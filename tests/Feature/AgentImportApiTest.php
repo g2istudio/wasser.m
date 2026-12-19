@@ -349,5 +349,21 @@ class AgentImportApiTest extends TestCase
         $this->artisan('wasser:discovery', ['--recheck' => true])->assertSuccessful();
         $this->assertSame('rejected', \App\Models\CompanyCandidate::where('domain', 'xjyco.com')->value('status'));
         $this->assertSame('Addolcitori Northstar', \App\Models\CompanyCandidate::where('domain', 'addolcitori-northstar.it')->value('name'));
+        $this->assertTrue(\App\Services\CompanyDiscovery::european('amilo.earth', 'FR'));
+        $this->assertTrue(\App\Services\CompanyDiscovery::european('aqua.online'));
+        $this->assertFalse(\App\Services\CompanyDiscovery::european('osmosisinversa.com.mx'));
+    }
+
+    public function test_recheck_rename_updates_queued_jobs(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Home', 'slug' => 'home-x', 'discovery_status' => 'pending']);
+        $source = \App\Models\CrawlSource::create(['name' => 'Home (Partie 2)', 'brand_id' => $brand->id, 'kind' => 'domain', 'url' => 'https://depursistemitalia.it']);
+        $job = \App\Models\CrawlJob::create(['crawl_source_id' => $source->id, 'status' => 'queued', 'command' => ['discover', '--brand', 'Home', '--domain', 'https://depursistemitalia.it']]);
+        \App\Models\CompanyCandidate::create(['domain' => 'depursistemitalia.it', 'name' => 'Home', 'status' => 'crawling', 'country' => 'IT',
+            'brand_id' => $brand->id, 'crawl_source_id' => $source->id]);
+        app(\App\Services\CompanyDiscovery::class)->recheckCandidates();
+        $this->assertSame(['discover', '--brand', 'Depursistemitalia', '--domain', 'https://depursistemitalia.it'], $job->fresh()->command);
+        $this->assertSame('Depursistemitalia (Partie 2)', $source->fresh()->name);
+        $this->assertSame('Depursistemitalia', $brand->fresh()->name);
     }
 }

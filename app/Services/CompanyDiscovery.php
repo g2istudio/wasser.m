@@ -475,9 +475,23 @@ class CompanyDiscovery
             }
             if (self::titleLikeName($company->name)) {
                 $name = self::nameFromDomain($company->domain);
+                $old = $company->name;
                 $company->update(['name' => $name]);
                 if ($company->brand_id) {
                     Brand::whereKey($company->brand_id)->whereNotNull('discovery_status')->update(['name' => $name]);
+                }
+                if ($company->crawl_source_id) {
+                    // queued jobs must send cards under the new brand name, or the site would create a second brand
+                    $source = CrawlSource::find($company->crawl_source_id);
+                    $source?->update(['name' => str_replace($old, $name, $source->name)]);
+                    foreach (CrawlJob::where('crawl_source_id', $company->crawl_source_id)->where('status', 'queued')->get() as $job) {
+                        $command = (array) $job->command;
+                        $i = array_search('--brand', $command, true);
+                        if ($i !== false && isset($command[$i + 1])) {
+                            $command[$i + 1] = $name;
+                            $job->update(['command' => $command]);
+                        }
+                    }
                 }
                 $log[] = "renamed: {$company->domain} → {$name}";
             }
@@ -511,10 +525,13 @@ class CompanyDiscovery
         if (strlen($country) === 2 && ! in_array($country, $europe, true)) {
             return false;
         }
+        // only national zones of countries outside Europe exclude; .com, .earth, .water, .online … are neutral
         $tld = strtolower((string) Str::afterLast($domain, '.'));
-        $neutral = ['com', 'net', 'org', 'eu', 'io', 'co', 'info', 'shop', 'store', 'biz', 'example', 'test'];
+        $outside = ['mx', 'cn', 'us', 'ae', 'in', 'br', 'ar', 'cl', 'co.za', 'za', 'au', 'nz', 'ca', 'jp', 'kr', 'tw', 'hk', 'sg',
+            'my', 'th', 'vn', 'id', 'ph', 'pk', 'bd', 'tr', 'ru', 'by', 'ua', 'kz', 'ir', 'iq', 'sa', 'qa', 'kw', 'om', 'bh', 'eg',
+            'ma', 'dz', 'tn', 'ng', 'ke', 'gh', 'pe', 've', 'ec', 'uy', 'py', 'bo', 'gt', 'cr', 'pa', 'do', 'cu', 'il', 'lk', 'np'];
 
-        return in_array($tld, $neutral, true) || in_array(strtoupper($tld), $europe, true);
+        return ! in_array($tld, $outside, true);
     }
 
     /** "Krusta GmbH" and "KRUSTA" are one company. */
