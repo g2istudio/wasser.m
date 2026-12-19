@@ -882,3 +882,10 @@ class Batch2Round6Test(unittest.TestCase):
     def test_phrase_is_not_a_company_name(self):
         from companies import company_name
         self.assertEqual("Agua10", company_name("agua10.com", "Tratamiento de Agua", ""))
+
+
+class CompanyNamePhraseTest(unittest.TestCase):
+    def test_real_names_with_water_words_stay(self):
+        from companies import company_name
+        self.assertEqual("Eau Naturelle", company_name("eau-naturelle.fr", "Eau Naturelle", ""))
+        self.assertEqual("Agua10", company_name("agua10.com", "Tratamiento de Agua", ""))

@@ -164,8 +164,16 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
 GENERIC_SITE_TITLES = re.compile(
     r"(?i)^(home|startseite|accueil|inicio|willkommen|welcome|benvenuti|homepage)$|"
     r"\b(depuratore|addolcitori?|osmosis|ósmosis|osmose|osmoseur|adoucisseurs?|wasserfilter|umkehrosmose|"
-    r"water|filtration|fabricante|manufacturer|industriali|commerciali|casa|tratamiento|traitement|trattamento|"
-    r"wasseraufbereitung|agua|eau|acqua|purificación|purification)\b")
+    r"water|filtration|fabricante|manufacturer|industriali|commerciali|casa)\b")
+# a title made only of these words is a phrase ("Tratamiento de Agua"), not a name; "Eau Naturelle" keeps its name
+PHRASE_WORDS = {"tratamiento", "traitement", "trattamento", "wasseraufbereitung", "agua", "eau", "acqua", "de", "del",
+                "des", "du", "la", "le", "el", "di", "dell", "purificación", "purification", "y", "et", "e", "und",
+                "inversa", "inverse", "aguas", "eaux", "acque", "des", "l", "d"}
+
+
+def _generic_title(value: str) -> bool:
+    words = re.findall(r"[^\W\d_]+", value.casefold())
+    return bool(GENERIC_SITE_TITLES.search(value)) or bool(words) and all(w in PHRASE_WORDS for w in words)
 
 
 def company_name(domain: str, title: str = "", html: str = "") -> str:
@@ -173,10 +181,10 @@ def company_name(domain: str, title: str = "", html: str = "") -> str:
     "Depuratore acqua casa" or "Ósmosis Inversa" are page titles, not company names)."""
     site = re.search(r'<meta[^>]+property=["\']og:site_name["\'][^>]+content=["\']([^"\']{2,60})', html or "", re.I) \
         or re.search(r'<meta[^>]+content=["\']([^"\']{2,60})["\'][^>]+property=["\']og:site_name["\']', html or "", re.I)
-    if site and not GENERIC_SITE_TITLES.search(site.group(1).strip()):
+    if site and not _generic_title(site.group(1).strip()):
         return unescape(site.group(1).strip())
     head = re.split(r"\s+[|–—:-]\s+", title or "")[0].strip()
-    if head and len(head.split()) <= 3 and not GENERIC_SITE_TITLES.search(head):
+    if head and len(head.split()) <= 3 and not _generic_title(head):
         return head
     label = domain.lower().removeprefix("www.").split(".")[0]
     return " ".join(part.capitalize() for part in label.split("-") if part) or domain
@@ -214,7 +222,7 @@ def vet_company(domain: str, title: str, description: str, gemini=None, known_br
         text, _usage = gemini.generate_json(prompt, COMPANY_SCHEMA)
         result = json.loads(text)
         result["method"] = "gemini"
-        if not result.get("brand_name") or GENERIC_SITE_TITLES.search(str(result.get("brand_name"))):
+        if not result.get("brand_name") or _generic_title(str(result.get("brand_name"))):
             result["brand_name"] = company_name(domain, title, html)
     except Exception as error:
         # e.g. "User location is not supported": fall back to rules instead of leaving the company unvetted
