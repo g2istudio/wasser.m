@@ -516,3 +516,17 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         self.assertFalse(_looks_like_product_path("https://trinkklar.example/osmoseanlagen-1"))
         self.assertIsNone(url_priority("https://burkhalter.example/datenblaetter_umkehrosmose_ro200"))
         self.assertGreaterEqual(_catalog_score("", "https://asana.example/umkehrosmoseanlagen"), 2)
+
+    def test_accessory_paths_regional_shops_and_brand_as_model(self):
+        from crawler.candidate_worker import _looks_like_accessory
+        from crawler.official_sites import official_site_for_url
+        for url, title in (("https://aquasafe.example/zubehoer/teflonband", "Teflonband"),
+                           ("https://aquasafe.example/enthaertung/steuerplatine_enthaertungsanlage", "Steuerplatine Enthärtungsanlage"),
+                           ("https://alb.example/p/erweiterungs-set-active", "Erweiterungs-Set Active"),
+                           ("https://alb.example/p/travel", "Travel Anschluss-Set für Trinkwasserfilter")):
+            self.assertTrue(_looks_like_accessory(PageSnapshot(url=url, title=title, visible_text="")), title)
+        self.assertFalse(_looks_like_accessory(PageSnapshot(
+            url="https://riva.example/kalkfilter-riva-mit-schlauchanschluss-set", title="Kalkfilter riva mit Schlauchanschluss-Set", visible_text="")))
+        registry = {"alb-filter.com": {"brand": "Alb Filter"}}
+        self.assertIsNone(official_site_for_url("https://alb-filter.ae/p/1", registry))
+        self.assertIsNotNone(official_site_for_url("https://albfilter.de/p/1", registry))

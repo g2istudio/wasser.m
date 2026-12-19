@@ -43,7 +43,8 @@ ACCESSORY_TITLE_URL_TERMS = (
     "additional year",
     "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
     "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset",
-    "tankreiniger", "reiniger", "wasserwirbler", "wirbler", "verwirbler", "reinigungsmittel", "aquastop", "wasserstop", "leckage", "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
+    "tankreiniger", "reiniger", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
+    "wechselpad", "wartungs set", "wartungsset", "austauschaktion", "anschluss set für", "anschlussset für", "travel anschluss", "wasserwirbler", "wirbler", "verwirbler", "reinigungsmittel", "aquastop", "wasserstop", "leckage", "eckventil", "t stück", "t stueck", "absperrventil", "kugelhahn", "adapter", "reduzierstück", "verschraubung",
     "versandkosten", "service paket", "servicepaket", "wartungsvertrag", "installation service",
 )
 
@@ -55,6 +56,10 @@ SYSTEM_TITLE_WORDS = re.compile(r"(?i)trinkwasserfilter|wasserfilter|osmose|filt
 
 def _looks_like_accessory(snapshot) -> bool:
     text = f"{snapshot.title} {snapshot.url}".casefold().replace("-", " ")
+    segments = [part for part in re.split(r"[/]", re.sub(r"https?://[^/]+", "", snapshot.url).casefold()) if part]
+    if any(part in {"zubehoer", "zubehör", "zubehor", "ersatzteile", "accessories", "spare-parts", "ersatzfilter"}
+           for part in segments[:-1]):
+        return True
     if any(term in text for term in ACCESSORY_TITLE_URL_TERMS):
         return True
     # a hose on its own is an accessory; "Trinkwasserfilter … mit Schlauchanschluss" is a system
@@ -299,6 +304,11 @@ def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
     model = clean_model(model, brand, snapshot)
     if _is_navigation_word(model):
         model = None
+    # the brand's own name ("ALB", "ALB-FILTER" for Alb Filter) is not a model
+    if model and brand:
+        m, b = normalized_identity_part(model), normalized_identity_part(brand)
+        if m and b and (m == b or b.startswith(m) or m.startswith(b) and len(m) - len(b) <= 7 and m[len(b):] in {"", "filter", "gmbh", "wasser", "water", "shop"}):
+            model = None
     return brand, model
 
 

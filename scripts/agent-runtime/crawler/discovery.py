@@ -281,8 +281,9 @@ async def discover_product_urls(catalog_url: str) -> list[str]:
         hrefs = await page.locator("a[href]").evaluate_all(
             "elements => elements.map(element => element.href)"
         )
-        main_hrefs = await page.locator("main a[href], #content a[href], .content a[href], article a[href]").evaluate_all(
-            "elements => elements.map(element => element.href)"
+        main_hrefs = await page.locator("a[href]").evaluate_all(
+            "elements => elements.filter(element => !element.closest('nav, header, footer, aside, [role=navigation]'))"
+            ".map(element => element.href)"
         )
         catalog_url = page.url or catalog_url
         await browser.close()
@@ -323,7 +324,7 @@ async def discover_product_urls(catalog_url: str) -> list[str]:
             url = urldefrag(urljoin(catalog_url, href))[0]
             parsed = urlparse(url)
             clean = parsed._replace(query="", fragment="").geturl().rstrip("/")
-            if parsed.netloc.lower() == catalog_host and clean != catalog_url.rstrip("/") and url_priority(clean) in {0, 1}:
+            if parsed.netloc.lower() == catalog_host and clean != catalog_url.rstrip("/") and url_priority(clean) in {0, 1, 2}:
                 fallback_urls.add(clean)
         fallback_urls = set(sorted(fallback_urls)[:40])
     return sorted(urls or fallback_urls)

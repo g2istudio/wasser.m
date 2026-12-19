@@ -30,6 +30,12 @@ def load_official_registry(path: str | Path) -> dict[str, dict]:
     return registry
 
 
+EUROPEAN_TLDS = {
+    "com", "eu", "net", "org", "shop", "store", "de", "at", "ch", "li", "lu", "nl", "be", "fr", "it", "es", "pt",
+    "pl", "cz", "sk", "hu", "si", "hr", "dk", "se", "no", "fi", "is", "ie", "uk", "gr", "ro", "bg", "ee", "lv", "lt",
+}
+
+
 def official_site_for_url(url: str, registry: dict[str, dict]) -> dict | None:
     domain = canonical_domain(url)
     if domain in registry:
@@ -44,6 +50,9 @@ def official_site_for_url(url: str, registry: dict[str, dict]) -> dict | None:
     # only the registrable label counts (visionaqua in shop.visionaqua.de), never a deeper sub-domain label
     registrable = labels[-3] if len(labels) >= 3 and labels[-2] in {"co", "com", "org", "net"} else (labels[-2] if len(labels) >= 2 else "")
     wanted = {registrable.replace("-", "")} if len(registrable.replace("-", "")) >= 6 else set()
+    # a regional shop outside Europe (alb-filter.ae with AED prices) is not the brand's European site
+    if labels[-1] not in EUROPEAN_TLDS:
+        wanted = set()
     if wanted:
         for registered, site in registry.items():
             token = registered.split(".")[0].replace("-", "")
