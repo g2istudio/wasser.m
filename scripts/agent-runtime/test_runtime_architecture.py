@@ -256,3 +256,19 @@ class RuleVetTest(unittest.TestCase):
         self.assertGreaterEqual(m["confidence"], 0.6)
         self.assertEqual("retailer", rule_vet("wasserfilter-shop.example", "Shop", "", shop, known)["kind"])
         self.assertEqual("other", rule_vet("bakery.example", "Bäckerei", "", "<body>Brot und Brötchen</body>", known)["kind"])
+
+
+class CleanModelTest(unittest.TestCase):
+    def test_model_names_are_cleaned(self):
+        from crawler.candidate_worker import clean_model
+        self.assertEqual("Hydro ECO", clean_model("The Kinetico Hydro® ECO™", "Kinetico"))
+        self.assertEqual("AOS-HERO-CHR", clean_model("High-Efficiency Reverse Osmosis System (AOS-HERO-CHR)", "A.O. Smith"))
+        snap = PageSnapshot(url="https://x/p", title="InterFlo", visible_text="",
+                            json_ld=['{"@type":"Product","name":"A.O. Smith InterFlo QuadPro SST"}'])
+        self.assertEqual("InterFlo QuadPro SST", clean_model("InterFlo", "A.O. Smith", snap))
+        self.assertEqual("G5P700", clean_model("G5P700", "Waterdrop"))
+
+    def test_brand_name_all_over_its_homepage_counts(self):
+        from companies import rule_vet
+        html = "<body>" + " ".join(["Grünbeck Wasseraufbereitung Enthärtungsanlage softliQ"] * 6) + "</body>"
+        self.assertIn(rule_vet("gruenbeck.de", "", "", html, ["BWT", "Judo"])["kind"], {"brand", "manufacturer"})

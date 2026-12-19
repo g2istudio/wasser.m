@@ -182,6 +182,32 @@ def _is_navigation_word(value: str | None) -> bool:
     return v.casefold() in NAVIGATION_WORDS or bool(SPEC_TOKEN.match(v))
 
 
+def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | None:
+    """Normalize a model name: no trademark signs, no leading "The" or brand, code from parentheses,
+    and a lone family word ("InterFlo") extended by the product name ("InterFlo QuadPro SST")."""
+    if not model:
+        return model
+    value = re.sub(r"[®™©]", "", model).strip()
+    value = re.sub(r"(?i)^the\s+", "", value)
+    if brand:
+        for _ in range(2):
+            value = re.sub(rf"(?i)^{re.escape(brand)}\s*", "", value).strip()
+    code = re.search(r"\(([A-Z0-9][A-Z0-9./-]{2,24})\)", value)
+    if code and re.search(r"\d|-", code.group(1)):
+        return code.group(1)
+    value = re.sub(r"\s+", " ", value).strip(" -–|,")
+    if snapshot is not None and value and " " not in value and not re.search(r"\d", value):
+        name = _jsonld_product_name(snapshot) or ""
+        name = re.sub(r"[®™©]", "", name)
+        name = re.sub(r"(?i)^the\s+", "", name).strip()
+        if brand:
+            name = re.sub(rf"(?i)^{re.escape(brand)}\s*", "", name).strip()
+        name = re.split(r"\s+[|–—-]\s+", name, maxsplit=1)[0].strip()
+        if name.casefold().startswith(value.casefold() + " ") and len(name.split()) <= 5:
+            value = name
+    return value or None
+
+
 def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
     """Brand and model from a product page; shared by preflight and extraction."""
     brand, model = identify_snapshot(snapshot)
@@ -201,6 +227,7 @@ def resolve_identity(snapshot, registry) -> tuple[str | None, str | None]:
         elif name and len(name.split()) <= 6 and normalized_identity_part(name) != normalized_identity_part(brand or "") \
                 and not _is_navigation_word(name):
             model = name
+    model = clean_model(model, brand, snapshot)
     if _is_navigation_word(model):
         model = None
     return brand, model

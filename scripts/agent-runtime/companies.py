@@ -23,7 +23,9 @@ NON_BRAND_DOMAINS = (
     "wikipedia.", "youtube.", "facebook.", "instagram.", "linkedin.", "reddit.", "pinterest.", "tiktok.",
     "test.de", "chip.de", "stern.de", "spiegel.de", "focus.de", "faz.net", "welt.de", "bild.de", "t-online.",
     "computerbild.", "techradar.", "which.co.uk", "quechoisir.", "altroconsumo.", "ocu.org", "consumentenbond.",
-    "europages.", "kompass.", "wlw.de", "yelp.", "trustpilot.", "google.", "bing.", "apple.com", "medium.com",
+    "europages.", "kompass.", "wlw.de", "directindustry.", "medicalexpo.", "industrystock.", "metoree.",
+    "firmendatenbanken.", "firmenwissen.", "northdata.", "dnb.com", "chemie.de", "archiexpo.", "made-in-china.",
+    "indiamart.", "tradeindia.", "globalsources.", "thomasnet.", "gelbeseiten.", "dasoertliche.", "11880.", "yelp.", "trustpilot.", "google.", "bing.", "apple.com", "medium.com",
 )
 
 COMPANY_SCHEMA = {
@@ -114,12 +116,19 @@ def _jsonld_brands(html: str) -> list[str]:
     return brands
 
 
-def rule_vet(domain: str, title: str, description: str, html: str, known_brands: list[str] | None = None) -> dict:
-    """Classifier without AI: own brand in product markup, manufacturer wording, no foreign brands."""
+def _fold(value: str) -> str:
+    return (value.casefold().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss"))
+
+
+def rule_vet(domain: str, title: str, description: str, html: str, known_brands: list[str] | None = None,
+             extra_html: str = "") -> dict:
+    """Classifier without AI: own brand in product markup, manufacturer wording, no foreign brands.
+    extra_html: about/company/imprint pages, read for manufacturer wording only."""
     text = visible_text(html, 30000).casefold() if html else ""
     if not text:
         return {"kind": "unknown", "confidence": 0.0, "reason": "homepage not reachable", "method": "rules"}
-    token = re.sub(r"[^a-z0-9]", "", domain.split(".")[0].casefold())
+    token = re.sub(r"[^a-z0-9]", "", _fold(domain.split(".")[0]))
+    about = visible_text(extra_html, 30000).casefold() if extra_html else ""
     jsonld = [b for b in _jsonld_brands(html)]
     own = [b for b in jsonld if token and token[:5] in re.sub(r"[^a-z0-9]", "", b.casefold())]
     foreign_markup = {b.casefold() for b in jsonld} - {b.casefold() for b in own}
@@ -130,15 +139,18 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
     shop = sum(1 for w in SHOP_WORDS if w in text)
     snippet = f"{title} {description}".casefold()
     maker += sum(1 for w in MANUFACTURER_WORDS if w in snippet)
+    maker += sum(1 for w in MANUFACTURER_WORDS if w in about and w not in text)
+    # the brand name all over its own homepage (BWT, Grünbeck) and no other brands
+    token_hits = len(re.findall(re.escape(token), re.sub(r"[^a-z0-9]", "", _fold(text)))) if len(token) >= 3 else 0
 
     if water == 0:
         kind, conf, reason = "other", 0.7, "no water treatment wording on the homepage"
     elif len(others) >= 3 or len(foreign_markup) >= 3 or shop >= 2:
         kind, conf, reason = "retailer", 0.7, f"other brands on the homepage: {', '.join(sorted(set(others))[:5]) or len(foreign_markup)}"
-    elif own or maker >= 2:
+    elif own or maker >= 2 or (token_hits >= 5 and not others):
         kind = "manufacturer" if maker >= 2 else "brand"
-        conf = min(0.85, 0.6 + 0.05 * maker + (0.1 if own else 0))
-        reason = f"own brand in product markup: {bool(own)}, manufacturer wording: {maker}"
+        conf = min(0.85, 0.6 + 0.05 * maker + (0.1 if own else 0) + (0.05 if token_hits >= 5 else 0))
+        reason = f"own brand in markup: {bool(own)}, manufacturer wording: {maker}, brand name on page: {token_hits}x"
     else:
         kind, conf, reason = "unknown", 0.3, "not enough signals"
     name = (own[0] if own else re.split(r"\s+[|–—:-]\s+", title or "")[0].strip()) or domain.split(".")[0].title()
@@ -154,7 +166,15 @@ def vet_company(domain: str, title: str, description: str, gemini=None, known_br
     homepage = visible_text(html, 6000) if html else ""
     global _AI_BLOCKED
     if gemini is None or _AI_BLOCKED:
-        result = rule_vet(domain, title, description, html, known_brands)
+        extra = ""
+        if html:
+            for path in ("/ueber-uns", "/unternehmen", "/about-us", "/about", "/company", "/impressum"):
+                page = fetch(urljoin(root, path.lstrip("/")), timeout=15)
+                if page is not None:
+                    extra += page.text[:200000]
+                    if len(extra) > 50000:
+                        break
+        result = rule_vet(domain, title, description, html, known_brands, extra)
         result["reachable"] = response is not None
         return result
     prompt = (
