@@ -66,7 +66,7 @@ ACCESSORY_TITLE_URL_TERMS = (
     "additional year",
     "gutschein", "geschenkgutschein", "gift card", "voucher", "geschenk",
     "ersatzteil", "dichtung", "o ring", "o-ring", "wandhalter", "halterung", "montageset",
-    "tankreiniger", "reiniger", "garantieverlängerung", "garantie verlängerung", "karton", "werkzeug", "schlüssel",
+    "tankreiniger", "reiniger", "herstellergarantie", "jahr garantie", "jahre garantie", "garantieverlängerung", "garantie verlängerung", "karton", "werkzeug", "schlüssel",
     "gobelet", "gobelets", "bonbonne", "bonbonnes", "becher", "trinkbecher", "cups", "bidon",
     "wassertest", "testkit", "test kit", "reagenz", "reagenzien", "chemikalien", "chemicals", "webinar", "webinare", "seminar", "schulung", "montageservice", "montage service",
     "installationsservice", "testomat", "messgerät", "testgerät", "teststreifen", "trinkflasche", "flasche", "bottle", "platine", "teflonband", "tankanschluss", "erweiterungs set", "erweiterungsset",
@@ -179,7 +179,7 @@ def _looks_like_article(snapshot) -> bool:
 
 def _looks_like_category(snapshot) -> bool:
     path = re.sub(r"https?://[^/]+", "", snapshot.url).casefold()
-    if re.search(r"/c/[^/]+/?$|/(beratung|beratung-service|service|infopaket)(/|-|$)|/(collections?|kategorie|category|categories|c|shop|produkte|products)/?$|/collections/[^/]+/?$|/(anlagen|osmoseanlagen|wasserfilter)-mit-", path):
+    if re.search(r"/c/|/famille/|/categorie/|/rubrique/|-kosten(-|/|$)|/kosten|/(beratung|beratung-service|service|infopaket)(/|-|$)|/(collections?|kategorie|category|categories|c|shop|produkte|products)/?$|/collections/[^/]+/?$|/(anlagen|osmoseanlagen|wasserfilter)-mit-", path):
         return True
     types = _jsonld_types(snapshot)
     if types & {"collectionpage", "itemlist", "offercatalog"} and "product" not in types:
@@ -356,6 +356,9 @@ def clean_model(model: str | None, brand: str | None, snapshot=None) -> str | No
     value = re.sub(r"\s+", " ", value).strip(" -–|,")
     value = re.sub(r"(?i)(^|\s)\.(eu|de|com|at|ch|net|org|shop)\b", " ", value).strip()  # "Evodrop .eu"
     value = re.sub(r"(?<=\d)\s+(EU|UK|US|INT|DE)$", "", value)  # regional variant of one model ("Osmo Pro 100 EU")
+    # "BWT NEXT, Adoucisseur d'eau calcaire": the description after the comma is not the model
+    value = re.split(r",\s+(?=[A-Za-zÀ-ÿ])", value, maxsplit=1)[0].strip()
+    value = re.sub(r"\s+\w{1,2}['’]?$", "", value) if re.search(r"\s\w['’]$|\s(d|l)$", value) else value  # "Adoucisseurs d"
 
     if snapshot is not None and value and " " not in value and not re.search(r"\d", value):
         value = _extend_family_word(value, brand, snapshot)

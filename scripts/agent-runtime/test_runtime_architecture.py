@@ -672,3 +672,33 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
                 self.assertEqual(["https://tappwater.co/p/1"], repository.queued_urls(domain="https://tappwater.at"))
             finally:
                 _os.environ.pop("WASSER_OFFICIAL_ALIASES", None)
+
+    def test_batch2_round2(self):
+        import json
+        from crawler.html_product import synthesize_product_jsonld
+        from crawler.candidate_worker import _looks_like_category, _looks_like_accessory, clean_model
+        from crawler.official_sites import alias_allowed
+        from extractor.category_rules import classify_technology
+        from extractor.commerce_parser import _find_quote, _lookup
+        html = ('<div itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">ENKI Direct Flow Umkehrosmoseanlage</h1>'
+                '<div itemprop="review" itemscope itemtype="https://schema.org/Review"><span itemprop="name">guter Preis, tolle Anlage</span></div>'
+                '<div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="899.00"><meta itemprop="priceCurrency" content="EUR"></div></div>')
+        node = json.loads(synthesize_product_jsonld(html))
+        self.assertEqual("ENKI Direct Flow Umkehrosmoseanlage", node["name"])
+        self.assertEqual(899.0, node["offers"]["price"])
+        for url in ("https://aqmos.example/c/filteranlagen/nitratfilteranlagen", "https://merkur.example/famille/adoucisseurs",
+                    "https://frei.example/entkalkungsanlage-kosten-schweiz/"):
+            self.assertTrue(_looks_like_category(PageSnapshot(url=url, title="X", visible_text="")), url)
+        self.assertTrue(_looks_like_accessory(PageSnapshot(url="https://ak.example/p", title="+1 Jahr Herstellergarantie", visible_text="")))
+        self.assertEqual("UV Disinfection", classify_technology("u", "GW300 Kompakt UV-Wasserfilter", "", "", {}, find_quote=_find_quote, lookup=_lookup)[0])
+        self.assertEqual("BWT NEXT", clean_model("BWT NEXT, Adoucisseur d'eau calcaire", "CPED"))
+        self.assertTrue(alias_allowed("tappwater.co", "TAPP Water", "https://tappwater.at/"))
+        self.assertFalse(alias_allowed("facebook.com", "TAPP Water", "https://tappwater.at/"))
+        self.assertFalse(alias_allowed("sedoparking.com", "Apic", "https://apic.example/"))
+        self.assertFalse(alias_allowed("othershop.fr", "Apic", "https://apic.example/"))
+
+    def test_same_page_keeps_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repository = ProductRepository(Path(tmp) / "agent.db")
+            self.assertEqual(repository.url_key("https://www.riva.example/duschfilter-riva-multi-slim/?x=1"),
+                             repository.url_key("https://riva.example/duschfilter-riva-multi-slim"))

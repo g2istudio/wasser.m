@@ -302,4 +302,17 @@ class AgentImportApiTest extends TestCase
         $this->assertSame('ready', $company->fresh()->status);
         $this->assertSame(1, $company->fresh()->products_count);
     }
+
+    public function test_refined_model_on_the_same_page_updates_the_card(): void
+    {
+        $importer = app(\App\Services\AgentProductImporter::class);
+        $card = fn ($model, $url) => ['identity' => ['brand' => ['value' => 'riva'], 'model' => ['value' => $model], 'product_name' => ['value' => 'riva '.$model]],
+            'sources' => ['manufacturer_url' => $url], 'taxonomy' => 'water_filtration'];
+        [$first, $created] = $importer->import($card('Multi SLIM', 'https://www.riva.example/duschfilter-riva-multi-slim/'), 'review');
+        $this->assertTrue($created);
+        [$second, $created] = $importer->import($card('Multi SLIM Duschfilter', 'https://riva.example/duschfilter-riva-multi-slim?ref=1'), 'review');
+        $this->assertFalse($created);
+        $this->assertSame($first->id, $second->id);
+        $this->assertSame(1, \App\Models\Product::count());
+    }
 }

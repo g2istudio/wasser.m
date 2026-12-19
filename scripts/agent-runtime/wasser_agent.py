@@ -140,8 +140,11 @@ def resolve_redirect_alias(root: str, brand: str) -> str:
     if not final_host or final_host.removeprefix("www.") == urlsplit(root).netloc.lower().removeprefix("www."):
         return root
     from crawler.official_sites import add_official_alias
-    add_official_alias(final_host, brand, root)
-    return f"{urlsplit(str(response.url)).scheme}://{final_host}/"
+    # the brand named on the target page vouches for it (apic → traitementdeleau.fr)
+    brand_on_page = bool(brand) and brand.casefold() in (response.text or "")[:200_000].casefold()
+    if add_official_alias(final_host, brand, root, trusted=brand_on_page):
+        return f"{urlsplit(str(response.url)).scheme}://{final_host}/"
+    return root
 
 
 async def discover_products(repository, meter, args) -> dict:
@@ -179,7 +182,15 @@ async def discover_products(repository, meter, args) -> dict:
             root_errors.append({"root": root, "error": f"{type(error).__name__}: {error}"[:300]})
             continue
         root_host = urlsplit(root).netloc.lower().removeprefix("www.")
-        found = [u for u in prioritize_urls(found) if urlsplit(u).netloc.lower().removeprefix("www.").endswith(root_host)]
+        # links to a sister shop of the same name (tappwater.at → tappwater.co) count as the brand's own
+        from crawler.official_sites import _name_token, add_official_alias
+        accepted_hosts = {root_host}
+        for host in {urlsplit(u).netloc.lower().removeprefix("www.") for u in found} - {root_host}:
+            if not host.endswith("." + root_host) and _name_token(host) == _name_token(root_host) \
+                    and add_official_alias(host, args.brand, root):
+                accepted_hosts.add(host)
+        found = [u for u in prioritize_urls(found)
+                 if any(urlsplit(u).netloc.lower().removeprefix("www.").endswith(h) for h in accepted_hosts)]
         accepted_for_root = []
         remaining = max(0, args.max_products - len(products))
         for url in found[:remaining]:

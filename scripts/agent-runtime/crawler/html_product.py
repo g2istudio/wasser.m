@@ -106,6 +106,22 @@ def _without_side_blocks(html: str) -> str:
     return str(soup)
 
 
+def _product_scope(html: str) -> str:
+    """The Product itemscope with nested itemscopes removed: a review's itemprop=name
+    ("guter Preis, tolle Anlage") must not become the product name."""
+    try:
+        from bs4 import BeautifulSoup
+    except ImportError:
+        return html
+    soup = BeautifulSoup(html, "html.parser")
+    product = soup.find(attrs={"itemtype": re.compile(r"schema\.org/Product", re.I)})
+    if product is None:
+        return html
+    for nested in product.find_all(attrs={"itemscope": True}):
+        nested.decompose()
+    return str(product)
+
+
 def _currency(token: str | None) -> str | None:
     if not token:
         return None
@@ -131,7 +147,8 @@ def synthesize_product_jsonld(html: str, url: str | None = None) -> str | None:
     if not (microdata or og_product or (cart and (h1_text or title_name))):
         return None
 
-    name = (_itemprop(html, "name") if microdata else None) or (_meta(html, "og:title") if og_product else None) \
+    own = _product_scope(html) if microdata else html  # without nested Review/Offer/Brand/Person scopes
+    name = (_itemprop(own, "name") if microdata else None) or (_meta(html, "og:title") if og_product else None) \
         or h1_text or title_name
     price = _price_number(_itemprop(html, "price") or _meta(html, "product:price:amount") or _meta(html, "og:price:amount"))
     currency = _itemprop(html, "priceCurrency") or _meta(html, "product:price:currency")
@@ -145,10 +162,10 @@ def synthesize_product_jsonld(html: str, url: str | None = None) -> str | None:
             currency = currency or _currency(match.currency)
     if price is not None and not currency:
         currency = "CHF" if re.search(r"\bCHF\b", html) or (url and re.search(r"\.ch(/|$)", url.split("?")[0])) else "EUR"
-    image = (_itemprop(html, "image") if microdata else None) or _meta(html, "og:image")
+    image = (_itemprop(own, "image") if microdata else None) or _meta(html, "og:image")
     sku = _itemprop(html, "sku") or _itemprop(html, "mpn")
     brand = _itemprop(html, "brand") or _meta(html, "product:brand")
-    description = (_itemprop(html, "description") if microdata else None) or _meta(html, "og:description") or _meta(html, "description")
+    description = (_itemprop(own, "description") if microdata else None) or _meta(html, "og:description") or _meta(html, "description")
     if not name:
         return None
     node = {"@context": "https://schema.org", "@type": "Product", "name": name[:200],

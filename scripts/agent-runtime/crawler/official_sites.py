@@ -42,19 +42,56 @@ def _aliases_path() -> Path:
     return Path(os.getenv("WASSER_OFFICIAL_ALIASES", str(Path(__file__).resolve().parents[1] / "data" / "official_aliases.json")))
 
 
-def add_official_alias(host: str, brand: str, evidence_url: str) -> None:
+ALIAS_BLOCKLIST = ("facebook.", "instagram.", "linkedin.", "youtube.", "twitter.", "x.com", "tiktok.", "pinterest.",
+                   "amazon.", "ebay.", "sedo.", "parking", "godaddy.", "wix.com", "jimdo", "google.", "bing.",
+                   "idealo.", "manomano.", "cdiscount.", "booking.", "wikipedia.")
+
+
+def _name_token(host: str) -> str:
+    labels = host.lower().removeprefix("www.").split(".")
+    label = labels[-3] if len(labels) >= 3 and labels[-2] in {"co", "com", "org", "net"} else (labels[-2] if len(labels) >= 2 else labels[0])
+    return label.replace("-", "")
+
+
+def alias_allowed(host: str, brand: str, evidence_url: str) -> bool:
+    """Only a redirect target that is plausibly the same company: no social network, marketplace or
+    domain parking, and the name shares a distinctive part with the original domain or the brand."""
+    low = host.lower()
+    if any(item in low for item in ALIAS_BLOCKLIST):
+        return False
+    new, old = _name_token(low), _name_token(urlparse(evidence_url).netloc or evidence_url)
+    brand_token = "".join(ch for ch in (brand or "").lower() if ch.isalnum())
+    for token in {old, brand_token}:
+        if len(token) >= 4 and (token in new or new in token):
+            return True
+    return False
+
+
+def add_official_alias(host: str, brand: str, evidence_url: str, *, trusted: bool = False) -> bool:
+    if not trusted and not alias_allowed(host, brand, evidence_url):
+        return False
     path = _aliases_path()
     path.parent.mkdir(parents=True, exist_ok=True)
+    lock = open(path.with_suffix(".lock"), "w")
     try:
-        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    except ValueError:
-        data = {}
-    domain = canonical_domain(f"https://{host}/")
-    if domain and domain not in data:
-        data[domain] = {"domain": domain, "brand": brand, "evidence_url": evidence_url}
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, path)
+        try:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)  # three worker threads/processes write this file
+        except ImportError:
+            pass
+        try:
+            data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        except ValueError:
+            data = {}
+        domain = canonical_domain(f"https://{host}/")
+        if domain and domain not in data:
+            data[domain] = {"domain": domain, "brand": brand, "evidence_url": evidence_url}
+            tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, path)
+    finally:
+        lock.close()
+    return True
 
 
 EUROPEAN_TLDS = {

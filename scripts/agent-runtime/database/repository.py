@@ -568,6 +568,22 @@ class ProductRepository:
             rows = connection.execute("SELECT product_json FROM products ORDER BY id").fetchall()
         return [WaterFilterProduct.model_validate_json(row["product_json"]) for row in rows]
 
+    @staticmethod
+    def url_key(url: str) -> str:
+        from urllib.parse import urlsplit
+        parts = urlsplit((url or "").strip())
+        return parts.netloc.lower().removeprefix("www.") + parts.path.lower().rstrip("/")
+
+    def product_by_source_url(self, url: str, brand: str | None = None) -> dict | None:
+        """The record already made from this page (to keep its identity when the model name is refined)."""
+        key = self.url_key(url)
+        with self._connect() as connection:
+            rows = connection.execute("SELECT id, brand, model, source_url FROM products WHERE source_url IS NOT NULL").fetchall()
+        for row in rows:
+            if self.url_key(row["source_url"]) == key and (not brand or row["brand"].casefold() == brand.casefold()):
+                return dict(row)
+        return None
+
     def product_rows(self, brand: str | None = None) -> list[dict]:
         query = (
             "SELECT id, brand, model, status, quality_status, source_url, product_json, "

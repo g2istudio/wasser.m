@@ -27,6 +27,13 @@ class AgentProductImporter
         $brand = $this->brand($brandName, $card);
         $slug = Str::slug($brand->slug.' '.$model);
         $existing = Product::where('slug', $slug)->first();
+        // Same manufacturer page, refined model name ("Multi SLIM" → "Multi SLIM Duschfilter"):
+        // update that card instead of creating a duplicate.
+        if (! $existing && ($sourceUrl = Arr::get($card, 'sources.manufacturer_url'))) {
+            $key = self::urlKey($sourceUrl);
+            $existing = Product::where('brand_id', $brand->id)->whereNotNull('source_url')->get()
+                ->first(fn (Product $p) => self::urlKey($p->source_url) === $key);
+        }
 
         $price = $this->value($card, 'commercial.current_price') ?? $this->value($card, 'commercial.msrp');
         $attributes = [
@@ -65,6 +72,15 @@ class AgentProductImporter
         $this->syncFilters($product, $card);
 
         return [$product, true];
+    }
+
+    /** URL identity: no scheme, www, query, fragment or trailing slash. */
+    public static function urlKey(?string $url): string
+    {
+        $parts = parse_url(trim((string) $url)) ?: [];
+        $host = preg_replace('/^www\./', '', strtolower($parts['host'] ?? ''));
+
+        return $host.rtrim(strtolower($parts['path'] ?? ''), '/');
     }
 
     /** Fields whose agent changes go live at once; everything else needs review on published products. */

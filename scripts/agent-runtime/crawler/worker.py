@@ -299,6 +299,12 @@ async def process_url(
         brand, model = resolve_identity(snapshot, registry)
         brand = expected_brand or brand
         model = expected_model or model
+        if brand and not expected_model:
+            # a page already made into a record keeps its identity ("Multi SLIM" must not become a second
+            # card "Multi SLIM Duschfilter" after a better title rule)
+            previous = repository.product_by_source_url(snapshot.url, brand) or repository.product_by_source_url(url, brand)
+            if previous:
+                model = previous["model"]
         if not brand or not model:
             detail = "Identity unavailable before extraction; blocked to prevent an unchecked duplicate"
             repository.update_queue_status(url, "DRAFT", detail)
