@@ -31,6 +31,10 @@
 <meta content="#ffffff" name="theme-color">
 {!! $headHtml ?? '' !!}
 @stack('head')
+<script>
+// a product photo the shop does not let us show (403 by Referer) or that is gone: neutral "Foto folgt" picture
+document.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&!t.dataset.fallback&&t.closest('.product-card,.device-photo,.compare-thumb,.autocomplete-item,table,#finder')){t.dataset.fallback='1';t.src='/assets/img/photo-coming.svg';}},true);
+</script>
 </head>
 <body {!! $bodyAttrs ?? 'class="wm-v2"' !!}>
 @include('partials.topbar', ['tagline' => $topbarTagline ?? null])

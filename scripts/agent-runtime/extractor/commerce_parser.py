@@ -262,6 +262,8 @@ def _absolute_image(value: object, url: str) -> str:
     candidate = urljoin(url, _clean(value))
     # WordPress thumbnails ("…-150x150.jpg"): the full-size file has the same name without the size
     candidate = re.sub(r"-\d{2,4}x\d{2,4}(?=\.(?:jpe?g|png|webp|gif|avif)(?:\?|$))", "", candidate, flags=re.I)
+    # PrestaShop thumbnails (cart_default 125 px): the large picture of the same product
+    candidate = re.sub(r"(?<=[-/])(cart|small|home|medium)_default(?=[/.])", "large_default", candidate)
     if not candidate.startswith("https://") or candidate.rstrip("/") == url.rstrip("/"):
         return ""
     path = candidate.split("?", 1)[0].casefold()
@@ -307,7 +309,10 @@ def _primary_image(node: dict, soup: BeautifulSoup, url: str, model: str = "") -
         return image
     og = _absolute_image(_meta(soup, "og:image", "twitter:image"), url)
     # a theme's share picture (water-tech /themes/…/share-header.jpg) is not the product
-    if og and not re.search(r"(?i)/themes?/|share|header|default|og-image|banner|placeholder", og):
+    generic = r"(?i)/themes?/|share|header|default|og-image|banner|placeholder|logo|ogp|teilen|menu_image|example\.com"
+    if og and re.search(generic, og):
+        og = ""  # the site's share picture or logo (AQMOS-MAIN-LOGO.png, teilen-standard.jpg) is not the product
+    if og:
         return og
     image = _model_image(soup, url, model)
     if image:
@@ -321,10 +326,6 @@ def _primary_image(node: dict, soup: BeautifulSoup, url: str, model: str = "") -
             found = _absolute_image(src, url)
             if found:
                 return found
-    if og:
-        return og
-    if image:
-        return image
     # Some Shopify themes omit Product JSON-LD and OpenGraph images while the
     # product gallery is still present in the main content.
     for candidate in soup.select("main img, [id*=Product] img, [class*=product] img"):

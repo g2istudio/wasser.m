@@ -125,9 +125,22 @@ class Product extends Model
         return array_values(array_filter($this->extra['lab_results'] ?? [], fn ($r) => ! empty($r['parameter']) && ! empty($r['result'])));
     }
 
+    public const PHOTO_PLACEHOLDER = 'assets/img/photo-coming.svg';
+
+    /** The product photo; a brand logo standing in for it (old cards) shows the neutral "Foto folgt" picture. */
+    public function photo(): string
+    {
+        $image = (string) $this->image;
+        if ($image === '' || preg_match('#(^|/)assets/brands/#', $image)) {
+            return self::PHOTO_PLACEHOLDER;
+        }
+
+        return $image;
+    }
+
     public function imageUrl(): ?string
     {
-        return asset_url($this->image);
+        return asset_url($this->photo());
     }
 
     public function url(): string
@@ -149,7 +162,7 @@ class Product extends Model
             'currency' => $this->currency,
             'rating' => $this->rating,
             'reviews' => $this->reviews_count,
-            'image' => $this->image,
+            'image' => $this->photo(),
             'featured' => $this->featured ?: null,
             'summary' => $this->summary,
             'specs' => $this->specs,
@@ -194,7 +207,7 @@ class Product extends Model
             'price' => $this->price ? number_format($this->price, 0, ',', '.').' €' : '—',
             'priceValue' => $this->price,
             'features' => [],
-            'image' => $this->image ? (preg_match('#^https?://#', $this->image) ? $this->image : ltrim($this->image, '/')) : '',
+            'image' => preg_match('#^https?://#', $this->photo()) ? $this->photo() : ltrim($this->photo(), '/'),
             'url' => 'products/'.$this->slug,
             'flow' => $pick(['rated_capacity_gpd', 'membrane_gpd', 'dispensing_flow_lpm', 'flow_l_min']),
             'membrane' => $pick(['membrane_type', 'technology']),

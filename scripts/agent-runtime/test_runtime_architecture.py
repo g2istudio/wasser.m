@@ -1180,3 +1180,12 @@ class WaveFixesTest(unittest.TestCase):
         self.assertTrue(_looks_like_category(snap("https://riva.de/legionellenfilter-einrichtungen/", "Legionellenfilter für Einrichtungen")))
         self.assertFalse(_looks_like_category(snap("https://riva.de/legionellenfilter-riva-l1/", "riva Legionellenfilter L1")))
         self.assertTrue(_looks_like_accessory(snap("https://riva.de/p/tuch", "Profi-Mikrofasertuch")))
+
+    def test_logo_share_images_and_prestashop_thumbnails(self):
+        from bs4 import BeautifulSoup
+        from extractor.commerce_parser import _primary_image, _absolute_image
+        for og in ("https://media.aqmos.com/AQMOS-MAIN-LOGO.png", "https://misterwater.eu/og/teilen-standard.jpg",
+                   "https://example.com/1200x630.png", "https://x.co.uk/styles/menu_image/public/vwt-markets.jpg"):
+            html = f'<meta property="og:image" content="{og}">'
+            self.assertEqual("", _primary_image({}, BeautifulSoup(html, "html.parser"), "https://x.example/p/a"), og)
+        self.assertEqual("https://apic.fr/1234-large_default/zetes.jpg", _absolute_image("https://apic.fr/1234-cart_default/zetes.jpg", "https://apic.fr/p"))
