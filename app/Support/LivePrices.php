@@ -30,6 +30,7 @@ class LivePrices
                 '<span>Technologie: ' => '<span><span data-de="Technologie" data-en="Technology">Technologie</span>: ',
                 '<span>Tanklos: Ja</span>' => '<span><span data-de="Tanklos" data-en="Tankless">Tanklos</span>: <span data-de="Ja" data-en="Yes">Ja</span></span>',
                 '<span>Tanklos: Nein</span>' => '<span><span data-de="Tanklos" data-en="Tankless">Tanklos</span>: <span data-de="Nein" data-en="No">Nein</span></span>',
+                '<span>Bauart: ' => '<span><span data-de="Bauart" data-en="Type">Bauart</span>: ',
                 '<span>Tanklos: ' => '<span><span data-de="Tanklos" data-en="Tankless">Tanklos</span>: ',
             ]);
             $body = preg_replace('#(<a class="btn small" href="[^"]*")>Alle Daten</a>#', '$1 data-de="Alle Daten" data-en="All data">Alle Daten</a>', $body);
