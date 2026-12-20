@@ -268,5 +268,15 @@ class SiteTest extends TestCase
         $this->assertStringNotContainsString('1.490 €', $html);
         $this->assertSame('1.497 €', $p->fresh()->compareCard()['price']);
     }
+
+    public function test_stored_cards_get_english_labels(): void
+    {
+        $card = '<div class="product-card" data-product-id="x1"><a class="photo" href="products/x1"></a><div class="brand">A</div><h3>X1</h3><div class="rating">Herstellerdaten</div><div class="price">1 €</div><div class="specs"><span>Technologie: RO</span><span>Installation: U</span><span>Tanklos: Ja</span></div><div class="actions"><a class="btn small" href="products/x1">Alle Daten</a><button class="btn small" data-compare="x1">+ Compare</button></div></div>';
+        $out = \App\Support\LivePrices::cardLabels($card);
+        $this->assertStringContainsString('data-en="All data"', $out);
+        $this->assertStringContainsString('data-en="Technology"', $out);
+        $this->assertStringContainsString('data-en="Yes"', $out);
+        $this->assertStringContainsString('data-en="Manufacturer data"', $out);
+    }
 }
 

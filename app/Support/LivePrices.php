@@ -21,9 +21,27 @@ class LivePrices
         return $p->money($p->price).(($p->extra['price_excl_vat'] ?? false) ? ' zzgl. MwSt.' : '');
     }
 
+    /** Stored cards have German labels only: give them data-de/data-en like resources/views/products/card.blade.php. */
+    public static function cardLabels(string $html): string
+    {
+        return preg_replace_callback(self::CARD, function ($m) {
+            $body = strtr($m[3], [
+                '<div class="rating">Herstellerdaten</div>' => '<div class="rating" data-de="Herstellerdaten" data-en="Manufacturer data">Herstellerdaten</div>',
+                '<span>Technologie: ' => '<span><span data-de="Technologie" data-en="Technology">Technologie</span>: ',
+                '<span>Tanklos: Ja</span>' => '<span><span data-de="Tanklos" data-en="Tankless">Tanklos</span>: <span data-de="Ja" data-en="Yes">Ja</span></span>',
+                '<span>Tanklos: Nein</span>' => '<span><span data-de="Tanklos" data-en="Tankless">Tanklos</span>: <span data-de="Nein" data-en="No">Nein</span></span>',
+                '<span>Tanklos: ' => '<span><span data-de="Tanklos" data-en="Tankless">Tanklos</span>: ',
+            ]);
+            $body = preg_replace('#(<a class="btn small" href="[^"]*")>Alle Daten</a>#', '$1 data-de="Alle Daten" data-en="All data">Alle Daten</a>', $body);
+
+            return $m[1].$body.$m[4];
+        }, $html);
+    }
+
     /** Price blocks of the product cards on a listing page. */
     public static function cards(string $html): string
     {
+        $html = self::cardLabels($html);
         if (! preg_match_all(self::CARD, $html, $all)) {
             return $html;
         }
