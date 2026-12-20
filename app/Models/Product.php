@@ -200,6 +200,10 @@ class Product extends Model
     private function baseCompareCard(): array
     {
         if ($card = $this->extra['compare_card'] ?? null) {
+            if ($this->price !== null) {  // the stored card was written at migration; the database price is current
+                $card['price'] = \App\Support\LivePrices::label($this);
+                $card['priceValue'] = $this->price;
+            }
             if ($this->category) {
                 $card['subcat'] = $card['cat'] ?? null;
                 $card['cat'] = $this->category->name_en;

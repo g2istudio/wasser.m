@@ -84,6 +84,10 @@ class PageController extends Controller
                 $page->main_html = \App\Support\CatalogGrid::sync($page->main_html);
             }
 
+            if ($page->pageable instanceof Product) {
+                [$page->main_html, $page->head_html] = \App\Support\LivePrices::productPage($page->pageable, $page->main_html, $page->head_html);
+            }
+            $page->main_html = \App\Support\LivePrices::cards($page->main_html);
             // stored legacy links "products/x" break on "/products/" (-> /products/products/x): make them absolute
             $page->main_html = preg_replace('#\b(href|src)="(?!/|https?:|mailto:|tel:|\#|data:)(products|brands|articles|assets|compare|knowledge|technologies|finder|community|professionals)\b#', '$1="/$2', $page->main_html);
 

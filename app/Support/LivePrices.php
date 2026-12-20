@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Product;
+
+/**
+ * Migrated pages carry the price as text (product page, JSON-LD, product cards on /products, brand pages, home).
+ * The database is the truth: the agent or the admin changes products.price, and the stored text follows at render.
+ */
+class LivePrices
+{
+    private const CARD = '#(<div class="product-card" data-product-id="([^"]+)">)(.*?)(</button></div></div>)#s';
+
+    public static function label(Product $p): ?string
+    {
+        if ($p->price === null) {
+            return null;
+        }
+
+        return $p->money($p->price).(($p->extra['price_excl_vat'] ?? false) ? ' zzgl. MwSt.' : '');
+    }
+
+    /** Price blocks of the product cards on a listing page. */
+    public static function cards(string $html): string
+    {
+        if (! preg_match_all(self::CARD, $html, $all)) {
+            return $html;
+        }
+        $products = Product::published()->whereIn('slug', array_unique($all[2]))->get()->keyBy('slug');
+
+        return preg_replace_callback(self::CARD, function ($m) use ($products) {
+            $label = ($p = $products[$m[2]] ?? null) ? self::label($p) : null;
+            if ($label === null) {
+                return $m[0];
+            }
+
+            return $m[1].preg_replace('#(<div class="price">)[^<]*(</div>)#', '${1}'.str_replace(['\\', '$'], ['\\\\', '\\$'], e($label)).'${2}', $m[3], 1).$m[4];
+        }, $html);
+    }
+
+    /** The product's own page: the price block and the Offer in JSON-LD. */
+    public static function productPage(Product $p, string $main, ?string $head): array
+    {
+        $label = self::label($p);
+        if ($label === null) {
+            return [$main, $head];
+        }
+        $main = preg_replace('#(<div class="price">)[^<]*(</div>)#', '${1}'.str_replace(['\\', '$'], ['\\\\', '\\$'], e($label)).'${2}', $main, 1);
+        // "Preisstatus" row of legacy pages
+        $main = preg_replace('#(<td>Preisstatus</td><td>)[^<]*(</td>)#u', '${1}'.str_replace(['\\', '$'], ['\\\\', '\\$'], e($label)).'${2}', $main, 1);
+        if ($head !== null) {
+            $amount = number_format((float) $p->price, 2, '.', '');
+            $head = preg_replace('/("price"\s*:\s*)("?)[0-9.]+\2/', '${1}"'.$amount.'"', $head);
+            $head = preg_replace('/("priceCurrency"\s*:\s*)"[A-Z]{3}"/', '${1}"'.strtoupper($p->currency ?: 'EUR').'"', $head);
+        }
+
+        return [$main, $head];
+    }
+}

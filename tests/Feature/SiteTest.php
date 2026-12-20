@@ -254,5 +254,19 @@ class SiteTest extends TestCase
         $this->assertStringContainsString('New Osmo', $html);
         $this->assertSame(1, substr_count($html, 'Old One'));
     }
+
+    public function test_stored_pages_show_the_database_price(): void
+    {
+        $p = \App\Models\Product::create(['slug' => 'lp-drop', 'brand_name' => 'LP', 'name' => 'Drop', 'status' => 'published', 'price' => 1497, 'currency' => 'EUR',
+            'extra' => ['compare_card' => ['id' => 'lp-drop', 'brand' => 'LP', 'name' => 'Drop', 'price' => '1.490 €', 'priceValue' => 1490]]]);
+        $p->page()->create(['path' => 'products/lp-drop', 'type' => 'product', 'title' => 'Drop', 'in_sitemap' => true,
+            'head_html' => '<script type="application/ld+json">{"@type":"Product","offers":{"price": "1490.00","priceCurrency":"EUR"}}</script>',
+            'main_html' => '<main><div class="price">1.490 €</div></main>']);
+        $html = $this->get('/products/lp-drop')->assertOk()->getContent();
+        $this->assertStringContainsString('<div class="price">1.497 €</div>', $html);
+        $this->assertStringContainsString('"price": "1497.00"', $html);
+        $this->assertStringNotContainsString('1.490 €', $html);
+        $this->assertSame('1.497 €', $p->fresh()->compareCard()['price']);
+    }
 }
 

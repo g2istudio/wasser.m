@@ -353,6 +353,29 @@ GROSS_PRICE = re.compile(r"(?i)\d[\d .,]*\s*€\s*TTC\b|inkl\.?\s*(?:MwSt|USt|St
 SUBSCRIPTION = re.compile(r"(?i)subscription|\babo\b|abonnement|abonnier|sparabo|suscripci|abbonamento")
 
 
+def _shopify_plain_price(source: str, html: str) -> tuple[float, str] | None:
+    """NU Aqua: the Shopify page's only Offer is the cheaper "System With Subscription" variant, and the word is
+    not in it. /products/<handle>.json lists the variants by name: the first one without a subscription wins."""
+    match = re.match(r"(https?://[^/]+)/(?:[a-z]{2}(?:-[a-z]{2})?/)?products/([^/?#]+)", source or "")
+    if not match or not re.search(r"cdn\.shopify\.com|Shopify\.shop", html or ""):
+        return None
+    try:
+        response = polite_get(f"{match.group(1)}/products/{match.group(2)}.json", headers={"User-Agent": USER_AGENT}, timeout=20)
+        response.raise_for_status()
+        variants = (response.json().get("product") or {}).get("variants") or []
+    except Exception:
+        return None
+    named = [(v, " ".join(str(v.get(k) or "") for k in ("title", "option1", "option2", "option3"))) for v in variants if isinstance(v, dict)]
+    if not any(SUBSCRIPTION.search(text) for _, text in named):
+        return None
+    plain = [(v, text) for v, text in named if not SUBSCRIPTION.search(text) and _number(str(v.get("price") or ""))]
+    plain.sort(key=lambda item: 0 if re.search(r"(?i)\bonly\b|\bnur\b|ohne", item[1]) else 1)
+    if not plain:
+        return None
+    variant, text = plain[0]
+    return _number(str(variant["price"])), f"{text.strip()} {variant['price']}".strip()
+
+
 def _net_price_quote(offers: dict, text: str) -> str:
     """The shop shows the price without VAT ("1 290,00 € HT", priceSpecification valueAddedTaxIncluded false):
     the quote that says so, or "" when the price includes VAT or nothing says."""
@@ -948,6 +971,9 @@ def extract_commerce_product(url: str, brand: str, model: str,
         currency = _clean(offers.get("priceCurrency"))
         if price is not None and _number(str(price)) is not None:
             product.commercial.current_price = _evidence(_number(str(price)), str(price), source, currency or None)
+            plain = _shopify_plain_price(source, str(soup)[:400000])
+            if plain:
+                product.commercial.current_price = _evidence(plain[0], plain[1], source, currency or None)
             net = _net_price_quote(offers, page_visible_text)
             if net:
                 product.commercial.price_excludes_vat = _evidence(True, net, source)

@@ -230,3 +230,19 @@ class PriceVariantsTest(unittest.TestCase):
         offers = [{"name": "System With Subscription", "price": "399"}, {"name": "System Only", "price": "499"}]
         plain = [o for o in offers if not SUBSCRIPTION.search(json.dumps(o))]
         self.assertEqual("499", plain[0]["price"])
+
+
+class ShopifyVariantTest(unittest.TestCase):
+    def test_plain_variant_beats_subscription(self):
+        from unittest import mock
+        from extractor import commerce_parser as cp
+        class R:
+            def raise_for_status(self): pass
+            def json(self):
+                return {"product": {"variants": [{"title": "System With Subscription", "price": "382.95"},
+                                                 {"title": "System Only", "price": "449.95"}]}}
+        with mock.patch.object(cp, "polite_get", return_value=R()):
+            got = cp._shopify_plain_price("https://nuaquasystems.com/products/x?variant=1", '<script src="https://cdn.shopify.com/a.js">')
+        self.assertEqual(449.95, got[0])
+        with mock.patch.object(cp, "polite_get", return_value=R()):
+            self.assertIsNone(cp._shopify_plain_price("https://example.com/p/x", "cdn.shopify.com"))
