@@ -31,6 +31,11 @@ class PageController extends Controller
         if ($redirect = Redirect::where('from_path', $path)->first()) {
             return redirect($redirect->to_path, $redirect->status);
         }
+        // "/products/products/x": a relative link followed from "/products/" (old static site)
+        $collapsed = preg_replace('#^([a-z0-9-]+)/(?:\1/)+#', '$1/', $path);
+        if ($collapsed !== $path) {
+            return redirect('/'.$collapsed, 301);
+        }
 
         $page = null;
         if (app()->getLocale() === 'en') {
@@ -52,7 +57,9 @@ class PageController extends Controller
         // Unpublished products are visible to admins only, as a marked preview.
         $preview = null;
         if ($page && $page->pageable instanceof Product && $page->pageable->status !== Product::STATUS_PUBLISHED) {
-            abort_unless(self::isAdmin(), 404);
+            if (! self::isAdmin()) {
+                return self::fallback($path) ?? abort(404);
+            }
             $preview = $page->pageable;
         }
         if ($page) {
@@ -73,6 +80,9 @@ class PageController extends Controller
                 $page->main_html = \App\Support\CatalogGrid::sync($page->main_html);
             }
 
+            // stored legacy links "products/x" break on "/products/" (-> /products/products/x): make them absolute
+            $page->main_html = preg_replace('#\b(href|src)="(?!/|https?:|mailto:|tel:|\#|data:)(products|brands|articles|assets|compare|knowledge|technologies|finder|community|professionals)\b#', '$1="/$2', $page->main_html);
+
             return self::markPreview(response()->view('pages.show', ['page' => $page]), $preview);
         }
 
@@ -80,7 +90,10 @@ class PageController extends Controller
         // have no legacy page and are rendered from the template.
         if (preg_match('#^products/([a-z0-9-]+)$#', $path, $m)) {
             $query = self::isAdmin() ? Product::query() : Product::published();
-            $product = $query->with('brand')->where('slug', $m[1])->firstOrFail();
+            $product = $query->with('brand')->where('slug', $m[1])->first();
+            if (! $product) {
+                return self::fallback($path) ?? abort(404);
+            }
 
             return self::markPreview(response()->view('products.show', ['product' => $product]),
                 $product->status !== Product::STATUS_PUBLISHED ? $product : null);
@@ -88,14 +101,71 @@ class PageController extends Controller
 
         // Brands added by the discovery batches have no legacy page: rendered from the template
         if (preg_match('#^brands/([a-z0-9-]+)$#', $path, $m)) {
-            $brand = \App\Models\Brand::public()->where('slug', $m[1])->firstOrFail();
-            $products = $brand->products()->published()->with('category')->orderBy('name')->get();
-            abort_if($products->isEmpty(), 404);
+            $brand = \App\Models\Brand::public()->where('slug', $m[1])->first();
+            $products = $brand?->products()->published()->with('category')->orderBy('name')->get() ?? collect();
+            if ($products->isEmpty()) {
+                return self::fallback($path) ?? abort(404);
+            }
 
             return response()->view('brands.show', ['brand' => $brand, 'products' => $products]);
         }
 
-        abort(404);
+        return self::fallback($path) ?? abort(404);
+    }
+
+    /**
+     * Old, hidden or mistyped addresses (Search Console 404s): a permanent redirect to the closest live page.
+     * A hidden product goes to its brand or the catalogue with 302, because it may be published later.
+     * Files (".jpg", ".pdf") stay 404.
+     */
+    private static function fallback(string $path): ?\Illuminate\Http\RedirectResponse
+    {
+        if ($path === '' || preg_match('#\.[a-z0-9]{2,5}$#i', $path) || preg_match('#^(admin|api|livewire|filament|storage|data)(/|$)#', $path)) {
+            return null;
+        }
+        $live = fn (string $p) => Page::where('path', $p)->whereNull('pageable_id')->exists();
+
+        if (preg_match('#^products/([a-z0-9-]+)#', $path, $m)) {
+            $slug = $m[1];
+            $hidden = Product::where('slug', $slug)->first();
+            if ($hidden) {
+                $brand = $hidden->brand;
+                $to = $brand && $brand->discovery_status === null && $brand->products()->published()->exists() ? '/brands/'.$brand->slug : '/products';
+
+                return redirect($to, 302);
+            }
+            // renamed card: same brand prefix and the longest common start of the slug
+            $best = null;
+            $bestLen = 0;
+            foreach (Product::published()->where('slug', 'like', explode('-', $slug)[0].'-%')->pluck('slug') as $candidate) {
+                $len = strlen($candidate) <= strlen($slug) && str_starts_with($slug, $candidate) ? strlen($candidate)
+                    : (str_starts_with($candidate, $slug) ? strlen($slug) : 0);
+                if ($len > $bestLen) {
+                    [$best, $bestLen] = [$candidate, $len];
+                }
+            }
+            if ($best && $bestLen >= max(8, (int) (strlen($slug) * 0.6))) {
+                return redirect('/products/'.$best, 301);
+            }
+
+            return redirect('/products', 301);
+        }
+        if (str_starts_with($path, 'brands/')) {
+            return redirect('/brands', 301);
+        }
+        if (str_starts_with($path, 'articles/')) {
+            return redirect('/knowledge', 301);
+        }
+        // closest live parent ("/technologies/x/y" -> "/technologies"), else the home page
+        $parts = explode('/', $path);
+        while (count($parts) > 1) {
+            array_pop($parts);
+            if ($live(implode('/', $parts))) {
+                return redirect('/'.implode('/', $parts), 301);
+            }
+        }
+
+        return redirect('/', 301);
     }
 
     private static function isAdmin(): bool

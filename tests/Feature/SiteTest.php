@@ -36,7 +36,7 @@ class SiteTest extends TestCase
         $this->get('/products.html')->assertRedirect('/products')->assertStatus(301);
         $this->get('/index.html')->assertRedirect('/')->assertStatus(301);
         $this->get('/reviews')->assertRedirect('/community')->assertStatus(301);
-        $this->get('/does-not-exist')->assertNotFound();
+        $this->get('/does-not-exist')->assertRedirect('/')->assertStatus(301);
     }
 
     public function test_feeds_and_sitemap(): void
@@ -50,13 +50,13 @@ class SiteTest extends TestCase
         $p = Product::create(['slug' => 'test-brand-x1', 'brand_name' => 'Test Brand', 'name' => 'X1', 'status' => 'published', 'specs' => ['flow_l_min' => 2]]);
         $this->get('/products/test-brand-x1')->assertOk()->assertSee('Test Brand X1')->assertSee('Durchfluss (l/min)');
         $p->update(['status' => 'review']);
-        $this->get('/products/test-brand-x1')->assertNotFound();
+        $this->get('/products/test-brand-x1')->assertStatus(302)->assertDontSee('Durchfluss');
 
         // Admins see unpublished cards as a marked, non-indexed preview.
         $admin = \App\Models\User::factory()->create(['is_admin' => true]);
         $this->actingAs($admin)->get('/products/test-brand-x1')->assertOk()
             ->assertSee('Vorschau für Admins')->assertSee('Test Brand X1')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
-        $this->actingAs(\App\Models\User::factory()->create(['is_admin' => false]))->get('/products/test-brand-x1')->assertNotFound();
+        $this->actingAs(\App\Models\User::factory()->create(['is_admin' => false]))->get('/products/test-brand-x1')->assertStatus(302);
     }
 
     public function test_reviews_are_moderated(): void
@@ -199,7 +199,7 @@ class SiteTest extends TestCase
         $this->get('/brands/durlem')->assertOk()->assertSee('VSlim 4+')->assertDontSee('Hidden Part')->assertSee('Offizielle Website');
         $pending = \App\Models\Brand::create(['name' => 'Pending', 'slug' => 'pending', 'discovery_status' => 'pending']);
         \App\Models\Product::create(['slug' => 'pending-x', 'brand_id' => $pending->id, 'brand_name' => 'Pending', 'name' => 'X', 'status' => 'published']);
-        $this->get('/brands/pending')->assertNotFound();
+        $this->get('/brands/pending')->assertRedirect('/brands');
         $this->get('/sitemap.xml')->assertOk()->assertSee('/brands/durlem');
         \App\Models\Page::updateOrCreate(['path' => 'brands'], ['type' => 'page', 'title' => 'Marken', 'in_sitemap' => true, 'raw_html' => null,
             'main_html' => '<main><p data-de="85 bekannte Hersteller" data-en="85 established manufacturers">85 bekannte Hersteller</p><div class="grid"><a class="brand-directory-card" href="/brands/bwt">BWT<p class="brand-meta">Germany · 3 Modelle</p></a><a class="brand-directory-card" href="/brands/durlem-old">Old<p class="brand-meta">— · 1 Modelle</p></a></div><div class="panel brand-empty" id="brandDirectoryEmpty" hidden></div></main>']);
@@ -225,4 +225,20 @@ class SiteTest extends TestCase
         $this->assertNull(\App\Support\Tco::for($p->fresh()));
         $this->assertSame('€', \App\Models\Product::currencySymbol(null));
     }
+
+    public function test_broken_addresses_redirect(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Judo', 'slug' => 'judo-x', 'website' => 'https://judo.example']);
+        \App\Models\Product::create(['slug' => 'jx-judo-i-fill', 'brand_id' => $brand->id, 'brand_name' => 'Judo', 'name' => 'i-fill', 'status' => 'published']);
+        \App\Models\Product::create(['slug' => 'jx-judo-old-part', 'brand_id' => $brand->id, 'brand_name' => 'Judo', 'name' => 'Part', 'status' => 'review']);
+        $this->get('/products/products/jx-judo-i-fill')->assertRedirect('/products/jx-judo-i-fill')->assertStatus(301);
+        $this->get('/products/jx-judo-i-fill')->assertOk();
+        $this->get('/products/jx-judo-i-fill-weiss')->assertRedirect('/products/jx-judo-i-fill')->assertStatus(301);
+        $this->get('/products/jx-judo-old-part')->assertRedirect('/brands/judo-x')->assertStatus(302);
+        $this->get('/products/nothing-like-this')->assertRedirect('/products')->assertStatus(301);
+        $this->get('/brands/unknown-brand')->assertRedirect('/brands');
+        $this->get('/some/old/page')->assertRedirect('/');
+        $this->get('/assets/img/missing.jpg')->assertNotFound();
+    }
 }
+

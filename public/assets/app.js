@@ -14,7 +14,8 @@ let compareDockActivated=isComparePage;
 let compareDockDismissed=false;
 const lang=()=>storageGet('wasserLang','de');
 const tr=(de,en)=>lang()==='de'?de:en;
-function basePrefix(){const parts=location.pathname.split('/').filter(Boolean);return '../'.repeat(Math.max(0,parts.length-1))}
+// absolute from the site root: relative "products/x" on /products/ became /products/products/x (404s in Search Console)
+function basePrefix(){return '/'}
 function catalogImageSrc(src){return /^https?:\/\//i.test(String(src||''))?src:basePrefix()+src}
 function save(){storageSet('wasserCompare',JSON.stringify(selected));renderDock()}
 function addCompare(id){compareDockActivated=true;compareDockDismissed=false;if(selected.includes(id)){selected=selected.filter(x=>x!==id)}else{if(selected.length>=MAX_COMPARE){alert(tr(`Es können maximal ${MAX_COMPARE} Geräte verglichen werden`,`You can compare a maximum of ${MAX_COMPARE} devices`));return}selected.push(id)}save()}
@@ -669,7 +670,7 @@ function injectHydrogenCatalogCards(){
   const card=document.createElement('div');
   card.className='product-card';card.dataset.productId=product.id;
   const brandUrl=hydrogenBrandPage(product.brand);
-  card.innerHTML=`<div class="photo"><img alt="${product.brand} ${product.name}" src="${product.image}"></div>${brandUrl?`<a class="brand" href="${brandUrl}">${product.brand}</a>`:`<div class="brand">${product.brand}</div>`}<h3>${product.name}</h3><div class="rating"></div><div class="price">${product.price}</div><div class="specs"><span>${product.flow} · ${product.membrane}</span><span>${product.ppb?`bis ${new Intl.NumberFormat('de-DE').format(product.ppb)} PPB`:'H₂-Wert nicht veröffentlicht'}</span><span>${product.warranty}</span></div><div class="actions"><a class="btn small" href="${product.url}">Alle Daten</a><button class="btn small" data-compare="${product.id}">+ Compare</button></div>`;
+  card.innerHTML=`<div class="photo"><img alt="${product.brand} ${product.name}" src="${catalogImageSrc(product.image)}"></div>${brandUrl?`<a class="brand" href="${brandUrl}">${product.brand}</a>`:`<div class="brand">${product.brand}</div>`}<h3>${product.name}</h3><div class="rating"></div><div class="price">${product.price}</div><div class="specs"><span>${product.flow} · ${product.membrane}</span><span>${product.ppb?`bis ${new Intl.NumberFormat('de-DE').format(product.ppb)} PPB`:'H₂-Wert nicht veröffentlicht'}</span><span>${product.warranty}</span></div><div class="actions"><a class="btn small" href="/${product.url}">Alle Daten</a><button class="btn small" data-compare="${product.id}">+ Compare</button></div>`;
   grid.appendChild(card);
  });
 }
@@ -678,9 +679,9 @@ injectHydrogenCatalogCards();
 function injectHydrogenBrands(){
  const grid=document.querySelector('.brand-directory-grid');if(!grid)return;
  [
-  {slug:'ionbottles',name:'ionBottles',country:'USA',logo:'assets/brands/ionbottles.svg',text:'Portable PEM-Hydrogenflaschen mit digitalen Funktionen und Labordaten.'},
-  {slug:'level-up-way',name:'Level Up Way',country:'USA',logo:'assets/brands/level-up-way.svg',text:'Kompakte Hydrogen-Wassergeräte und Wellnessprodukte.'}
- ].forEach(brand=>{if(grid.querySelector(`[href$="brands/${brand.slug}"]`))return;const card=document.createElement('a');card.className='brand-directory-card';card.href=`brands/${brand.slug}`;card.dataset.brandName=brand.name.toLowerCase();card.dataset.brandCountry=brand.country.toLowerCase();card.innerHTML=`<div class="brand-logo-wrap"><img src="${brand.logo}" alt="${brand.name} Logo" loading="lazy"></div><div class="brand-card-body"><span class="badge">Hydrogen Water</span><h3>${brand.name}</h3><p>${brand.text}</p><span class="brand-meta">${brand.country} · 1 Modell</span><span class="brand-link">Profil ansehen →</span></div>`;grid.appendChild(card)});
+  {slug:'ionbottles',name:'ionBottles',country:'USA',logo:'/assets/brands/ionbottles.svg',text:'Portable PEM-Hydrogenflaschen mit digitalen Funktionen und Labordaten.'},
+  {slug:'level-up-way',name:'Level Up Way',country:'USA',logo:'/assets/brands/level-up-way.svg',text:'Kompakte Hydrogen-Wassergeräte und Wellnessprodukte.'}
+ ].forEach(brand=>{if(grid.querySelector(`[href$="brands/${brand.slug}"]`))return;const card=document.createElement('a');card.className='brand-directory-card';card.href=`/brands/${brand.slug}`;card.dataset.brandName=brand.name.toLowerCase();card.dataset.brandCountry=brand.country.toLowerCase();card.innerHTML=`<div class="brand-logo-wrap"><img src="${brand.logo}" alt="${brand.name} Logo" loading="lazy"></div><div class="brand-card-body"><span class="badge">Hydrogen Water</span><h3>${brand.name}</h3><p>${brand.text}</p><span class="brand-meta">${brand.country} · 1 Modell</span><span class="brand-link">Profil ansehen →</span></div>`;grid.appendChild(card)});
 }
 injectHydrogenBrands();
 

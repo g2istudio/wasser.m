@@ -199,7 +199,7 @@ class AgentImportApiTest extends TestCase
         \Illuminate\Support\Facades\Cache::forever('discovery.query_cursor', 10000);
         $this->artisan('wasser:discovery')->assertSuccessful();
         $this->assertSame('ready', $batch->fresh()->status);
-        $this->get('/products/aquaone-ro-7')->assertNotFound();
+        $this->get('/products/aquaone-ro-7')->assertRedirect('/products')->assertStatus(302); // hidden company: no brand page
         $n = app(\App\Services\CompanyDiscovery::class)->approve($batch->fresh());
         $this->assertSame(1, $n);
         $this->assertSame('published', $ro7->fresh()->status);
