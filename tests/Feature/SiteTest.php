@@ -239,6 +239,8 @@ class SiteTest extends TestCase
         $this->get('/brands/unknown-brand')->assertRedirect('/brands');
         $this->get('/some/old/page')->assertRedirect('/');
         $this->get('/assets/img/missing.jpg')->assertNotFound();
+        $this->get('/vergleich/jx-judo-i-fill')->assertRedirect('/products/jx-judo-i-fill');
+        $this->get('/professionals/anfrage')->assertRedirect('/professionals');
     }
 }
 

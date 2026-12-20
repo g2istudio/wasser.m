@@ -150,6 +150,10 @@ class PageController extends Controller
 
             return redirect('/products', 301);
         }
+        // "/vergleich/one-product" (no "-vs-"): the product itself
+        if (preg_match('#^vergleich/([a-z0-9-]+)$#', $path, $m)) {
+            return redirect(Product::published()->where('slug', $m[1])->exists() ? '/products/'.$m[1] : '/compare', 301);
+        }
         if (str_starts_with($path, 'brands/')) {
             return redirect('/brands', 301);
         }

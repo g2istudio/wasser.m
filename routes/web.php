@@ -32,6 +32,7 @@ $pages = function () {
     Route::get('/professionals/eintragen', [InstallerController::class, 'registerForm']);
     Route::post('/professionals/eintragen', [InstallerController::class, 'register'])->middleware('throttle:3,10');
     Route::post('/professionals/anfrage', [InstallerController::class, 'request'])->middleware('throttle:5,10');
+    Route::get('/professionals/anfrage', fn () => redirect('/professionals', 301));
     Route::get('/professionals/{slug}', [InstallerController::class, 'show'])->where('slug', '[a-z0-9-]+');
 
     Route::get('/{path?}', [PageController::class, 'show'])->where('path', '.*');

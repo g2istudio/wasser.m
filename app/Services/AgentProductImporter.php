@@ -197,7 +197,8 @@ class AgentProductImporter
                 && preg_match('/filter|kartusche|membran|cartridge|membrane/iu', $text)
                 && preg_match_all('/(?:([A-Za-z0-9][A-Za-z0-9\-\/\.]*[A-Za-z0-9])\s*[:=]?\s*)?(\d+(?:[.,]\d+)?)\s*(?:-\s*\d+\s*)?'.$unit.'/iu', $value.' '.($u['unit'] ?? ''), $mm, PREG_SET_ORDER)) {
                 $label = preg_replace('/(lebensdauer|wechselintervall|standzeit|\(.*?\))/iu', '', $name);
-                $label = trim(preg_replace('/\b(des|der|die|of|the|wechsel|lifetime|lifespan|life|austausch|replacement|ersatz)\b/iu', '', $label), " :-–");
+                // trim() works on bytes and would cut "–" in half (broken UTF-8, 500 on import)
+                $label = preg_replace('/^[\s:\-–]+|[\s:\-–]+$/u', '', preg_replace('/\b(des|der|die|of|the|wechsel|lifetime|lifespan|life|austausch|replacement|ersatz)\b/iu', '', $label));
                 $label = $label !== '' && ! preg_match('/^filters?$/iu', $label) ? $label : 'Ersatzfilter';
                 foreach ($mm as $i => $hit) {
                     $code = $hit[1] ?? '';

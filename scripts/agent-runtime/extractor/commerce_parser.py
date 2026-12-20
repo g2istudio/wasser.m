@@ -346,8 +346,8 @@ def _primary_image(node: dict, soup: BeautifulSoup, url: str, model: str = "") -
 
 
 NET_PRICE = re.compile(r"(?i)\d[\d .,]*\s*€\s*(?:HT|H\.T\.)\b|€\s*hors\s+taxes?|\bprix\s+HT\b|zzgl\.?\s*(?:MwSt|USt)|"
-                       r"exkl\.?\s*(?:MwSt|USt)|excl\.?\s*(?:VAT|BTW|IVA)|\bsin\s+IVA\b|\bIVA\s+esclusa\b|\+\s*IVA\b")
-GROSS_PRICE = re.compile(r"(?i)\d[\d .,]*\s*€\s*TTC\b|inkl\.?\s*(?:MwSt|USt)|incl\.?\s*(?:VAT|BTW|IVA)|IVA\s+incluida")
+                       r"exkl\.?\s*(?:MwSt|USt|Steuern)|excl\.?\s*(?:taxes|tax)\b|excl\.?\s*(?:VAT|BTW|IVA)|\bsin\s+IVA\b|\bIVA\s+esclusa\b|\+\s*IVA\b")
+GROSS_PRICE = re.compile(r"(?i)\d[\d .,]*\s*€\s*TTC\b|inkl\.?\s*(?:MwSt|USt|Steuern)|incl\.?\s*(?:VAT|BTW|IVA)|IVA\s+incluida")
 
 
 def _net_price_quote(offers: dict, text: str) -> str:

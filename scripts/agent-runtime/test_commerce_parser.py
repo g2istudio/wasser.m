@@ -207,5 +207,6 @@ class NetPriceTest(unittest.TestCase):
         self.assertEqual("", _net_price_quote({}, "Hochtemperatur HT-Filter 299 € inkl. MwSt."))
         self.assertEqual("valueAddedTaxIncluded: false",
                          _net_price_quote({"priceSpecification": {"valueAddedTaxIncluded": False}}, ""))
+        self.assertEqual("Exkl. Steuern", _net_price_quote({}, "1.062,00 CHF Exkl. Steuern Versand"))
         self.assertEqual("zzgl. MwSt", _net_price_quote({}, "Preis 4.900 € zzgl. MwSt. und Versand"))
 
