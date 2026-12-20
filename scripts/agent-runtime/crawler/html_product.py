@@ -74,7 +74,8 @@ def _price_number(text: str | None) -> float | None:
     value = re.sub(r"[^\d.,]", "", value)
     if not value:
         return None
-    decimal = re.search(r"[.,](\d{2})$", value)
+    # "1928.1", "2699.0" (itemprop price) have one decimal digit: a thousands group always has three
+    decimal = re.search(r"[.,](\d{1,2})$", value)
     if decimal:
         whole = re.sub(r"[.,]", "", value[:decimal.start()])
         value = f"{whole}.{decimal.group(1)}"
@@ -161,7 +162,12 @@ def synthesize_product_jsonld(html: str, url: str | None = None) -> str | None:
             price = _price_number(match.amount)
             currency = currency or _currency(match.currency)
     if price is not None and not currency:
-        currency = "CHF" if re.search(r"\bCHF\b", html) or (url and re.search(r"\.ch(/|$)", url.split("?")[0])) else "EUR"
+        # a Shopify currency switcher lists "CHF" on a .de shop: only a .ch address or CHF prices without euro prices
+        host_ch = bool(url and re.search(r"\.ch(/|$|:)", url.split("?")[0]))
+        text = unescape(re.sub(r"<[^>]+>", " ", html))
+        chf_prices = re.search(r"\bCHF[ \u00a0]?\d|\d[ \u00a0]?CHF\b", text)
+        euro_prices = re.search(r"€|\bEUR[ \u00a0]?\d|\d[ \u00a0]?EUR\b", text)
+        currency = "CHF" if host_ch or (chf_prices and not euro_prices) else "EUR"
     image = (_itemprop(own, "image") if microdata else None) or _meta(html, "og:image")
     sku = _itemprop(html, "sku") or _itemprop(html, "mpn")
     brand = _itemprop(html, "brand") or _meta(html, "product:brand")

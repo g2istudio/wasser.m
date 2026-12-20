@@ -44,6 +44,24 @@ class BrandGrid
         return $country ? (self::COUNTRIES[strtoupper($country)][1] ?? $country) : null;
     }
 
+    /**
+     * A stored brand page ("/brands/sydros", migrated HTML) lists the models known at migration time:
+     * published products of that brand without a link on the page are added as cards before </main>.
+     */
+    public static function syncBrandPage(string $html, Brand $brand): string
+    {
+        $missing = $brand->products()->published()->with('category')->orderBy('name')->get()
+            ->reject(fn ($p) => preg_match('#href="(?:https://wasser\.market)?(?:\.\./)*/?(?:en/)?products/'.preg_quote($p->slug, '#').'"#', $html));
+        if ($missing->isEmpty()) {
+            return $html;
+        }
+        $cards = $missing->map(fn ($p) => view('products.card', ['card' => $p->compareCard()])->render())->implode('');
+        $block = '<section class="container brand-more-products"><h2 data-de="Weitere Modelle von '.e($brand->name).'" data-en="More models from '.e($brand->name).'">Weitere Modelle von '.e($brand->name).'</h2><div class="product-grid">'.$cards.'</div></section>';
+        $pos = strripos($html, '</main>');
+
+        return $pos === false ? $html.$block : substr($html, 0, $pos).$block.substr($html, $pos);
+    }
+
     public static function sync(string $html): string
     {
         $html = self::translateMeta($html);

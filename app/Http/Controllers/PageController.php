@@ -73,6 +73,10 @@ class PageController extends Controller
             if ($page->path === 'compare') {
                 $page->main_html = str_replace(['zwei oder drei', 'two or three', 'Select two or three'], ['zwei bis vier', 'two to four', 'Select two to four'], $page->main_html);
             }
+            if (preg_match('#^brands/([a-z0-9-]+?)(-en)?$#', $page->path, $bm)
+                && ($brand = $page->pageable instanceof \App\Models\Brand ? $page->pageable : \App\Models\Brand::where('slug', $bm[1])->first())) {
+                $page->main_html = \App\Support\BrandGrid::syncBrandPage($page->main_html, $brand);
+            }
             if ($page->path === 'brands' || $page->path === 'brands-en') {
                 $page->main_html = \App\Support\BrandGrid::sync($page->main_html);
             }

@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import patch
 
@@ -210,3 +211,22 @@ class NetPriceTest(unittest.TestCase):
         self.assertEqual("Exkl. Steuern", _net_price_quote({}, "1.062,00 CHF Exkl. Steuern Versand"))
         self.assertEqual("zzgl. MwSt", _net_price_quote({}, "Preis 4.900 € zzgl. MwSt. und Versand"))
 
+
+
+class PriceVariantsTest(unittest.TestCase):
+    def test_one_decimal_digit_and_currency(self):
+        from crawler.html_product import _price_number, synthesize_product_jsonld
+        self.assertEqual(1928.1, _price_number("1928.1"))
+        self.assertEqual(2699.0, _price_number("2699.0"))
+        self.assertEqual(1095.0, _price_number("1.095,00"))
+        self.assertEqual(1095.0, _price_number("1,095"))
+        html = ('<html><head><title>Osmo X</title></head><body><select><option>CHF</option><option>EUR</option></select>'
+                '<h1>Osmo X</h1><span class="price">1.299,00 €</span><button>In den Warenkorb</button></body></html>')
+        node = json.loads(synthesize_product_jsonld(html, "https://sydros.de/products/osmo-x"))
+        self.assertEqual("EUR", node["offers"]["priceCurrency"])
+
+    def test_subscription_offer_skipped(self):
+        from extractor.commerce_parser import SUBSCRIPTION
+        offers = [{"name": "System With Subscription", "price": "399"}, {"name": "System Only", "price": "499"}]
+        plain = [o for o in offers if not SUBSCRIPTION.search(json.dumps(o))]
+        self.assertEqual("499", plain[0]["price"])

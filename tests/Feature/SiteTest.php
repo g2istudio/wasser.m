@@ -242,5 +242,17 @@ class SiteTest extends TestCase
         $this->get('/vergleich/jx-judo-i-fill')->assertRedirect('/products/jx-judo-i-fill');
         $this->get('/professionals/anfrage')->assertRedirect('/professionals');
     }
+
+    public function test_stored_brand_page_lists_new_products(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Sydrox', 'slug' => 'sydrox', 'website' => 'https://sydrox.example']);
+        \App\Models\Product::create(['slug' => 'sydrox-old', 'brand_id' => $brand->id, 'brand_name' => 'Sydrox', 'name' => 'Old One', 'status' => 'published']);
+        \App\Models\Product::create(['slug' => 'sydrox-new', 'brand_id' => $brand->id, 'brand_name' => 'Sydrox', 'name' => 'New Osmo', 'status' => 'published']);
+        \App\Models\Page::create(['path' => 'brands/sydrox', 'type' => 'page', 'title' => 'Sydrox', 'in_sitemap' => true,
+            'main_html' => '<main><a href="/products/sydrox-old">Old One</a></main>']);
+        $html = $this->get('/brands/sydrox')->assertOk()->getContent();
+        $this->assertStringContainsString('New Osmo', $html);
+        $this->assertSame(1, substr_count($html, 'Old One'));
+    }
 }
 

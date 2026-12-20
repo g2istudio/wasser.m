@@ -350,6 +350,9 @@ NET_PRICE = re.compile(r"(?i)\d[\d .,]*\s*€\s*(?:HT|H\.T\.)\b|€\s*hors\s+tax
 GROSS_PRICE = re.compile(r"(?i)\d[\d .,]*\s*€\s*TTC\b|inkl\.?\s*(?:MwSt|USt|Steuern)|incl\.?\s*(?:VAT|BTW|IVA)|IVA\s+incluida")
 
 
+SUBSCRIPTION = re.compile(r"(?i)subscription|\babo\b|abonnement|abonnier|sparabo|suscripci|abbonamento")
+
+
 def _net_price_quote(offers: dict, text: str) -> str:
     """The shop shows the price without VAT ("1 290,00 € HT", priceSpecification valueAddedTaxIncluded false):
     the quote that says so, or "" when the price includes VAT or nothing says."""
@@ -937,7 +940,9 @@ def extract_commerce_product(url: str, brand: str, model: str,
 
     offers = node.get("offers") or {}
     if isinstance(offers, list):
-        offers = offers[0] if offers else {}
+        # "System With Subscription" / "Abo" is a cheaper price bound to a filter plan: the plain price is the first other
+        plain = [o for o in offers if isinstance(o, dict) and not SUBSCRIPTION.search(json.dumps(o, ensure_ascii=False))]
+        offers = (plain or offers or [{}])[0]
     if isinstance(offers, dict):
         price = offers.get("price") or offers.get("lowPrice")
         currency = _clean(offers.get("priceCurrency"))
