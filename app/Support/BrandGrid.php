@@ -50,6 +50,12 @@ class BrandGrid
      */
     public static function syncBrandPage(string $html, Brand $brand): string
     {
+        // cards of products hidden since the migration, and the model count of the profile box
+        $hidden = $brand->products()->where('status', '!=', \App\Models\Product::STATUS_PUBLISHED)->get(['slug', 'legacy_id'])
+            ->flatMap(fn ($p) => [$p->slug, $p->legacy_id])->filter()->flip();
+        $html = preg_replace_callback('#<div class="product-card" data-product-id="([^"]+)">.*?</button></div></div>#s',
+            fn ($m) => isset($hidden[$m[1]]) ? '' : $m[0], $html);
+        $html = preg_replace('#(<dt[^>]*>Modelle</dt><dd>)\d+(</dd>)#', '${1}'.$brand->products()->published()->count().'${2}', $html);
         $missing = $brand->products()->published()->with('category')->orderBy('name')->get()
             ->reject(fn ($p) => preg_match('#href="(?:https://wasser\.market)?(?:\.\./)*/?(?:en/)?products/'.preg_quote($p->slug, '#').'"#', $html));
         if ($missing->isEmpty()) {
@@ -65,12 +71,13 @@ class BrandGrid
     public static function sync(string $html): string
     {
         $html = self::translateMeta($html);
+        // stored cards of brands without a published product (BLANCO after its only card was hidden)
+        $empty = Brand::whereDoesntHave('products', fn ($q) => $q->published())->pluck('slug')->flip();
+        $html = preg_replace_callback('#<a class="brand-directory-card" href="/brands/([^"]+)".*?</a>#s',
+            fn ($m) => isset($empty[$m[1]]) ? '' : $m[0], $html);
         $brands = Brand::public()->withCount(['products' => fn ($q) => $q->published()])->orderBy('name')->get()
             ->filter(fn (Brand $b) => $b->products_count > 0)
             ->reject(fn (Brand $b) => str_contains($html, 'href="/brands/'.$b->slug.'"'));
-        if ($brands->isEmpty()) {
-            return $html;
-        }
         $cards = $brands->map(function (Brand $b) {
             $code = strtoupper((string) $b->country);
             [$en, $de] = self::COUNTRIES[$code] ?? [mb_strtolower((string) $b->country), (string) $b->country];

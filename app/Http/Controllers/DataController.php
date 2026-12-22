@@ -73,6 +73,10 @@ class DataController extends Controller
     {
         $site = config('wasser.site_url');
         $pages = Page::where('in_sitemap', true)->with('pageable')->orderBy('path')->get();
+        // stored pages of hidden products and of brands without a published product redirect: not for the sitemap
+        $emptyBrands = \App\Models\Brand::whereDoesntHave('products', fn ($q) => $q->published())->pluck('slug')->flip();
+        $pages = $pages->reject(fn ($p) => ($p->pageable instanceof Product && $p->pageable->status !== Product::STATUS_PUBLISHED)
+            || (preg_match('#^brands/(.+?)(-en)?$#', $p->path, $m) && isset($emptyBrands[$m[1]])))->values();
         $paths = $pages->pluck('path')->flip();
         $extra = Product::published()->with('brand')->get()->reject(fn ($p) => isset($paths['products/'.$p->slug]));
         $brands = \App\Models\Brand::public()->whereHas('products', fn ($q) => $q->published())->get()

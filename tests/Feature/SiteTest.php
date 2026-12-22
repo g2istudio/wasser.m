@@ -278,5 +278,28 @@ class SiteTest extends TestCase
         $this->assertStringContainsString('data-en="Yes"', $out);
         $this->assertStringContainsString('data-en="Manufacturer data"', $out);
     }
-}
 
+    public function test_hidden_products_leave_stored_brand_pages_directory_and_sitemap(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Blancox', 'slug' => 'blancox', 'website' => 'https://blancox.example']);
+        $card = fn ($id) => '<div class="product-card" data-product-id="'.$id.'"><h3>'.$id.'</h3><div class="price">1 €</div><div class="actions"><a class="btn small" href="../products/'.$id.'">Alle Daten</a><button class="btn small" data-compare="'.$id.'">+ Compare</button></div></div>';
+        foreach (['blancox-a', 'blancox-b'] as $slug) {
+            $p = \App\Models\Product::create(['slug' => $slug, 'brand_id' => $brand->id, 'brand_name' => 'Blancox', 'name' => $slug, 'status' => 'published']);
+            $p->page()->create(['path' => 'products/'.$slug, 'type' => 'product', 'title' => $slug, 'in_sitemap' => true, 'main_html' => '<main></main>']);
+        }
+        $page = \App\Models\Page::create(['path' => 'brands/blancox', 'type' => 'page', 'title' => 'Blancox', 'in_sitemap' => true,
+            'main_html' => '<main><dl><dt>Modelle</dt><dd>2</dd></dl>'.$card('blancox-a').$card('blancox-b').'</main>']);
+        \App\Models\Page::updateOrCreate(['path' => 'brands'], ['type' => 'page', 'title' => 'Marken', 'raw_html' => null,
+            'main_html' => '<main><a class="brand-directory-card" href="/brands/blancox">Blancox</a></main>']);
+
+        \App\Models\Product::where('slug', 'blancox-a')->update(['status' => 'review']);
+        $this->get('/brands/blancox')->assertOk()->assertDontSee('data-product-id="blancox-a"', false)
+            ->assertSee('data-product-id="blancox-b"', false)->assertSee('<dd>1</dd>', false);
+        $this->get('/sitemap.xml')->assertDontSee('products/blancox-a')->assertSee('products/blancox-b')->assertSee('brands/blancox');
+
+        \App\Models\Product::where('slug', 'blancox-b')->update(['status' => 'review']);
+        $this->get('/brands/blancox')->assertRedirect('/brands')->assertStatus(302);
+        $this->get('/brands')->assertOk()->assertDontSee('/brands/blancox"', false);
+        $this->get('/sitemap.xml')->assertDontSee('blancox');
+    }
+}

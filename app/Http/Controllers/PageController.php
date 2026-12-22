@@ -62,6 +62,11 @@ class PageController extends Controller
             }
             $preview = $page->pageable;
         }
+        // a stored brand page whose products are all hidden: 302, they may be published again
+        if ($page && preg_match('#^brands/([a-z0-9-]+?)(-en)?$#', $page->path, $bm)
+            && \App\Models\Brand::where('slug', $bm[1])->whereDoesntHave('products', fn ($q) => $q->published())->exists()) {
+            return redirect('/brands', 302);
+        }
         if ($page) {
             if ($page->raw_html !== null) {
                 return new Response($page->raw_html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
