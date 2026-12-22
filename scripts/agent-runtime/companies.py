@@ -107,6 +107,11 @@ MANUFACTURER_WORDS = ("hersteller", "manufacturer", "fabricant", "produttore", "
 SHOP_WORDS = ("unsere marken", "alle marken", "our brands", "all brands", "nos marques", "le nostre marche",
               "markenübersicht", "top marken", "marken entdecken", "shop by brand", "vergleich", "testsieger",
               "ratgeber", "bestenliste", "preisvergleich")
+# a local installer or service company: no products of its own, only jobs done for customers
+INSTALLER_WORDS = ("meisterbetrieb", "heizungsbau", "badsanierung", "rohrreinigung", "plombier", "plomberie", "chauffagiste", "devis gratuit",
+                   "idraulico", "termoidraulica", "sopralluogo", "preventivo gratuito", "i nostri lavori", "lavori eseguiti",
+                   "fontanero", "fontanería", "instaladores", "presupuesto sin compromiso", "empresa instaladora",
+                   "loodgieter", "installatiebedrijf", "plumber", "plumbing services", "local installers", "free home survey")
 WATER_WORDS = ("osmose", "osmosis", "wasserfilter", "water filter", "enthärtung", "softener", "adoucisseur",
                "depuratore", "addolcitore", "descalcificador", "ósmosis", "waterfilter", "trinkwasser", "filtre à eau")
 
@@ -140,6 +145,7 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
     water = sum(1 for w in WATER_WORDS if w in text)
     maker = sum(1 for w in MANUFACTURER_WORDS if w in text)
     shop = sum(1 for w in SHOP_WORDS if w in text)
+    installer = sum(1 for w in INSTALLER_WORDS if w in text or w in about)
     snippet = f"{title} {description}".casefold()
     maker += sum(1 for w in MANUFACTURER_WORDS if w in snippet)
     maker += sum(1 for w in MANUFACTURER_WORDS if w in about and w not in text)
@@ -150,6 +156,8 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
         kind, conf, reason = "other", 0.7, "no water treatment wording on the homepage"
     elif len(others) >= 3 or len(foreign_markup) >= 3 or shop >= 2:
         kind, conf, reason = "retailer", 0.7, f"other brands on the homepage: {', '.join(sorted(set(others))[:5]) or len(foreign_markup)}"
+    elif installer >= 2 and installer > maker and not own:
+        kind, conf, reason = "installer", 0.7, f"installer or service wording: {installer}, no own brand in product markup"
     elif own or maker >= 2 or (token_hits >= 5 and not others):
         kind = "manufacturer" if maker >= 2 else "brand"
         conf = min(0.85, 0.6 + 0.05 * maker + (0.1 if own else 0) + (0.05 if token_hits >= 5 else 0))
@@ -229,7 +237,9 @@ def vet_company(domain: str, title: str, description: str, gemini=None, known_br
         # e.g. "User location is not supported": fall back to rules instead of leaving the company unvetted
         if any(m in str(error).lower() for m in ("location is not supported", "403", "402", "depleted", "quota", "billing")):
             _AI_BLOCKED = True  # do not try again for every company of this run
-        result = rule_vet(domain, title, description, html, known_brands)
+        # installer wording often stands on the about page only
+        about = fetch(urljoin(root, "about-us")) if html else None
+        result = rule_vet(domain, title, description, html, known_brands, about.text[:200000] if about is not None else "")
         result["reason"] = (result.get("reason", "") + f" (AI unavailable: {str(error)[:80]})")[:240]
     result["reachable"] = response is not None
     return result

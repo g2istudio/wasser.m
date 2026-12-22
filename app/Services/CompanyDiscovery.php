@@ -66,8 +66,10 @@ class CompanyDiscovery
         if ($open->contains(fn ($j) => in_array($j->command[0] ?? null, ['discover-brands', 'vet-companies'], true))) {
             return null;
         }
-        // Companies left unvetted (classifier was unreachable) are checked again first.
-        $unvetted = CompanyCandidate::where('status', 'unvetted')->where('updated_at', '<', now()->subHour())->orderBy('id')->limit(20)->pluck('domain');
+        // Companies left unvetted (classifier or homepage unreachable) are checked again once a day for a week. An hourly
+        // re-check never ended without the AI, and no new search was queued behind it.
+        $unvetted = CompanyCandidate::where('status', 'unvetted')->where('updated_at', '<', now()->subDay())
+            ->where('created_at', '>', now()->subWeek())->orderBy('id')->limit(20)->pluck('domain');
         if ($unvetted->isNotEmpty()) {
             CompanyCandidate::whereIn('domain', $unvetted)->update(['updated_at' => now()]);
             CrawlJob::create(['crawl_source_id' => null, 'status' => 'queued', 'command' => ['vet-companies', '--domains', $unvetted->implode(',')]]);
@@ -315,7 +317,10 @@ class CompanyDiscovery
         if (! $company->brand_id) {
             return;
         }
-        $products = Product::where('brand_id', $company->brand_id)->pluck('id');
+        // only real systems count: a company with nothing but parts or installation reports must not fill a batch place
+        $gate = app(PublishGate::class);
+        $products = Product::where('brand_id', $company->brand_id)->get()
+            ->filter(fn (Product $p) => $p->status === Product::STATUS_PUBLISHED || $gate->passes($p))->pluck('id');
         $company->update([
             'products_count' => $products->count(),
             'filters_count' => \App\Models\ReplacementFilter::whereIn('product_id', $products)->count(),
@@ -451,8 +456,19 @@ class CompanyDiscovery
     {
         $n = 0;
         if ($company->brand_id) {
-            $n = Product::where('brand_id', $company->brand_id)->where('status', Product::STATUS_REVIEW)
-                ->update(['status' => Product::STATUS_PUBLISHED]);
+            // only cards that pass the gate go live; parts, section pages, duplicates … stay in review
+            $gate = app(PublishGate::class);
+            foreach (Product::where('brand_id', $company->brand_id)->where('status', Product::STATUS_REVIEW)->orderBy('id')->get() as $product) {
+                if ($gate->passes($product)) {
+                    $product->update(['status' => Product::STATUS_PUBLISHED]);  // one by one: a twin published just now is seen
+                    $n++;
+                }
+            }
+            if ($n === 0 && ! Product::where('brand_id', $company->brand_id)->published()->exists()) {
+                $company->update(['reason' => 'nothing to publish: every card is held by the publish gate']);
+
+                return 0; // the brand stays hidden
+            }
             Brand::whereKey($company->brand_id)->update(['discovery_status' => null]);
         }
         $company->update(['status' => 'approved']);

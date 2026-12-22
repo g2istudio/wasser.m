@@ -255,6 +255,9 @@ class RuleVetTest(unittest.TestCase):
         self.assertEqual("manufacturer", m["kind"])
         self.assertGreaterEqual(m["confidence"], 0.6)
         self.assertEqual("retailer", rule_vet("wasserfilter-shop.example", "Shop", "", shop, known)["kind"])
+        installer = ('<html><body>Depurtecnica: depuratore acqua a osmosi. Depurtecnica idraulico di fiducia, sopralluogo e preventivo '
+                     'gratuito. Depurtecnica, i nostri lavori. Depurtecnica Depurtecnica Depurtecnica</body></html>')
+        self.assertEqual("installer", rule_vet("depurtecnica.example", "", "", installer, known)["kind"])
         self.assertEqual("other", rule_vet("bakery.example", "Bäckerei", "", "<body>Brot und Brötchen</body>", known)["kind"])
 
 

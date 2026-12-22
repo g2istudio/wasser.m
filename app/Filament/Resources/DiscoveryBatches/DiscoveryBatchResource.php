@@ -82,7 +82,7 @@ class DiscoveryBatchResource extends Resource
         return Action::make('approve')->label('Partie freigeben')->icon('heroicon-o-check-badge')->color('success')
             ->visible(fn (DiscoveryBatch $r) => $r->status === 'ready')
             ->requiresConfirmation()
-            ->modalDescription('Alle Firmen mit Status „Bereit“ werden öffentlich, ihre Systeme werden veröffentlicht. Ausgeschlossene Firmen und einzeln gelöschte Produkte bleiben verborgen. Danach startet die nächste Partie.')
+            ->modalDescription('Alle Firmen mit Status „Bereit“ werden öffentlich, ihre geprüften Systeme werden veröffentlicht. Karten ohne Foto, Ersatzteile, Seitenbereiche und Dubletten bleiben in Prüfung. Ausgeschlossene Firmen und einzeln gelöschte Produkte bleiben verborgen. Danach startet die nächste Partie.')
             ->action(function (DiscoveryBatch $r) {
                 $n = app(CompanyDiscovery::class)->approve($r, auth()->user());
                 Notification::make()->title("Partie {$r->number} freigegeben: {$n} Systeme veröffentlicht")->success()->send();

@@ -96,6 +96,9 @@ class AgentProductImporter
     /** Fields whose agent changes go live at once; everything else needs review on published products. */
     public const AUTO_APPLY = ['price', 'currency'];
 
+    /** A larger price change (up or down) waits as a draft. */
+    public const MAX_PRICE_JUMP = 1.4;
+
     /** @var \App\Models\ProductDraft|null draft created by the last update() */
     public ?\App\Models\ProductDraft $lastDraft = null;
 
@@ -121,6 +124,12 @@ class AgentProductImporter
 
         $auto = array_intersect_key($attributes, array_flip(self::AUTO_APPLY));
         $auto = array_filter($auto, fn ($v, $k) => isset($changes[$k]), ARRAY_FILTER_USE_BOTH);
+        // a misread price (1928.1 → 19281), a subscription price or another currency never goes live unseen
+        $jump = isset($auto['price']) && $product->price > 0
+            && ($auto['price'] > $product->price * self::MAX_PRICE_JUMP || $auto['price'] < $product->price / self::MAX_PRICE_JUMP);
+        if ($jump || (isset($auto['currency']) && $product->price > 0)) {
+            $auto = [];
+        }
         $extra = $attributes['extra'] ?? $product->extra;
         $product->fill($auto + ['extra' => array_merge($product->extra ?? [], ['agent_import' => $extra['agent_import'] ?? null])])->save();
 

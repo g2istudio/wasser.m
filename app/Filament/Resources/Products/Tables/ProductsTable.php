@@ -28,6 +28,8 @@ class ProductsTable
                 TextColumn::make('category_label')->label('Kategorie')->sortable()->toggleable(),
                 TextColumn::make('price')->money(fn (Product $r) => $r->currency)->sortable(),
                 TextColumn::make('status')->badge()->colors(['success' => Product::STATUS_PUBLISHED, 'warning' => Product::STATUS_REVIEW]),
+                TextColumn::make('gate')->label('Zurückgehalten')->wrap()->toggleable()
+                    ->state(fn (Product $r) => $r->status === Product::STATUS_PUBLISHED ? null : (implode(', ', app(\App\Services\PublishGate::class)->reasons($r)) ?: 'bereit')),
                 IconColumn::make('featured')->boolean()->toggleable(),
                 TextColumn::make('updated_at')->dateTime('d.m.Y H:i')->sortable()->toggleable(),
             ])

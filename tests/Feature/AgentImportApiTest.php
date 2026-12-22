@@ -133,6 +133,7 @@ class AgentImportApiTest extends TestCase
 
     public function test_company_discovery_batches_contacts_filters_and_approval(): void
     {
+        \App\Support\Taxonomy::ensureCategories();
         config(['wasser.discovery.batch_size' => 2, 'wasser.discovery.candidate_buffer' => 1]);
         \Illuminate\Support\Facades\Cache::forget('discovery.query_cursor');
         $vet = fn ($name, $kind = 'manufacturer', $c = 0.9) => ['kind' => $kind, 'sells_own_water_treatment_systems' => $kind !== 'retailer', 'brand_name' => $name, 'country' => 'DE', 'confidence' => $c];
@@ -173,7 +174,8 @@ class AgentImportApiTest extends TestCase
         $this->assertSame('vertrieb@aquaone.example', $aqua->brand->fresh()->contact_email);
 
         $card = ['canonical_product_id' => 'aquaone:ro-7', 'schema_version' => '2',
-            'identity' => ['brand' => ['value' => 'AquaOne'], 'model' => ['value' => 'RO 7']], 'commercial' => ['current_price' => ['value' => 399]]];
+            'identity' => ['brand' => ['value' => 'AquaOne'], 'model' => ['value' => 'RO 7']], 'taxonomy' => 'under_sink_ro',
+            'image' => ['url' => 'https://aquaone.example/ro7.jpg'], 'sources' => ['manufacturer_url' => 'https://aquaone.example/p/ro-7'], 'commercial' => ['current_price' => ['value' => 399]]];
         $this->send($card, 'aquaone:ro-7')->assertCreated()->assertJson(['publication_status' => 'review']);
         $this->send(['brand' => 'AquaOne', 'name' => 'Ersatzfilter-Set RO 7', 'url' => 'https://aquaone.example/p/set-ro7',
             'price' => 49.9, 'lifetime_months' => 12, 'text' => 'Passend für AquaOne RO 7 und RO 9'], 'f1', path: '/api/imports/filters')
@@ -225,7 +227,7 @@ class AgentImportApiTest extends TestCase
     public function test_unvetted_companies_are_checked_again(): void
     {
         $c = \App\Models\CompanyCandidate::create(['domain' => 'aquatwo.example', 'name' => 'aquatwo.example', 'status' => 'unvetted']);
-        \App\Models\CompanyCandidate::whereKey($c->id)->update(['updated_at' => now()->subHours(2)]);
+        \App\Models\CompanyCandidate::whereKey($c->id)->update(['updated_at' => now()->subHours(25)]);
         $this->artisan('wasser:discovery')->assertSuccessful();
         $job = \App\Models\CrawlJob::whereNull('crawl_source_id')->firstOrFail();
         $this->assertSame(['vet-companies', '--domains', 'aquatwo.example'], $job->command);
@@ -307,9 +309,11 @@ class AgentImportApiTest extends TestCase
 
     public function test_late_card_reopens_empty_company_as_ready(): void
     {
+        \App\Support\Taxonomy::ensureCategories();
         $brand = \App\Models\Brand::create(['name' => 'Hydro', 'slug' => 'hydro', 'website' => 'https://hydro.example', 'discovery_status' => 'pending']);
         $company = \App\Models\CompanyCandidate::create(['domain' => 'hydro.example', 'name' => 'Hydro', 'status' => 'empty', 'brand_id' => $brand->id]);
-        \App\Models\Product::create(['brand_id' => $brand->id, 'name' => 'Hydro RO 5', 'brand_name' => 'Hydro', 'slug' => 'hydro-ro-5', 'status' => \App\Models\Product::STATUS_REVIEW]);
+        \App\Models\Product::create(['brand_id' => $brand->id, 'name' => 'Hydro RO 5', 'brand_name' => 'Hydro', 'slug' => 'hydro-ro-5', 'image' => 'https://hydro.example/5.jpg',
+            'source_url' => 'https://hydro.example/p/ro-5', 'category_id' => \App\Support\Taxonomy::categoryIdFor('under_sink_ro'), 'status' => \App\Models\Product::STATUS_REVIEW]);
         app(\App\Services\CompanyDiscovery::class)->productArrived($brand->id);
         $this->assertSame('ready', $company->fresh()->status);
         $this->assertSame(1, $company->fresh()->products_count);
@@ -386,5 +390,70 @@ class AgentImportApiTest extends TestCase
         $this->assertSame(['discover', '--brand', 'Depursistemitalia', '--domain', 'https://depursistemitalia.it'], $job->fresh()->command);
         $this->assertSame('Depursistemitalia (Partie 2)', $source->fresh()->name);
         $this->assertSame('Depursistemitalia', $brand->fresh()->name);
+    }
+
+    public function test_only_real_systems_pass_the_publish_gate(): void
+    {
+        \App\Support\Taxonomy::ensureCategories();
+        $brand = \App\Models\Brand::create(['name' => 'Gatex', 'slug' => 'gatex', 'website' => 'https://gatex.example', 'discovery_status' => 'pending']);
+        $company = \App\Models\CompanyCandidate::create(['domain' => 'gatex.example', 'name' => 'Gatex', 'status' => 'ready', 'brand_id' => $brand->id]);
+        $cat = \App\Support\Taxonomy::categoryIdFor('under_sink_ro');
+        $i = 0;
+        $make = function (string $name, array $o = []) use ($brand, $cat, &$i) {
+            $i++;
+
+            return Product::create($o + ['brand_id' => $brand->id, 'brand_name' => 'Gatex', 'name' => $name, 'slug' => 'gatex-'.$i, 'category_id' => $cat,
+                'image' => "https://gatex.example/{$i}.jpg", 'source_url' => "https://gatex.example/p/{$i}", 'status' => 'review']);
+        };
+        $good = [$make('Gatex RO 5'), $make('Umkehrosmoseanlage Compact mit Ersatzfilter'), $make('VSlim 4'), $make('VSlim 4+'), $make('Osmoseur Fontaine 3 en 1 robinet inclus')];
+        $held = [
+            [$make('Ersatzfilter Set RO 5'), 'Ersatzteil oder Zubehör'], [$make('Cartuccia carbone 10"'), 'Ersatzteil oder Zubehör'],
+            [$make('Installazione addolcitore a Milano'), 'Dienstleistung, Einbau oder Seitenbereich'],
+            [$make('RO 9', ['image' => null]), 'kein Foto'], [$make('RO 10', ['source_url' => 'https://gatex.example/']), 'keine Herstellerseite'],
+            [$make('RO 11', ['category_id' => null]), 'keine Kategorie'],
+        ];
+        $gate = app(\App\Services\PublishGate::class);
+        foreach ($good as $p) {
+            $this->assertSame([], $gate->reasons($p), $p->name);
+        }
+        foreach ($held as [$p, $reason]) {
+            $this->assertSame([$reason], $gate->reasons($p), $p->name);
+        }
+        $twin = $make('Gatex RO-5');
+        $this->assertSame(5, app(\App\Services\CompanyDiscovery::class)->approveCompany($company));
+        $this->assertSame('review', $twin->fresh()->status); // "RO-5" is "RO 5"
+        $this->assertSame(7, Product::where('brand_id', $brand->id)->where('status', 'review')->count());
+
+        // a company with nothing but held cards stays hidden
+        $junk = \App\Models\Brand::create(['name' => 'Junkex', 'slug' => 'junkex', 'discovery_status' => 'pending']);
+        $c = \App\Models\CompanyCandidate::create(['domain' => 'junkex.example', 'name' => 'Junkex', 'status' => 'ready', 'brand_id' => $junk->id]);
+        $make('Montage bei Kunden', ['brand_id' => $junk->id, 'brand_name' => 'Junkex']);
+        $this->assertSame(0, app(\App\Services\CompanyDiscovery::class)->approveCompany($c));
+        $this->assertSame('pending', $junk->fresh()->discovery_status);
+        app(\App\Services\CompanyDiscovery::class)->refreshCounts($c);
+        $this->assertSame(0, $c->fresh()->products_count);
+    }
+
+    public function test_large_price_changes_wait_for_review(): void
+    {
+        $importer = app(\App\Services\AgentProductImporter::class);
+        $card = fn ($price, $cur = 'EUR') => ['identity' => ['brand' => ['value' => 'Pricex'], 'model' => ['value' => 'Flat']],
+            'commercial' => ['current_price' => ['value' => $price], 'currency' => ['value' => $cur]]];
+        [$p] = $importer->import($card(1928.1), 'published');
+        $importer->import($card(1999), 'review');
+        $this->assertSame(1999.0, $p->fresh()->price);
+        foreach ([[19990, 'EUR'], [999, 'EUR'], [1999, 'CHF']] as [$price, $cur]) {
+            $importer->import($card($price, $cur), 'review');
+            $this->assertSame([1999.0, 'EUR'], [$p->fresh()->price, $p->fresh()->currency]);
+            $this->assertNotNull($importer->lastDraft);
+        }
+    }
+
+    public function test_search_goes_on_while_companies_stay_unvetted(): void
+    {
+        $c = \App\Models\CompanyCandidate::create(['domain' => 'cloudy.example', 'name' => 'cloudy.example', 'status' => 'unvetted']);
+        \App\Models\CompanyCandidate::whereKey($c->id)->update(['updated_at' => now()->subHours(3)]);
+        $this->artisan('wasser:discovery')->assertSuccessful();
+        $this->assertSame('discover-brands', \App\Models\CrawlJob::whereNull('crawl_source_id')->firstOrFail()->command[0]);
     }
 }
