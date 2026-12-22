@@ -410,6 +410,7 @@ class AgentImportApiTest extends TestCase
             [$make('Ersatzfilter Set RO 5'), 'Ersatzteil oder Zubehör'], [$make('Cartuccia carbone 10"'), 'Ersatzteil oder Zubehör'],
             [$make('Kit de filtres pour osmoseur OJA 400'), 'Ersatzteil oder Zubehör'], [$make('Pompe booster 24V'), 'Ersatzteil oder Zubehör'],
             [$make('Filtre à charbon pour osmoseur Neo'), 'Ersatzteil oder Zubehör'], [$make('Robinet 3 voies inox'), 'Ersatzteil oder Zubehör'],
+            [$make('Filtre CTO pour Neo 400'), 'Ersatzteil oder Zubehör'], [$make('Réservoir 12 L'), 'Ersatzteil oder Zubehör'],
             [$make('Produkt wie beschrieben, einwandfreier zustand'), 'Kundenbewertung statt Name'],
             [$make('Installazione addolcitore a Milano'), 'Dienstleistung, Einbau oder Seitenbereich'],
             [$make('RO 9', ['image' => null]), 'kein Foto'], [$make('RO 10', ['source_url' => 'https://gatex.example/']), 'keine Herstellerseite'],
@@ -425,7 +426,7 @@ class AgentImportApiTest extends TestCase
         $twin = $make('Gatex RO-5');
         $this->assertSame(8, app(\App\Services\CompanyDiscovery::class)->approveCompany($company));
         $this->assertSame('review', $twin->fresh()->status); // "RO-5" is "RO 5"
-        $this->assertSame(12, Product::where('brand_id', $brand->id)->where('status', 'review')->count());
+        $this->assertSame(14, Product::where('brand_id', $brand->id)->where('status', 'review')->count());
 
         // a company with nothing but held cards stays hidden
         $junk = \App\Models\Brand::create(['name' => 'Junkex', 'slug' => 'junkex', 'discovery_status' => 'pending']);

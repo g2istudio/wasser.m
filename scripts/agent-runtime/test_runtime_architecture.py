@@ -329,7 +329,7 @@ class Batch1FixesTest(unittest.TestCase):
     def test_parts_named_first_and_refill_kits(self):
         from crawler.candidate_worker import _looks_like_accessory
         look = lambda title: _looks_like_accessory(PageSnapshot(url="https://x.example/p/a", title=title, visible_text=""))
-        for title in ("Kit de filtres pour osmoseur OJA 400", "Pompe booster pour osmoseur", "Électrovanne 24V", "Recharges filtrantes", "Tubing 1/4"):
+        for title in ("Kit de filtres pour osmoseur OJA 400", "Pompe booster pour osmoseur", "Électrovanne 24V", "Recharges filtrantes", "Tubing 1/4", "Filtre CTO pour Neo", "Electrovanne 24V", "Réservoir 12 L"):
             self.assertTrue(look(title), title)
         for title in ("Osmoseur avec pompe Luxis", "Filtre robinet Serenity", "Kit osmoseur Luxis 600", "Adoucisseur 20L vanne Fleck"):
             self.assertFalse(look(title), title)

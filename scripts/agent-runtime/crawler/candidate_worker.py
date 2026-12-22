@@ -90,9 +90,10 @@ SYSTEM_TITLE_WORDS = re.compile(r"(?i)trinkwasserfilter|wasserfilter|osmose|filt
 
 
 # the same vocabulary as app/Services/PublishGate.php
-PART_FIRST = re.compile(r"\W*(?:pompes?|connecteurs?|cartes?|vannes?|adapt[ae]teurs?|moteurs?|pistons?|recharges?|testeurs?|électrovannes?|clapets?|clips?|porta ?filtr[oi]|tubing|préfiltres?|flotteurs?|sacs?|clés?|écrans?|ecrans?|débitmètres?|transformateurs?|injecteurs?|by-?pass|renouvellement|charbon|tuyaux?|erneuerung|erneuerungsset|pumpe|platine|netzteil|schlauchanschluss|schlauchanschluss-set|pompa|valvola|elettrovalvola|scheda|bomba|válvula|electroválvula|pump|valve|bypass|mitigeurs?|rubinett[oi]|grifos?|faucets?|accessoires?|zubehör|accessori|accesorios|accessories|connettore)(?!\w)", re.I)
+PART_FIRST = re.compile(r"\W*(?:electrovannes?|réservoirs?|corps|capots?|crépines?|plaques?|porte-?\s?filtres?|bagues?|filter ?(?:sediment|block)|"
+                        r"filtres?\W+(?:CTO|GAC|PP|TC|T33|UDF)|pompes?|connecteurs?|cartes?|vannes?|adapt[ae]teurs?|moteurs?|pistons?|recharges?|testeurs?|électrovannes?|clapets?|clips?|porta ?filtr[oi]|tubing|préfiltres?|flotteurs?|sacs?|clés?|écrans?|ecrans?|débitmètres?|transformateurs?|injecteurs?|by-?pass|renouvellement|charbon|tuyaux?|erneuerung|erneuerungsset|pumpe|platine|netzteil|schlauchanschluss|schlauchanschluss-set|pompa|valvola|elettrovalvola|scheda|bomba|válvula|electroválvula|pump|valve|bypass|mitigeurs?|rubinett[oi]|grifos?|faucets?|accessoires?|zubehör|accessori|accesorios|accessories|connettore)(?!\w)", re.I)
 REFILL_KIT = re.compile(r"\W*(?:kits?|set|sets|jeu|lot|pack)\W+(?:\w+\W+){0,2}?(?:filtres|filtern|filters|filtri|filtros|cartouches?|cartucce|"
-                        r"cartuchos|kartuschen|membranes?|joints|raccords|entretien|maintenance|wartung|remplacement|rechange|ricambio|recambio)(?!\w)", re.I)
+                        r"cartuchos|kartuschen|membranes?|joints|raccords|raccordement|rallonge|mécanique|condensateur|entretien|maintenance|wartung|remplacement|rechange|ricambio|recambio)(?!\w)", re.I)
 
 
 def _looks_like_accessory(snapshot) -> bool:
