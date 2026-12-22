@@ -67,7 +67,7 @@ class ReviewController extends Controller
 
         $review = Review::create([
             'product_id' => $product->id,
-            'author' => $data['name'] ?: 'Anonym',
+            'author' => ($data['name'] ?? null) ?: 'Anonym',
             'locale' => $data['locale'] ?? null,
             'rating' => $data['rating'],
             'body' => $data['comment'],

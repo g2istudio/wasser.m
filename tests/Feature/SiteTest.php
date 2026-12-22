@@ -278,5 +278,24 @@ class SiteTest extends TestCase
         $this->assertStringContainsString('data-en="Yes"', $out);
         $this->assertStringContainsString('data-en="Manufacturer data"', $out);
     }
-}
 
+    public function test_reading_product_pages_does_not_use_up_the_form_limits(): void
+    {
+        for ($i = 0; $i < 15; $i++) {
+            $this->getJson('/api/reviews?product_id=pearl')->assertOk();
+        }
+        $this->post('/professionals/eintragen', ['name' => 'Limit GmbH', 'city' => 'Bonn', 'plz_prefixes' => '53', 'specialties' => ['Wartung'], 'email' => 'a@example.test', 'consent' => 1])
+            ->assertRedirect()->assertSessionHas('installer_ok');
+        $this->postJson('/api/reviews', ['product_id' => 'pearl', 'rating' => 5, 'comment' => 'Sehr gutes Wasser, leise.'])->assertCreated();
+    }
+
+    public function test_blocked_installer_form_keeps_the_input_and_explains(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->from('/professionals/eintragen')->post('/professionals/eintragen', ['name' => 'Limit GmbH']);
+        }
+        $this->from('/professionals/eintragen')->post('/professionals/eintragen', ['name' => 'Limit GmbH'])
+            ->assertRedirect('/professionals/eintragen')->assertSessionHasInput('name', 'Limit GmbH')
+            ->assertSessionHasErrors(['throttle' => 'Zu viele Versuche. Bitte versuchen Sie es in 10 Min. erneut.']);
+    }
+}
