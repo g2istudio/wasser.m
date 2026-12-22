@@ -124,6 +124,27 @@ def _jsonld_brands(html: str) -> list[str]:
     return brands
 
 
+# comparison, advice and lead sites say what they are in their own name (waterverzachter-info, adoucisseur-expert, prix-adoucisseur-…)
+ADVICE_DOMAIN = re.compile(r"(?i)(^|-)(expert|gids|info|prix|preis|preise|kosten|vergleich|comparatif|comparateur|test|tests|ratgeber|devis|"
+                           r"guide|guida|prezzi|precios|proveedores|entreprise)(-|\.)")
+
+
+def product_evidence(html: str) -> list[str]:
+    """Signs of a product range on the homepage: Product markup, prices, a cart, links to product pages."""
+    signs = []
+    if re.search(r'"@type"\s*:\s*\[?\s*"(Product|ProductGroup)"|itemtype=["\']https?://schema\.org/Product["\']', html or "", re.I):
+        signs.append("Product markup")
+    text = visible_text(html, 60000)
+    if len(re.findall(r"(?:€|EUR|CHF|£)\s?\d|\d\s?(?:€|EUR|CHF|£|zł|Kč)", text)) >= 3:
+        signs.append("prices")
+    if re.search(r"(?i)in den warenkorb|add to cart|add to basket|ajouter au panier|aggiungi al carrello|añadir al carrito|in winkelwagen|do koszyka", text):
+        signs.append("cart")
+    links = set(re.findall(r'(?i)href=["\'][^"\'#?]*/(?:produkte?|products?|produits?|prodott[oi]|productos?|producten|produkty|produto|tuotteet|p)/([^"\'#?]{3,})', html or ""))
+    if len(links) >= 4:
+        signs.append(f"{len(links)} product links")
+    return signs
+
+
 def _fold(value: str) -> str:
     return (value.casefold().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss"))
 
@@ -152,16 +173,20 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
     # the brand name all over its own homepage (BWT, Grünbeck) and no other brands
     token_hits = len(re.findall(re.escape(token), re.sub(r"[^a-z0-9]", "", _fold(text)))) if len(token) >= 3 else 0
 
-    if water == 0:
+    evidence = product_evidence(html)
+    if ADVICE_DOMAIN.search(domain.removeprefix("www.")) and not own:
+        kind, conf, reason = "media", 0.7, "comparison, advice or lead site by its name"
+    elif water == 0:
         kind, conf, reason = "other", 0.7, "no water treatment wording on the homepage"
     elif len(others) >= 3 or len(foreign_markup) >= 3 or shop >= 2:
         kind, conf, reason = "retailer", 0.7, f"other brands on the homepage: {', '.join(sorted(set(others))[:5]) or len(foreign_markup)}"
     elif installer >= 2 and installer > maker and not own:
         kind, conf, reason = "installer", 0.7, f"installer or service wording: {installer}, no own brand in product markup"
-    elif own or maker >= 2 or (token_hits >= 5 and not others):
+    # a site repeats its own name whatever it does (Depurtecnica 23x: an installer): the name counts only next to a range
+    elif own or maker >= 2 or (token_hits >= 5 and not others and evidence):
         kind = "manufacturer" if maker >= 2 else "brand"
         conf = min(0.85, 0.6 + 0.05 * maker + (0.1 if own else 0) + (0.05 if token_hits >= 5 else 0))
-        reason = f"own brand in markup: {bool(own)}, manufacturer wording: {maker}, brand name on page: {token_hits}x"
+        reason = f"own brand in markup: {bool(own)}, manufacturer wording: {maker}, brand name on page: {token_hits}x, range: {', '.join(evidence) or 'none seen'}"
     else:
         kind, conf, reason = "unknown", 0.3, "not enough signals"
     name = own[0] if own else company_name(domain, title, html)

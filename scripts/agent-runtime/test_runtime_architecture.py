@@ -258,6 +258,10 @@ class RuleVetTest(unittest.TestCase):
         installer = ('<html><body>Depurtecnica: depuratore acqua a osmosi. Depurtecnica idraulico di fiducia, sopralluogo e preventivo '
                      'gratuito. Depurtecnica, i nostri lavori. Depurtecnica Depurtecnica Depurtecnica</body></html>')
         self.assertEqual("installer", rule_vet("depurtecnica.example", "", "", installer, known)["kind"])
+        # the name alone, however often, is no proof of own products: held for a manual check
+        only_name = "<body>" + "Hidrosalud ósmosis inversa y descalcificador. " * 11 + "</body>"
+        self.assertEqual("unknown", rule_vet("hidrosalud.example", "", "", only_name, known)["kind"])
+        self.assertEqual("media", rule_vet("waterverzachter-info.example", "", "", "<body>" + "waterontharder waterfilter " * 9 + "</body>", known)["kind"])
         self.assertEqual("other", rule_vet("bakery.example", "Bäckerei", "", "<body>Brot und Brötchen</body>", known)["kind"])
 
 
@@ -273,7 +277,8 @@ class CleanModelTest(unittest.TestCase):
 
     def test_brand_name_all_over_its_homepage_counts(self):
         from companies import rule_vet
-        html = "<body>" + " ".join(["Grünbeck Wasseraufbereitung Enthärtungsanlage softliQ"] * 6) + "</body>"
+        html = "<body>" + " ".join(["Grünbeck Wasseraufbereitung Enthärtungsanlage softliQ"] * 6) \
+            + "".join(f'<a href="/produkte/softliq-{i}">softliQ {i}</a>' for i in range(5)) + "</body>"
         self.assertIn(rule_vet("gruenbeck.de", "", "", html, ["BWT", "Judo"])["kind"], {"brand", "manufacturer"})
 
 
