@@ -89,6 +89,12 @@ SYSTEM_TITLE_WORDS = re.compile(r"(?i)trinkwasserfilter|wasserfilter|osmose|filt
                                 r"waterfilter|depuratore|addolcitore|osmosi|ósmosis|osmosis")
 
 
+# the same vocabulary as app/Services/PublishGate.php
+PART_FIRST = re.compile(r"\W*(?:pompes?|connecteurs?|cartes?|vannes?|adapt[ae]teurs?|moteurs?|pistons?|recharges?|testeurs?|électrovannes?|clapets?|clips?|porta ?filtr[oi]|tubing|préfiltres?|flotteurs?|sacs?|clés?|écrans?|ecrans?|débitmètres?|transformateurs?|injecteurs?|by-?pass|renouvellement|charbon|tuyaux?|erneuerung|erneuerungsset|pumpe|platine|netzteil|schlauchanschluss|schlauchanschluss-set|pompa|valvola|elettrovalvola|scheda|bomba|válvula|electroválvula|pump|valve|bypass|mitigeurs?|rubinett[oi]|grifos?|faucets?|accessoires?|zubehör|accessori|accesorios|accessories|connettore)(?!\w)", re.I)
+REFILL_KIT = re.compile(r"\W*(?:kits?|set|sets|jeu|lot|pack)\W+(?:\w+\W+){0,2}?(?:filtres|filtern|filters|filtri|filtros|cartouches?|cartucce|"
+                        r"cartuchos|kartuschen|membranes?|joints|raccords|entretien|maintenance|wartung|remplacement|rechange|ricambio|recambio)(?!\w)", re.I)
+
+
 def _looks_like_accessory(snapshot) -> bool:
     text = f"{snapshot.title} {snapshot.url}".casefold().replace("-", " ")
     segments = [part for part in re.split(r"[/]", re.sub(r"https?://[^/]+", "", snapshot.url).casefold()) if part]
@@ -132,6 +138,9 @@ def _looks_like_accessory(snapshot) -> bool:
     if re.match(r"\s*(robinet|mitigeur|membraan|membrane|membrana|voorfilter|nafilter|zout|entrada|by-?pass|cabinet|portafiltro|porta filtro|porte-?filtre|wash ?ball|vaso|bombola|cartuccia|"
                 r"cartouche|valvola|vanne|tête de vanne|testata|resina|résine|resin|sale|sel|salt|tablet|pastiglie)\b",
                 title_now) and not SYSTEM_TITLE_WORDS.search(title_now.split(" ", 1)[-1] if " " in title_now else ""):
+        return True
+    # a part named first and what it is for ("Pompe pour osmoseur", "Carte électronique", "Erneuerungsset"), refill kits
+    if PART_FIRST.match(title_now) or REFILL_KIT.match(title_now):
         return True
     # a tap on its own is an accessory; "Umkehrosmose mit 3-Wege-Armatur" is a system
     if re.search(r"(wasserhahn|armatur|mischbatterie|faucet)", raw_title) and not SYSTEM_TITLE_WORDS.search(raw_title) \

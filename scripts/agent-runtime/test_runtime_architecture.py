@@ -258,6 +258,9 @@ class RuleVetTest(unittest.TestCase):
         installer = ('<html><body>Depurtecnica: depuratore acqua a osmosi. Depurtecnica idraulico di fiducia, sopralluogo e preventivo '
                      'gratuito. Depurtecnica, i nostri lavori. Depurtecnica Depurtecnica Depurtecnica</body></html>')
         self.assertEqual("installer", rule_vet("depurtecnica.example", "", "", installer, known)["kind"])
+        dealer = "<body>" + "Filtri Everpure per acqua, depuratore. Everpure originale. " * 4 + "10 € 20 € 30 € aggiungi al carrello</body>"
+        self.assertEqual("retailer", rule_vet("filtriacquaitalia.example", "", "", dealer, known)["kind"])
+        self.assertEqual("media", rule_vet("waterontharderkiezen.example", "", "", "<body>waterontharder waterfilter fabrikant</body>", known)["kind"])
         # the name alone, however often, is no proof of own products: held for a manual check
         only_name = "<body>" + "Hidrosalud ósmosis inversa y descalcificador. " * 11 + "</body>"
         self.assertEqual("unknown", rule_vet("hidrosalud.example", "", "", only_name, known)["kind"])
@@ -322,6 +325,14 @@ class Batch1FixesTest(unittest.TestCase):
         for url in ("https://josmose.fr/osmoseur-design", "https://josmose.fr/brand/14-midea", "https://josmose.fr/location/osmoseur-x",
                     "https://topaqua.example/gewinnspiel/", "https://josmose.fr/produits-reconditionnes"):
             self.assertTrue(_looks_like_category(PageSnapshot(url=url, title="Josmose", visible_text="")), url)
+
+    def test_parts_named_first_and_refill_kits(self):
+        from crawler.candidate_worker import _looks_like_accessory
+        look = lambda title: _looks_like_accessory(PageSnapshot(url="https://x.example/p/a", title=title, visible_text=""))
+        for title in ("Kit de filtres pour osmoseur OJA 400", "Pompe booster pour osmoseur", "Électrovanne 24V", "Recharges filtrantes", "Tubing 1/4"):
+            self.assertTrue(look(title), title)
+        for title in ("Osmoseur avec pompe Luxis", "Filtre robinet Serenity", "Kit osmoseur Luxis 600", "Adoucisseur 20L vanne Fleck"):
+            self.assertFalse(look(title), title)
 
     def test_hoses_and_vouchers_are_accessories(self):
         from crawler.candidate_worker import _looks_like_accessory

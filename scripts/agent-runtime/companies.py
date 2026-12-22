@@ -125,8 +125,8 @@ def _jsonld_brands(html: str) -> list[str]:
 
 
 # comparison, advice and lead sites say what they are in their own name (waterverzachter-info, adoucisseur-expert, prix-adoucisseur-…)
-ADVICE_DOMAIN = re.compile(r"(?i)(^|-)(expert|gids|info|prix|preis|preise|kosten|vergleich|comparatif|comparateur|test|tests|ratgeber|devis|"
-                           r"guide|guida|prezzi|precios|proveedores|entreprise)(-|\.)")
+ADVICE_DOMAIN = re.compile(r"(?i)kiezen\.|(^|-)(expert|gids|info|prix|preis|preise|kosten|vergleich|comparatif|comparateur|test|tests|ratgeber|devis|"
+                           r"guide|guida|prezzi|precios|proveedores|entreprise|vergelijk\w*|vergelijken)(-|\.)")
 
 
 def product_evidence(html: str) -> list[str]:
@@ -174,13 +174,20 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
     token_hits = len(re.findall(re.escape(token), re.sub(r"[^a-z0-9]", "", _fold(text)))) if len(token) >= 3 else 0
 
     evidence = product_evidence(html)
+    # a dealer names the maker over and over (Everpure, Kinetico): one foreign brand is enough then
+    from crawler.candidate_worker import FOREIGN_BRANDS
+    dealer = [b for b in FOREIGN_BRANDS if len(b) >= 5 and re.sub(r"[^a-z0-9]", "", _fold(b)) not in token
+              and len(re.findall(rf"\b{re.escape(b.casefold())}\b", text)) >= 4]
     if ADVICE_DOMAIN.search(domain.removeprefix("www.")) and not own:
         kind, conf, reason = "media", 0.7, "comparison, advice or lead site by its name"
     elif water == 0:
         kind, conf, reason = "other", 0.7, "no water treatment wording on the homepage"
-    elif len(others) >= 3 or len(foreign_markup) >= 3 or shop >= 2:
-        kind, conf, reason = "retailer", 0.7, f"other brands on the homepage: {', '.join(sorted(set(others))[:5]) or len(foreign_markup)}"
-    elif installer >= 2 and installer > maker and not own:
+    elif len(others) >= 3 or len(foreign_markup) >= 3 or (dealer and not own) or (shop >= 2 and not own and maker < 2):
+        names = sorted(set(others) | set(dealer) | foreign_markup)[:5]
+        kind, conf, reason = "retailer", 0.7, f"other brands on the homepage: {', '.join(names)}" if names else f"shop or comparison wording: {shop}"
+    elif shop >= 2 and not own:
+        kind, conf, reason = "unknown", 0.3, "both manufacturer and shop wording: check by hand"
+    elif installer >= 2 and installer > maker and not own and not evidence:
         kind, conf, reason = "installer", 0.7, f"installer or service wording: {installer}, no own brand in product markup"
     # a site repeats its own name whatever it does (Depurtecnica 23x: an installer): the name counts only next to a range
     elif own or maker >= 2 or (token_hits >= 5 and not others and evidence):

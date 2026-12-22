@@ -16,10 +16,17 @@ class PublishGate
     private const PART = '/^\W*(?:\p{L}+[ -]){0,2}?(ersatz\p{L}*|nachfüll\p{L}*|dichtung\p{L}*|o-?ring\p{L}*|verschraubung\p{L}*|schlauch|schläuche|'
         .'halterung|wandhalter\p{L}*|montageset|anschluss-?set|adapter\p{L}*|kugelhahn|absperrventil|eckventil|manometer|regeneriersalz|salztabletten|'
         .'filterkerze\p{L}*|filterpatrone\p{L}*|filterkartusche\p{L}*|kartusche\p{L}*|membran(?:e|en)?|filtereinsatz|filterelement|reiniger|teststreifen|gutschein|'
-        .'cartouches?|membranes?|résine|joints?|raccords?|robinets?|mitigeurs?|consommables?|pièces?|'
-        .'cartucc(?:ia|e)|ricamb[io]|rubinett[oi]|guarnizion[ei]|raccord[oi]|'
-        .'cartuchos?|recambios?|repuestos?|grifos?|membranas?|juntas?|'
-        .'replacement|refills?|spare|cartridges?|o-rings?|fittings?|hose|faucets?|housing|wrench)(?!\p{L})/iu';
+        .'cartouches?|membranes?|résine|joints?|raccords?|consommables?|pièces?|'
+        .'cartucc(?:ia|e)|ricamb[io]|guarnizion[ei]|raccord[oi]|'
+        .'cartuchos?|recambios?|repuestos?|membranas?|juntas?|'
+        .'replacement|refills?|spare|cartridges?|o-rings?|fittings?|hose|housing|wrench)(?!\p{L})/iu';
+
+    /** A part when it stands first: "Pompe …", "Robinet …", but "Filtre robinet" and "Osmoseur avec pompe" are products. */
+    private const PART_FIRST = '/^\W*(pompes?|connecteurs?|cartes?|vannes?|adapt[ae]teurs?|moteurs?|pistons?|recharges?|testeurs?|électrovannes?|clapets?|clips?|porta ?filtr[oi]|tubing|préfiltres?|flotteurs?|sacs?|clés?|écrans?|ecrans?|débitmètres?|transformateurs?|injecteurs?|by-?pass|renouvellement|charbon|tuyaux?|erneuerung|erneuerungsset|pumpe|motor|platine|netzteil|schlauchanschluss|schlauchanschluss-set|pompa|valvola|elettrovalvola|scheda|bomba|válvula|electroválvula|pump|valve|bypass|tds|robinets?|mitigeurs?|rubinett[oi]|grifos?|faucets?|accessoires?|zubehör|accessori|accesorios|accessories)(?!\p{L})/iu';
+
+    /** "Kit de filtres pour osmoseur …", "Filtre pour adoucisseur …": refills for a device. */
+    private const REFILL_KIT = '/^\W*(?:kits?|set|sets|jeu|lot|pack)\W+(?:\p{L}+\W+){0,2}?(?:filtres|filtern|filters|filtri|filtros|cartouches?|cartucce|cartuchos|kartuschen|membranes?|joints|raccords|entretien|maintenance|wartung|remplacement|rechange|ricambio|recambio)(?!\p{L})'
+        .'|^\W*(?:filtres?|filters?|filtr[oi]|filtros?)(?!\p{L}).*?\b(?:pour|für|for|per|para)\b.*(?:osmoseur|adoucisseur|fontaine|anlage|system|osmosi|ósmosis|addolcitore|descalcificador|serie|série|modell|modèle)/iu';
 
     /** Work done for a customer, a service or a section of a site, not a product. */
     private const SERVICE = '/^\W*(installa(?:tion|zione|zioni|ción|ciones|tie)|instalaci(?:ón|ones)|montage|montaggio|montaje|einbau|wartung|reparatur|service|'
@@ -38,6 +45,10 @@ class PublishGate
         }
         if (preg_match(self::SERVICE, $name)) {
             $out[] = 'Dienstleistung, Einbau oder Seitenbereich';
+        } elseif (preg_match(self::PART_FIRST, $name) || preg_match(self::REFILL_KIT, $name)) {
+            $out[] = 'Ersatzteil oder Zubehör';
+        } elseif (preg_match('/wie beschrieben|einwandfreier zustand|schnelle lieferung/iu', $name)) {
+            $out[] = 'Kundenbewertung statt Name';
         } elseif (preg_match(self::PART, $name, $m, PREG_OFFSET_CAPTURE) && ! preg_match(self::SYSTEM, substr($name, 0, $m[1][1]))) {
             $out[] = 'Ersatzteil oder Zubehör';
         }

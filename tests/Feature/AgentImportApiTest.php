@@ -405,9 +405,12 @@ class AgentImportApiTest extends TestCase
             return Product::create($o + ['brand_id' => $brand->id, 'brand_name' => 'Gatex', 'name' => $name, 'slug' => 'gatex-'.$i, 'category_id' => $cat,
                 'image' => "https://gatex.example/{$i}.jpg", 'source_url' => "https://gatex.example/p/{$i}", 'status' => 'review']);
         };
-        $good = [$make('Gatex RO 5'), $make('Umkehrosmoseanlage Compact mit Ersatzfilter'), $make('VSlim 4'), $make('VSlim 4+'), $make('Osmoseur Fontaine 3 en 1 robinet inclus')];
+        $good = [$make('Gatex RO 5'), $make('Umkehrosmoseanlage Compact mit Ersatzfilter'), $make('VSlim 4'), $make('VSlim 4+'), $make('Osmoseur Fontaine 3 en 1 robinet inclus'), $make('Filtre robinet Serenity'), $make('Filtre pour douche Zen'), $make('Kit osmoseur Luxis 600')];
         $held = [
             [$make('Ersatzfilter Set RO 5'), 'Ersatzteil oder Zubehör'], [$make('Cartuccia carbone 10"'), 'Ersatzteil oder Zubehör'],
+            [$make('Kit de filtres pour osmoseur OJA 400'), 'Ersatzteil oder Zubehör'], [$make('Pompe booster 24V'), 'Ersatzteil oder Zubehör'],
+            [$make('Filtre à charbon pour osmoseur Neo'), 'Ersatzteil oder Zubehör'], [$make('Robinet 3 voies inox'), 'Ersatzteil oder Zubehör'],
+            [$make('Produkt wie beschrieben, einwandfreier zustand'), 'Kundenbewertung statt Name'],
             [$make('Installazione addolcitore a Milano'), 'Dienstleistung, Einbau oder Seitenbereich'],
             [$make('RO 9', ['image' => null]), 'kein Foto'], [$make('RO 10', ['source_url' => 'https://gatex.example/']), 'keine Herstellerseite'],
             [$make('RO 11', ['category_id' => null]), 'keine Kategorie'],
@@ -420,9 +423,9 @@ class AgentImportApiTest extends TestCase
             $this->assertSame([$reason], $gate->reasons($p), $p->name);
         }
         $twin = $make('Gatex RO-5');
-        $this->assertSame(5, app(\App\Services\CompanyDiscovery::class)->approveCompany($company));
+        $this->assertSame(8, app(\App\Services\CompanyDiscovery::class)->approveCompany($company));
         $this->assertSame('review', $twin->fresh()->status); // "RO-5" is "RO 5"
-        $this->assertSame(7, Product::where('brand_id', $brand->id)->where('status', 'review')->count());
+        $this->assertSame(12, Product::where('brand_id', $brand->id)->where('status', 'review')->count());
 
         // a company with nothing but held cards stays hidden
         $junk = \App\Models\Brand::create(['name' => 'Junkex', 'slug' => 'junkex', 'discovery_status' => 'pending']);
