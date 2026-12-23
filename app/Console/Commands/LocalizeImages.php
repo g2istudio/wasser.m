@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class LocalizeImages extends Command
 {
-    protected $signature = 'wasser:localize-images {--limit=0} {--max-width=900} {--dry-run}';
+    protected $signature = 'wasser:localize-images {--limit=0} {--max-width=900} {--only= : products, brands or filters} {--dry-run}';
 
     protected $description = 'Store remote product, brand and filter images locally as WebP';
 
@@ -24,8 +24,12 @@ class LocalizeImages extends Command
     {
         $done = $failed = 0;
         $limit = (int) $this->option('limit');
+        $only = $this->option('only');
 
         foreach ([[Product::class, 'image', 'products'], [Brand::class, 'logo', 'brands']] as [$model, $field, $dir]) {
+            if ($only && $only !== $dir) {
+                continue;
+            }
             $query = $model::query()->where($field, 'like', 'http%');
             foreach ($query->get() as $record) {
                 if ($limit && $done + $failed >= $limit) {
@@ -54,7 +58,7 @@ class LocalizeImages extends Command
                 $done++;
             }
         }
-        [$filters, $lost] = $this->filterPhotos($limit ? max(0, $limit - $done - $failed) : null);
+        [$filters, $lost] = $only && $only !== 'filters' ? [0, 0] : $this->filterPhotos($limit ? max(0, $limit - $done - $failed) : null);
         $done += $filters;
         $failed += $lost;
         $this->info("Localized: {$done}, failed: {$failed}");

@@ -140,7 +140,7 @@ class ProductCareTest extends TestCase
         $a = $p->replacementFilters()->create(['name' => 'A', 'image' => 'https://acme.test/ok.png']);
         $b = $p->replacementFilters()->create(['name' => 'B', 'image' => 'https://acme.test/ok.png']);
         $c = $p->replacementFilters()->create(['name' => 'C', 'image' => 'https://acme.test/no.png']);
-        $this->artisan('wasser:localize-images')->assertSuccessful();
+        $this->artisan('wasser:localize-images', ['--only' => 'filters'])->assertSuccessful();
         $path = 'media/filters/'.md5('https://acme.test/ok.png').'.webp';
         Storage::disk('public')->assertExists($path);
         $this->assertSame('storage/'.$path, $a->fresh()->image);
