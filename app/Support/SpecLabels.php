@@ -125,6 +125,15 @@ class SpecLabels
         'Tabletop' => 'Auftisch',
     ];
 
+    /** Editorial notes and shop fields stored among the specs of old cards; kept in the admin, no technical data for visitors. */
+    private const NOTES = ['Datenhinweis', 'Datenquelle', 'Foto', 'Produktstatus', 'Modellstatus', 'Preisstatus', 'Website', 'Anschrift', 'Schlagwörter'];
+
+    /** @return array<string, mixed> specs a visitor sees: filled in and technical */
+    public static function visible(?array $specs): array
+    {
+        return array_filter($specs ?? [], fn ($v, $k) => ! in_array($k, self::NOTES, true) && self::value($v) !== null, ARRAY_FILTER_USE_BOTH);
+    }
+
     /** Machine key of a known label, so "Durchfluss (l/min)" typed by a brand lands in flow_l_min. */
     public static function keyFor(string $label): ?string
     {

@@ -64,10 +64,10 @@ class SiteTest extends TestCase
         $brand = \App\Models\Brand::create(['name' => 'Speclabel', 'slug' => 'speclabel']);
         Product::create(['brand_id' => $brand->id, 'brand_name' => 'Speclabel', 'name' => 'Speclabel One', 'slug' => 'speclabel-one',
             'status' => 'published', 'specs' => ['technology' => 'Ion Exchange Water Softening', 'maximum_inlet_pressure' => '6 bar',
-                'dimensions_raw' => '-', 'Kaltwasser' => '—', 'frequency_hz' => '50-60 Hz Hz', 'tankless' => true]]);
+                'dimensions_raw' => '-', 'Kaltwasser' => '—', 'Datenhinweis' => 'Interne Notiz', 'frequency_hz' => '50-60 Hz Hz', 'tankless' => true]]);
         $this->get('/products/speclabel-one')->assertOk()
             ->assertSee('Ionenaustausch (Enthärtung)')->assertSee('Max. Eingangsdruck')->assertSee('50-60 Hz')->assertDontSee('Hz Hz</td>', false)
-            ->assertDontSee('>Abmessungen</td>', false)->assertDontSee('>Kaltwasser</td>', false);
+            ->assertDontSee('>Abmessungen</td>', false)->assertDontSee('>Kaltwasser</td>', false)->assertDontSee('Interne Notiz');
         $this->get('/en/products/speclabel-one')->assertOk()->assertSee('Maximum inlet pressure')->assertSee('>Ion Exchange Water Softening</td>', false);
     }
 

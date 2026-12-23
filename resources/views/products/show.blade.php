@@ -64,12 +64,11 @@
 </section>
 <div class="content-grid">
 <section class="panel">
-@if (collect($product->specs)->contains(fn ($v) => \App\Support\SpecLabels::value($v) !== null))
+@if ($specs = \App\Support\SpecLabels::visible($product->specs))
 <h2>Technische Daten</h2>
 <table class="spec-table">
-@foreach ($product->specs as $key => $value)
+@foreach ($specs as $key => $value)
 @php($text = \App\Support\SpecLabels::value($value))
-@continue($text === null)
 @php($label = \App\Support\SpecLabels::labelFor((string) $key, $value))
 @php($en = \App\Support\SpecLabels::english($key))
 <tr><td @if ($en) data-de="{{ $label }}" data-en="{{ $en }}"@endif>{{ $label }}</td><td @if (is_string($value) && $text !== trim($value)) data-de="{{ $text }}" data-en="{{ $value }}"@endif>{{ $text }}</td></tr>
