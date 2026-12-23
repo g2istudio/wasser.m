@@ -460,4 +460,44 @@ class AgentImportApiTest extends TestCase
         $this->artisan('wasser:discovery')->assertSuccessful();
         $this->assertSame('discover-brands', \App\Models\CrawlJob::whereNull('crawl_source_id')->firstOrFail()->command[0]);
     }
+
+    public function test_manufacturer_documents_are_stored_next_to_the_card_and_shown(): void
+    {
+        $this->send($this->card(), 'acme:ro-500:docs')->assertCreated();
+        $product = Product::where('slug', 'acme-water-ro-500')->firstOrFail();
+        $product->update(['status' => Product::STATUS_PUBLISHED, 'specs' => ['weight_kg' => '9 kg']]);
+
+        $this->artisan('wasser:documents')->assertSuccessful();
+        $this->assertSame(0, \App\Models\CrawlJob::count());  // off until switched on
+        config(['wasser.documents_enabled' => true]);
+        $this->artisan('wasser:documents')->assertSuccessful();
+        $this->artisan('wasser:documents')->assertSuccessful();
+        $jobs = \App\Models\CrawlJob::all()->filter(fn ($j) => $j->command[0] === 'documents');
+        $this->assertCount(1, $jobs);  // one job at a time
+        $targets = $this->send(['limit' => 5], 'dt1', path: '/api/agent/jobs/documents')->assertOk()->json('targets');
+        $this->assertSame([$product->id], array_column($targets, 'id'));
+
+        $documents = [['url' => 'https://acme.example/files/ro-500-datenblatt.pdf', 'title' => 'Datenblatt RO 500 <b>', 'type' => 'datasheet',
+            'language' => 'de', 'pages' => 2, 'facts' => [
+                ['field' => 'pressure', 'value' => '2–8 bar', 'quote' => 'Betriebsdruck 2 - 8 bar'],
+                ['field' => 'weight', 'value' => '12,5 kg', 'quote' => 'Gewicht 12,5 kg'],
+                ['field' => 'filter_change', 'value' => '6 Monate', 'quote' => 'alle 6 Monate'],
+            ]]];
+        $this->send(['product_id' => $product->id, 'documents' => $documents, 'error' => null], 'dd1', path: '/api/imports/documents')
+            ->assertOk()->assertJson(['action' => 'updated']);
+        $html = $this->get('/products/acme-water-ro-500')->assertOk()->getContent();
+        $this->assertStringContainsString('Dokumente des Herstellers', $html);
+        $this->assertStringContainsString('href="https://acme.example/files/ro-500-datenblatt.pdf"', $html);
+        $this->assertStringContainsString('2–8 bar', $html);
+        $this->assertStringNotContainsString('12,5 kg', $html);  // the card has its own weight
+        $this->assertStringNotContainsString('RO 500 <b>', $html);
+        $this->assertStringContainsString('6 months', $this->get('/en/products/acme-water-ro-500')->assertOk()->getContent());
+
+        // checked products are not offered again; a page that did not answer keeps its documents
+        $this->assertSame([], $this->send([], 'dt2', path: '/api/agent/jobs/documents')->json('targets'));
+        $this->send(['product_id' => $product->id, 'documents' => [], 'error' => 'ReadTimeout'], 'dd2', path: '/api/imports/documents')->assertOk();
+        $this->assertCount(1, $product->fresh()->documents);
+        $this->send(['product_id' => $product->id, 'documents' => [['url' => 'javascript:alert(1)', 'type' => 'manual']]], 'dd3', path: '/api/imports/documents')->assertStatus(422);
+        $this->send([], 'dt3', 'wrong', path: '/api/agent/jobs/documents')->assertUnauthorized();
+    }
 }

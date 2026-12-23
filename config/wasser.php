@@ -22,6 +22,9 @@ return [
     ],
 
     // HMAC credentials for the Python import agent (POST /api/imports/products).
+    // reading of manufacturers' PDFs (wasser:documents); switched on after a dry run on real pages
+    'documents_enabled' => (bool) env('WASSER_DOCUMENTS_ENABLED', false),
+
     'import_api' => [
         'key' => env('WASSER_IMPORT_API_KEY'),
         'secret' => env('WASSER_IMPORT_API_SECRET'),

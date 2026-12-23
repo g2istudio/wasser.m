@@ -51,6 +51,7 @@
 <p><a class="btn small" href="/kostenrechner?product={{ $product->slug }}" data-de="Zum Kostenrechner" data-en="Open cost calculator">Zum Kostenrechner</a> <button class="btn small" type="button" data-compare="{{ $product->compareCard()['id'] }}" data-de="+ Zum Vergleich" data-en="+ Add to compare">+ Zum Vergleich</button></p>
 </section>
 @endif
+@include('products.documents')
 @php($certs = $product->certificates())
 @php($labs = $product->labResults())
 <section class="wm-panel" id="zertifikate">

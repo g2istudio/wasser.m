@@ -20,6 +20,8 @@ class Product extends Model
         return [
             'specs' => 'array',
             'extra' => 'array',
+            'documents' => 'array',
+            'documents_checked_at' => 'datetime',
             'featured' => 'boolean',
             'price' => 'float',
             'rating' => 'float',
