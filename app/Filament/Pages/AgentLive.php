@@ -46,6 +46,7 @@ class AgentLive extends Page
             'contacts' => 'Kontakte sammeln',
             'discover-brands' => 'Neue Firmen suchen',
             'vet-companies' => 'Firmen prüfen',
+            'documents' => 'Broschüren und Anleitungen lesen',
             'publish' => 'Karten senden',
         ];
         $label = $labels[$command[0] ?? ''] ?? ($command[0] ?? '?');
@@ -71,6 +72,7 @@ class AgentLive extends Page
             'found' => 'Seiten auf der Website', 'already_known' => 'schon bekannt', 'discovered' => 'neu eingereiht',
             'left' => 'noch nicht eingereiht', 'processed' => 'ausgelesen', 'created' => 'neue Karten',
             'updated' => 'aktualisiert', 'remaining' => 'übrig', 'published' => 'gesendet',
+            'checked' => 'Geräte geprüft', 'documents' => 'Dokumente', 'facts' => 'Angaben daraus',
         ] as $key => $label) {
             if (isset($stats[$key]) && is_numeric($stats[$key]) && (int) $stats[$key] > 0) {
                 $parts[] = $stats[$key].' '.$label;

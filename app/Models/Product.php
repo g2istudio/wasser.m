@@ -36,6 +36,8 @@ class Product extends Model
             'specs' => 'array',
             'extra' => 'array',
             'brand_fields' => 'array',
+            'documents' => 'array',
+            'documents_checked_at' => 'datetime',
             'featured' => 'boolean',
             'price' => 'float',
             'rating' => 'float',

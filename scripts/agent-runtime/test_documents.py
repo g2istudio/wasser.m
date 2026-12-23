@@ -1,0 +1,95 @@
+import unittest
+
+from extractor.documents import belongs_to, collect_documents, document_facts, find_documents
+
+PAGE = """<html><body><header><a href="/agb.pdf">Handbuch Partner</a></header><main>
+<a href="/files/osmo500_brochure.pdf">Brochure</a>
+<div class="row"><span>Scheda tecnica Osmo 500</span><a href="/dl/12345.pdf"><img src="i.svg"></a></div>
+<a href="/files/AGB_2024.pdf">AGB</a> <a href="/files/gesamtkatalog.pdf">Katalog 2024</a>
+<a href="/files/mode-emploi.pdf?v=1">Mode d'emploi</a> <a href="/files/mode-emploi.pdf?v=2">Download</a>
+<a href="/files/irgendwas.pdf">Download</a>
+<div class="related-products"><a href="/files/other_datenblatt.pdf">Datenblatt</a></div>
+<script>var tabs={"a":"https:\\/\\/cdn.example.com\\/osmo-500-manual.pdf","b":"https:\\/\\/cdn.example.com\\/x9-manual.pdf"}</script>
+</main><footer><a href="/files/datenblatt-firma.pdf">Datenblatt</a></footer></body></html>"""
+
+
+class FindDocumentsTest(unittest.TestCase):
+    def test_finds_device_papers_in_several_languages_and_skips_legal_ones(self):
+        found = find_documents(PAGE, "https://example.com/osmo-500", "Osmo 500")
+        self.assertEqual(
+            [(d["type"], d["url"].rsplit("/", 1)[1]) for d in found],
+            [("datasheet", "12345.pdf"), ("brochure", "osmo500_brochure.pdf"), ("manual", "osmo-500-manual.pdf"),
+             ("manual", "mode-emploi.pdf?v=1")])
+
+    def test_model_match_needs_every_number(self):
+        self.assertTrue(belongs_to("PX500-A", "Manual PX 500 A"))
+        self.assertTrue(belongs_to("Osmo 500", "Anlagen Osmo, Typ 500"))
+        self.assertFalse(belongs_to("Osmo 500", "Osmo 300 und Osmo 5000"))
+        self.assertTrue(belongs_to("X8 Tankloser Untertisch Filter 800 GPD mit F3", "WD-X8 User Manual"))
+        self.assertFalse(belongs_to("FilmTec BW30 PRO-400", "BW30 PRO-365 Element"))
+        self.assertFalse(belongs_to("Wasserfilter", "Wasserfilter Anleitung"))
+
+
+class DocumentFactsTest(unittest.TestCase):
+    def values(self, text):
+        return {field: value for field, (value, _) in document_facts(text).items()}
+
+    def test_german_data_sheet(self):
+        facts = self.values("""Betriebsdruck: 2 - 8 bar
+Wassertemperatur 5–38 °C
+Durchfluss 1,9 l/min
+Abmessungen (B x H x T): 200 x 400 x 450 mm
+Verpackung Abmessungen 300 x 500 x 550 mm
+Gewicht 12,5 kg
+Nennleistung 90 W
+Spannung 220-240 V / 50 Hz
+Der Vorfilter muss alle 6 Monate gewechselt werden.
+Die Membran alle 2 Jahre wechseln
+Zertifiziert nach NSF/ANSI 58""")
+        self.assertEqual(facts, {
+            "pressure": "2–8 bar", "water_temperature": "5–38 °C", "flow": "1,9 l/min", "dimensions": "20 × 40 × 45 cm",
+            "weight": "12,5 kg", "power": "90 W", "voltage": "220–240 V", "filter_change": "6 Monate",
+            "membrane_change": "24 Monate", "standards": "NSF/ANSI 58"})
+
+    def test_french_and_italian(self):
+        facts = self.values("Pression de service : 1,5 à 6 bars\nDébit : 120 l/h\nRemplacer la cartouche tous les 12 mois")
+        self.assertEqual(facts, {"pressure": "1,5–6 bar", "flow": "120 l/h", "filter_change": "12 Monate"})
+        facts = self.values("Portata\n2,5 l/min\nPeso 15 kg\nConforme D.M. 25/2012")
+        self.assertEqual(facts, {"flow": "2,5 l/min", "weight": "15 kg", "standards": "DM 25/2012"})
+
+    def test_a_table_of_several_models_gives_no_value(self):
+        self.assertEqual(self.values("Gewicht 8 kg 10 kg 12 kg"), {})
+        self.assertEqual(self.values("Gewicht 8 / 10 / 12 kg"), {})
+        self.assertEqual(self.values("Gewicht 8 kg\nModell B\nGewicht 10 kg"), {})
+        self.assertEqual(self.values("Durchfluss\n1,9 l/min\n2,5 l/min"), {})
+
+
+class CollectDocumentsTest(unittest.TestCase):
+    def test_facts_only_from_documents_naming_the_model_and_no_contradictions(self):
+        texts = {"12345": "Osmo 500 Peso 9 kg\nPressione 2-6 bar", "osmo500_brochure": "Weight 10 kg",
+                 "mode-emploi": "Poids 30 kg"}
+        def reader(url):
+            for key, text in texts.items():
+                if key in url:
+                    return {"text": text, "pages": 1}
+            return None
+        found = collect_documents(PAGE, "https://example.com/osmo-500", "Osmo 500", reader=reader)
+        self.assertEqual([d["title"] for d in found], ["Scheda tecnica Osmo 500", "Brochure", "Mode d'emploi"])
+        self.assertEqual([[f["field"] for f in d["facts"]] for d in found], [["pressure"], [], []])
+
+    def test_papers_of_another_model_are_not_linked(self):
+        page = '<main><a href="/m/G5P700A_manual.pdf">User manual</a><a href="/m/vi-mini.pdf">Mode d\'emploi</a></main>'
+        texts = {"G5P700A": "", "vi-mini": "Adoucisseur Vi Mini. " * 40}
+        reader = lambda url: {"text": next(t for k, t in texts.items() if k in url), "pages": 3}
+        self.assertEqual(collect_documents(page, "https://example.com/x", "RG17", reader=reader), [])
+        found = collect_documents(page, "https://example.com/x", "Vi Mini", reader=reader)
+        self.assertEqual([d["url"][-11:] for d in found], ["/vi-mini.pdf"[-11:], "_manual.pdf"])
+
+    def test_unit_before_the_value_and_lines_about_something_else(self):
+        facts = {k: v for k, (v, _) in document_facts("Pressione operativa bar 1,4 - 8,6\nTemperatura operativa °C 4 - 49\n"
+                 "Capacità del tino sale kg 65 110\nPressure drop 15 psi\nRaumtemperatur 15 bis 35 °C\nPeso kg 20 34").items()}
+        self.assertEqual(facts, {"pressure": "1,4–8,6 bar", "water_temperature": "4–49 °C"})
+
+
+if __name__ == "__main__":
+    unittest.main()

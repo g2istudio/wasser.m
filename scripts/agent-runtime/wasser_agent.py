@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 from urllib.parse import urlsplit
 
 from crawler.candidate_worker import preflight_url
@@ -343,6 +344,55 @@ async def process_pending(repository, meter, args) -> dict:
             "usage": repository.usage_totals(meter.job_id)}
 
 
+def read_documents(repository, meter, args) -> dict:
+    """Read the manufacturers' PDFs (brochures, data sheets, manuals) for products the site names.
+
+    The site keeps the state: it lists products without a check and stores documents and facts next to
+    the card, so prices, names and hand-made corrections are never touched."""
+    from crawler.page_collector import _decode_html
+    from crawler.politeness import polite_get
+    from extractor.documents import USER_AGENT, collect_documents
+
+    client = WasserMarketApiClient()
+    targets = client.post_json("/agent/jobs/documents", {"limit": args.limit, "slug": args.slug or None}).get("targets", [])
+    results = []
+    # stop well before the worker's time limit: unfinished products come back in the next job
+    deadline = time.monotonic() + float(os.getenv("WASSER_DOCUMENTS_SECONDS", "900"))
+    for target in targets:
+        if time.monotonic() > deadline:
+            break
+        url, error, documents = target["source_url"], None, []
+
+        def count(requested: str) -> None:
+            meter.consume("http", "requests", 1, metadata={"url": requested, "purpose": "official_document"})
+
+        try:
+            snapshot = repository.latest_snapshot(url)
+            html = str((snapshot or {}).get("raw_content") or "")
+            if "<a" not in html.casefold():
+                count(url)
+                response = polite_get(url, retries=1, headers={"User-Agent": USER_AGENT}, timeout=30)
+                response.raise_for_status()
+                html = _decode_html(response)[:3_000_000]
+            documents = collect_documents(html, url, target["model"], request_hook=count)
+        except BudgetExceeded:
+            break
+        except Exception as problem:  # one bad page must not stop the job
+            error = f"{type(problem).__name__}: {problem}"[:300]
+        item = {"product_id": target["id"], "slug": target["slug"], "documents": len(documents),
+                "facts": sum(len(d["facts"]) for d in documents), "error": error}
+        if args.dry_run:
+            item["found"] = documents
+        else:
+            try:
+                client.post_json("/imports/documents", {"product_id": target["id"], "documents": documents, "error": error})
+            except Exception as problem:
+                item["error"] = f"{type(problem).__name__}: {problem}"[:300]
+        results.append(item)
+    return {"job_id": meter.job_id, "checked": len(results), "with_documents": sum(1 for r in results if r["documents"]),
+            "documents": sum(r["documents"] for r in results), "facts": sum(r["facts"] for r in results), "results": results}
+
+
 def reprocess(repository, meter, args) -> dict:
     results = []
     for row in repository.product_rows(args.brand)[:args.max_products]:
@@ -526,6 +576,11 @@ def parser() -> argparse.ArgumentParser:
     direct.add_argument("--model")
     direct.add_argument("--force", action="store_true")
 
+    documents = sub.add_parser("documents")
+    documents.add_argument("--limit", type=int, default=20)
+    documents.add_argument("--slug", help="only this product, also when it was checked before")
+    documents.add_argument("--dry-run", action="store_true", help="show what would be stored, send nothing")
+
     pending = sub.add_parser("process-pending")
     pending.add_argument("--limit", type=int, default=10)
     pending.add_argument("--domain", help="only URLs of this site (the brand of the current job)")
@@ -555,7 +610,7 @@ def parser() -> argparse.ArgumentParser:
     costs.add_argument("--job-id")
     costs.add_argument("--product-id")
 
-    for item in (brands, discover, process, direct, pending, resume, again, validate, vet, contacts):
+    for item in (brands, discover, process, direct, pending, resume, again, validate, vet, contacts, documents):
         add_budget_args(item)
     return root
 
@@ -607,6 +662,8 @@ async def run(args) -> dict:
                 gemini = None
             meter.consume("http", "requests", 6, metadata={"url": args.domain, "purpose": "contacts"})
             result = {"job_id": job_id, **collect_contacts(args.domain, gemini)}
+        elif args.command == "documents":
+            result = read_documents(repository, meter, args)
         elif args.command == "reprocess":
             result = reprocess(repository, meter, args)
         elif args.command == "validate":
