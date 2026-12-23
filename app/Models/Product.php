@@ -90,6 +90,11 @@ class Product extends Model
         if ($this->summary && ! str_contains($page, $plain($this->summary)) && ! preg_match('/Herstellerdaten|Technikdaten des Herstellers/u', $this->summary)) {
             return true;
         }
+        // the button to the manufacturer was corrected or removed
+        if (preg_match_all('#<a class="btn[^"]*" href="(https?://[^"]+)"#', $html, $m)
+            && ! in_array((string) $this->source_url, array_map(fn ($u) => html_entity_decode($u, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $m[1]), true)) {
+            return true;
+        }
         foreach ($this->specs ?? [] as $value) {
             $text = \App\Support\SpecLabels::value($value);
             if ($text === null || is_bool($value)) {

@@ -109,6 +109,11 @@ class SiteTest extends TestCase
                 .'<section class="product-seo-guide" aria-labelledby="g"><h2>Einsatz und Auswahl</h2></section></main>']);
         $this->get('/products/old-osmo')->assertOk()->assertSee('Fester alter Aufbau');
 
+        $html = '<main><p>Alter Text. 2 l/min Reverse Osmosis</p><a class="btn primary" href="https://old.example/x?a=1&amp;b=2" target="_blank">Offizielle Produktseite ↗</a></main>';
+        $this->assertTrue($p->outgrewPage($html)); // the address was corrected or removed
+        $this->assertFalse($p->fill(['source_url' => 'https://old.example/x?a=1&b=2'])->outgrewPage($html));
+        $p->refresh();
+
         $p->update(['specs' => ['Durchfluss' => '2 l/min', 'technology' => 'Ion Exchange Water Softening', 'weight_kg' => '350 g',
             'Leistung' => '87 W', 'Herkunft' => 'Korea', 'Breite' => '220 mm', 'Tiefe' => '510 mm', 'Höhe' => '437 mm', 'Garantie' => '5 Jahre']]);
         $this->get('/products/old-osmo')->assertOk()->assertDontSee('Fester alter Aufbau')->assertSee('Ionenaustausch (Enthärtung)')
