@@ -43,6 +43,9 @@ class BrandLogoTest extends TestCase
         Product::create(['slug' => 'hydropure-one', 'name' => 'One', 'brand_name' => 'Hydropure', 'brand_id' => $brand->id, 'status' => Product::STATUS_PUBLISHED]);
         $this->get('/products/hydropure-one')->assertOk()->assertSee('<a href="/brands/hydropure"><img src=', false);
 
+        $stored = '<div class="device-info"><h1>One</h1></div>';
+        $this->assertStringContainsString('hydropure-ab12cd.webp', BrandLogo::productPage($stored, $brand));
+
         // a tiny stored icon is not used
         $none = Brand::create(['slug' => 'no-logo', 'name' => 'No <Logo>', 'logo' => 'assets/brands/lourdes.png']);
         $this->assertNull(BrandLogo::url($none));

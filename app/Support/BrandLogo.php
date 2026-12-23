@@ -66,11 +66,23 @@ class BrandLogo
             return $html;
         }
 
+        // stored pages without any brand logo get it above the name
+        if (! preg_match('#<img [^>]*assets/brands/#', $html)) {
+            return preg_replace('#<div class="device-info">#', '$0'.self::productLink($brand, $url), $html, 1);
+        }
+
         return preg_replace(
             '#(<a href="[^"]*brands/'.preg_quote($brand->slug, '#').'">\s*<img )src="[^"]*assets/brands/[^"]*"([^>]*?)max-width:150px;max-height:55px#',
             '${1}src="'.e($url).'"${2}max-width:180px;max-height:75px',
             $html
         );
+    }
+
+    /** Logo above the product name, linked to the brand. */
+    public static function productLink(Brand $brand, string $url): string
+    {
+        return '<a href="/brands/'.e($brand->slug).'"><img src="'.e($url).'" alt="'.e($brand->name)
+            .' Logo" loading="lazy" style="display:block;max-width:180px;max-height:75px;margin-bottom:12px"></a>';
     }
 
     private static function stored(string $slug, string $img): string
