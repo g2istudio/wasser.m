@@ -110,12 +110,12 @@ class SiteTest extends TestCase
         $this->get('/products/old-osmo')->assertOk()->assertSee('Fester alter Aufbau');
 
         $p->update(['specs' => ['Durchfluss' => '2 l/min', 'technology' => 'Ion Exchange Water Softening', 'weight_kg' => '350 g',
-            'Breite' => '220 mm', 'Tiefe' => '510 mm', 'Höhe' => '437 mm', 'Garantie' => '5 Jahre']]);
+            'Leistung' => '87 W', 'Herkunft' => 'Korea', 'Breite' => '220 mm', 'Tiefe' => '510 mm', 'Höhe' => '437 mm', 'Garantie' => '5 Jahre']]);
         $this->get('/products/old-osmo')->assertOk()->assertDontSee('Fester alter Aufbau')->assertSee('Ionenaustausch (Enthärtung)')
             ->assertSee('350 g')->assertDontSee('Gewicht (kg)')->assertSee('Einsatz und Auswahl');
         // the comparison: gaps filled, the corrected technology shown, a curated value kept
         $card = $p->fresh()->compareCard();
-        $this->assertSame(['220 mm × 510 mm × 437 mm', 'Ionenaustausch (Enthärtung)', '3 Jahre', '2 l/min'], [$card['dimensions'], $card['membrane'], $card['warranty'], $card['flow']]);
+        $this->assertSame(['220 mm × 510 mm × 437 mm', 'Ionenaustausch (Enthärtung)', '3 Jahre', '2 l/min', '87 W', 'Korea', '—'], [$card['dimensions'], $card['membrane'], $card['warranty'], $card['flow'], $card['power'], $card['country'], $card['noise']]);
         $this->assertSame($card['dimensions'], collect($this->get('/data/products.json')->json())->firstWhere('slug', 'old-osmo')['compare_card']['dimensions']);
     }
 

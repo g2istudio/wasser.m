@@ -305,6 +305,11 @@ class Product extends Model
                     $card[$key] = $value;
                 }
             }
+            foreach (['flow', 'membrane', 'stages', 'installation', 'dimensions', 'remin', 'tds', 'noise', 'power', 'warranty', 'country'] as $key) {
+                if (\App\Support\SpecLabels::value($card[$key] ?? null) === null && ! is_bool($card[$key] ?? null)) {
+                    $card[$key] = '—';  // one sign for "no data" ("Not published")
+                }
+            }
             if ($this->hasBrandContent()) {
                 $card = array_merge($card, ['name' => $this->name, 'image' => ltrim($this->photo(), '/')],
                     in_array('specs', $this->brand_fields, true) ? $spec : []);
@@ -327,7 +332,7 @@ class Product extends Model
             'country' => $this->brand?->country ?? '—',
             'maint' => '—', 'liter' => '—', 'pfas' => '—', 'viruses' => '—', 'bacteria' => '—',
             'nitrates' => '—', 'lead' => '—', 'arsenic' => '—', 'micro' => '—',
-        ], $this->specCard());
+        ], array_filter($this->specCard(), fn ($v, $k) => $k !== 'country' || ($v !== '—' && ! $this->brand?->country), ARRAY_FILTER_USE_BOTH));
     }
 
     /** Comparison values read from the specs; machine keys first, then the German labels of old cards and of the portal. */
@@ -345,7 +350,7 @@ class Product extends Model
         return [
             // "Leistung" = "3 Filterstufen" on old cards is no flow
             'flow' => $pick(['rated_capacity_gpd', 'membrane_gpd', 'dispensing_flow_lpm', 'flow_l_min', 'membrane_capacity_gpd', 'RO-Leistung', 'Nennleistung',
-                'Membranleistung', 'Durchfluss', 'Leistung'], '/stufe|^\D*$/iu'),
+                'Membranleistung', 'Durchfluss', 'Leistung'], '/stufe|\bk?W\b|watt|^\D*$/iu'),
             'membrane' => $pick(['membrane_type', 'technology', 'Technologie', 'Membran', 'Filtration']),
             'stages' => $pick(['advertised_stage_count', 'filtration_stages', 'Filterstufen', 'Stufen']),
             'installation' => $pick(['installation_type', 'installation', 'Installation', 'Montage', 'Bauart']),
@@ -353,8 +358,10 @@ class Product extends Model
             'remin' => $pick(['remineralization', 'Remineralisierung', 'Mineralisierung']),
             'tds' => $pick(['tds_reduction_percent', 'TDS-Reduktion']),
             'noise' => $pick(['noise_db', 'Geräuschpegel', 'Lautstärke', 'Geräusch']),
-            'power' => $pick(['max_power_w', 'maximum_power_w', 'power_consumption_w', 'Max. Leistungsaufnahme', 'Stromverbrauch', 'Leistungsaufnahme']),
+            'power' => $pick(['max_power_w', 'maximum_power_w', 'power_consumption_w', 'Max. Leistungsaufnahme', 'Stromverbrauch', 'Leistungsaufnahme',
+                ...(preg_match('/\bk?W\b|watt/i', (string) (is_scalar($specs['Leistung'] ?? null) ? $specs['Leistung'] : '')) ? ['Leistung'] : [])]),
             'warranty' => $pick(['warranty_years', 'warranty', 'Garantie']),
+            'country' => $pick(['Herkunft', 'Herkunftsland']),
         ];
     }
 
