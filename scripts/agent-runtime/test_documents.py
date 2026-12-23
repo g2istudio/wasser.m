@@ -27,6 +27,8 @@ class FindDocumentsTest(unittest.TestCase):
         self.assertFalse(belongs_to("Osmo 500", "Osmo 300 und Osmo 5000"))
         self.assertTrue(belongs_to("X8 Tankloser Untertisch Filter 800 GPD mit F3", "WD-X8 User Manual"))
         self.assertFalse(belongs_to("FilmTec BW30 PRO-400", "BW30 PRO-365 Element"))
+        self.assertFalse(belongs_to("Reverse osmosis Fatro® Duo", "Reverse osmosis Fatro® Plus 1 to 8"))
+        self.assertTrue(belongs_to("Reverse osmosis Fatro® Duo", "Datenblatt Fatro Duo"))
         self.assertFalse(belongs_to("Home Water Connect", "Vi Mini mode d'emploi connect, home"))
         self.assertFalse(belongs_to("3-Stufen Umkehrosmoseanlage", "TITANSORB 3 mm, Stufen"))
         self.assertFalse(belongs_to("Wasserfilter", "Wasserfilter Anleitung"))
@@ -72,10 +74,14 @@ Zertifiziert nach NSF/ANSI 58""")
                      "Wire the supplied 110V or 220 volt cord", "Leistung 800GPD RO-Membran (optional auch in 1100 GPD)",
                      "*System accessory is not NSF/ANSI 42 certified.", "garantía legal de 2 años",
                      "Zertifizierungsstatus Filtermedium NSF/ANSI/CAN 61", "3/8 ″CONNECTION OPTION 2:",
-                     "TÜV SÜD certifies", "remplir un réservoir plein de 10 litres"):
+                     "Gewährleistung von 2 Jahren. Garantie", "Stromanschluss über Schraub-Adapter 3/4\" Anschluss",
+                     "Kartuschentyp: Keimfilter | Material: Membran (Porengröße 0,1 µm)",
+                     "Für einen guten Durchfluss sollte der Druck 2 - 3 bar betragen", "TÜV SÜD certifies", "remplir un réservoir plein de 10 litres"):
             self.assertEqual(self.values(text), {}, text)
         for text, facts in {
             "Check the water pressure is between 14.5 psi and 87 psi.": {"pressure": "14,5–87 psi"},
+            "Arbeitsdruck Minimum 1,4 bar (20psi) bis Maximum 5,5 bar (80 psi)": {"pressure": "1,4–5,5 bar"},
+            "Temperatur Minimum 4 °C (39 °F) bis Maximum 38 °C (100 °F)": {"water_temperature": "4–38 °C"},
             "Pression 2,7 bars mini": {"pressure": "min. 2,7 bar"},
             "Changer la membrane tous les 4/5 ans": {"membrane_change": "48–60 Monate"},
             "tested according to NSF/ANSI 42&58 for": {"standards": "NSF/ANSI 42, NSF/ANSI 58"},

@@ -94,14 +94,22 @@ def belongs_to(model: str, *texts: str) -> bool:
     """The document names this model; a shop's long title ("X8 Tankloser Untertisch … mit F3") counts by its start."""
     text = " ".join(texts).casefold()
     head = re.split(r"\s+[|–—-]\s+|,|\(", model)[0].strip()
-    short = " ".join(head.split()[:3])
+    # up to the third telling word: "Reverse osmosis Fatro Duo" must not shrink to the range name "Fatro"
+    kept, telling = [], 0
+    for word in head.split():
+        kept.append(word)
+        telling += _squash(word) not in EMPTY_WORDS and len(_squash(word)) >= 2
+        if telling == 3:
+            break
+    short = " ".join(kept)
     if any(_names(name, text) for name in dict.fromkeys((model, head, short)) if name):
         return True
     # a type code in the first words ("X8", "G3P800", "RO44DF"): letters and digits, not "3er" or "800gpd"
-    codes = [w for w in re.findall(r"[^\W_]+", short.casefold()) if re.search(r"[a-z]", w) and re.search(r"\d", w)
+    start = " ".join(head.split()[:3])
+    codes = [w for w in re.findall(r"[^\W_]+", start.casefold()) if re.search(r"[a-z]", w) and re.search(r"\d", w)
              and not re.fullmatch(r"\d+(?:er|l|gpd|w|v|in|x|stufig\w*|fach|m|h)", w)]
     # "BW30 PRO-400" is not the BW30 PRO-365
-    codes += re.findall(r"(?<![^\W_])\d{2,}(?![^\W_])", short) if codes else []
+    codes += re.findall(r"(?<![^\W_])\d{2,}(?![^\W_])", start) if codes else []
     return bool(codes) and all(re.search(rf"(?<![^\W_]){re.escape(c)}(?![^\W_])", text) for c in codes)
 
 
@@ -315,7 +323,7 @@ RULES: tuple[tuple[str, str, str, float, float], ...] = (
      rf"(?P<a>{N})\s*(?P<u>°\s*(?:dH|fH|f\b))", 1, 150),
     ("filter_fineness", r"filterfeinheit|porengr[oö](?:ß|ss)e|porenweite|pore size|micron rating|finesse|seuil de filtration|porosit[eé]|grado di filtrazione|grado de filtraci[oó]n",
      rf"(?P<a>{N})\s*(?P<u>µm|μm|micron\w*|mikron\w*)", 0.0001, 500),
-    ("warranty", r"garantie\w*|gew[aä]hrleistung|warranty|garanzia|garant[ií]a", rf"(?P<a>\d{{1,2}})\s*(?P<u>{YEAR})", 1, 30),
+    ("warranty", r"garantie\w*|warranty|garanzia|garant[ií]a", rf"(?P<a>\d{{1,2}})\s*(?P<u>{YEAR})", 1, 30),
     ("stages", r"", r"(?P<a>\d{1,2})[\s-]*(?P<u>stufig\w*|filterstufen|filtrationsstufen|stage\w*|[eé]tapes|stadi\b|etapas|traps)", 1, 12),
 )
 UNIT_FIRST = {
@@ -328,10 +336,12 @@ STAGE_LINE = re.compile(r"filt|osmos|purif|system", re.I)
 # lines whose number is about something else: a test, a drop, a warning, the room, the hot water tap
 NOT_OPERATING = {
     "pressure": re.compile(r"drop|vessel|per element|loss|verlust|perdit|perte|p[eé]rdida|test|pr[uü]f|burst|berst|\bif\b|\bwenn\b|\bfalls\b|\bsi (?:la|el|votre)\b|"
-                           r"\bse la\b|less than|unter\b|co2|co₂|flasche|cylinder|zylinder|@", re.I),
+                           r"\bse la\b|less than|unter\b|co2|co₂|flasche|sollte|should|empf[eo]hl|recommend|recommand|consigliat|cylinder|zylinder|@", re.I),
     "water_temperature": re.compile(r"test|pr[uü]f|raum|umgebung|ambient|hei(?:ß|ss)|\bhot\b|chaude|calda|caliente|ausgabe|einstellbar|koch|boil|"
                                     r"suitable|lager|storage|cool|k[uü]hl|kalt|cold", re.I),
     "flow": re.compile(r"test|r[uü]cksp[uü]l|backwash|sp[uü]lung", re.I),
+    "daily_output": re.compile(r"\b[2-9]\s+(?:[^\W\d]+[\s-]+){0,3}membran", re.I),
+    "filter_fineness": re.compile(r"kartuschentyp|cartridge type|\|", re.I),
     "recovery": re.compile(r"test|condition", re.I),
 }
 PACKAGING = re.compile(r"verpackung|karton|brutto|gross|packag|packing|imball|embal|colis|carton|lord[oa]|bruto|versand", re.I)
@@ -347,7 +357,8 @@ CHANGE_WORD = re.compile(r"wechsel|austausch|tausch|ersetz|replac|chang|remplac|
 INTERVAL = re.compile(rf"(?<![\d/])(?P<a>\d{{1,2}})(?:\s*(?:-|–|/|bis|to|à|a|tot)\s*(?P<b>\d{{1,2}}))?\s*(?P<u>{MONTH}|{YEAR})", re.I)
 STANDARD_CONTEXT = re.compile(r"zertifi|certifi|gepr[uü]ft|tested|test[eé]|pr[uü]fzeichen|konform|conform|approved|zugelassen|zulassung|"
                               r"attest|testat|homologad|omologat|gecertificeerd|goedgekeurd|nach|gem[aä][sß]", re.I)
-MATERIAL = re.compile(r"filtermedi|\bmedi(?:um|a)\b|granulat|material|dichtung|seal\b|aktivkohle|activated carbon|\bAWWA\b|zulassungen|component|bauteil", re.I)
+MEDIUM = re.compile(r"filtermedi(?:um|en)|filter media\b|materialnachweis|filtermaterial", re.I)
+MATERIAL = re.compile(r"filtermedi|\bmedi(?:um|a)\b|granulat|material|dichtung|seal\b|aktivkohle|activated carbon|\bAWWA\b|zulassungen|component|bauteil|nachweis", re.I)
 STANDARDS = (
     ("NSF/ANSI {}", re.compile(r"NSF\s*/?\s*(?:ANSI)?(?:\s*/\s*CAN)?\s*(?:standards?\s*)?-?(\d{2,3}(?:\s*(?:,|&|/|\+|and|und|et|e)\s*\d{2,3})*)\b", re.I)),
     ("DVGW", re.compile(r"\bDVGW\b")), ("KTW", re.compile(r"\bKTW\b")), ("WRAS", re.compile(r"\bWRAS\b")),
@@ -395,12 +406,15 @@ def _more_values(line: str, end: int, following: str) -> bool:
 NEGATION = re.compile(r"\b(?:not|never|nicht|niemals|kein\w*|non|no|ne|pas|jamais|nunca|niet|geen)\b|darunter|dar[uü]ber|or (?:below|less|above|more)|"
                       r"ou (?:moins|plus|dessous)|o inferior", re.I)
 CHOICE = re.compile(r"option|opzional|opcional|wahlweise|gegen aufpreis|\bif you\b", re.I)
+CONVERSION = re.compile(rf"\s*\(\s*(?:ca\.?\s*)?{N}(?:\s*(?:-|–|to|bis)\s*{N})?\s*(?:psi|°\s*F|º\s*F|lbs?|gpm|gallons?|MPa|kPa)\s*\)", re.I)
 BETWEEN = re.compile(rf"\b(?:between|zwischen|entre|compris\w* entre|tra|fra|tussen|from|von|de)\s+({N}\s*[^\W\d]{{0,4}}(?:\s*°?\s*C)?)\s+(?:and|und|et|e|y|en|to|bis|à|a)\s+(?={N})", re.I)
 
 
 def document_facts(text: str) -> dict[str, tuple[str, str]]:
     """field -> (value, quote); only fields for which the document states exactly one value."""
     lines = [BETWEEN.sub(r" \1 - ", line) for line in (_clean(line) for line in text.splitlines()) if line]
+    # "1,4 bar (20 psi) bis Maximum 5,5 bar (80 psi)": the conversions in brackets hide the range
+    lines = [CONVERSION.sub("", line) for line in lines]
     seen: dict[str, dict[str, str]] = {}
     unclear: set[str] = set()
 
@@ -418,7 +432,7 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
                 continue
             if field == "max_hardness" and not re.search(r"max|bis\b|up to|jusqu|<|≤", line, re.I):
                 continue
-            if field == "warranty" and re.search(r"legal|gesetzl|l[eé]gale", line, re.I):
+            if field == "warranty" and re.search(r"legal|gesetzl|l[eé]gale|gew[aä]hrleistung", line, re.I):
                 continue
             if field == "tank_volume" and re.search(r"\bplein|\bfull\b|\bvoll|rempli", line, re.I):
                 continue
@@ -468,7 +482,7 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
                 sizes = [round(_float(match.group(i)) * factor, 1) for i in (1, 2, 3)]
                 if all(1 <= size <= 300 for size in sizes):
                     add("dimensions", " × ".join(_text(s) for s in sizes) + " cm", line)
-        if CONNECTION_WORD.search(line):
+        if CONNECTION_WORD.search(line) and not re.search(r"adapter|tub(?:e|ing)|schlauch|screw|schraub|ersatzteil", line, re.I):
             for match in CONNECTION.finditer(line):
                 size = match.group(1)
                 add("connection", f"{_clean(size)}″" if size else _clean(match.group(0)).upper(), line)
@@ -547,7 +561,11 @@ def collect_documents(html: str, page_url: str, model: str, brand: str = "", rea
         own = document["named"] or belongs_to(model, text)
         if not own:
             continue  # shops link papers of other models too: a paper that does not name this device is not shown
-        facts = document_facts(text) if text and document["type"] in READ_ORDER and ((content or {}).get("pages") or 0) <= MAX_FACT_PAGES else {}
+        if MEDIUM.search(f"{document['label']} {file_name(document['url'])} {text[:400]}"):
+            continue  # the paper of a filter medium inside the device
+        # a brochure of the whole range mentions the device but its values belong to any of them
+        useful = document["type"] in READ_ORDER and (document["type"] != "brochure" or document["named"])
+        facts = document_facts(text) if text and useful and ((content or {}).get("pages") or 0) <= MAX_FACT_PAGES else {}
         result.append({
             "url": document["url"], "title": _title(document), "type": document["type"],
             "language": language(text) if text else None, "pages": (content or {}).get("pages"),
