@@ -89,6 +89,11 @@ class ProductCareTest extends TestCase
         $this->assertContains('spare_supply', $missing);
         $this->assertContains('filter_details', $missing);
 
+        // a row of the old site that an earlier import already renamed is recognised as the same filter
+        $renamed = $p->replacementFilters()->create(['name' => 'Sedimentfilter PP', 'price' => 12.5, 'currency' => 'EUR', 'lifetime_months' => 12, 'origin' => 'manual']);
+        $this->import([$entry], ['--refresh' => true]);
+        $this->assertSame([true, false], [$old->fresh()->visible, $renamed->fresh()->visible]);
+
         $before = $p->careItems()->get()->toArray();
         $p->fresh()->update(['care' => ['warranty' => '5 Jahre'] + $p->fresh()->care]);
         $this->import([$entry]);

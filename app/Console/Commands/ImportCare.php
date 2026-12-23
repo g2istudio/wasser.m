@@ -118,6 +118,7 @@ class ImportCare extends Command
     {
         $free = $product->careItems()->get()->sortByDesc('visible')->keyBy('id');
         $known = array_map(self::norm(...), array_merge(...array_map(fn ($i) => $i['was'] ?? [], $entry['items'] ?? []) ?: [[]]));
+        $names = array_map(fn ($i) => self::norm($i['name']), $entry['items'] ?? []);
         // the filters of the old site carry the origin "manual" too: those named in the file were checked for it
         $this->checked = [...$known, ...array_map(self::norm(...), [...($entry['hide'] ?? []), ...($entry['uncount'] ?? [])])];
         foreach ($entry['items'] ?? [] as $sort => $item) {
@@ -138,7 +139,8 @@ class ImportCare extends Command
         }
         foreach ($free as $row) {
             // the crawl saved some filters twice: the first row was updated above, the second only repeats it
-            $double = ! $this->byHand($row) && in_array(self::norm($row->name), $known, true);
+            $double = (! $this->byHand($row) && in_array(self::norm($row->name), $known, true))
+                || ($row->origin !== 'brand' && in_array(self::norm($row->name), $names, true));
             if ($row->visible && ($double || in_array($row->name, $entry['hide'] ?? [], true))) {
                 $row->visible = false;
                 $n['hidden']++;
