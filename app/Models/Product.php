@@ -38,6 +38,9 @@ class Product extends Model
             'brand_fields' => 'array',
             'documents' => 'array',
             'documents_checked_at' => 'datetime',
+            'missing_fields' => 'array',
+            'missing_na' => 'array',
+            'sources_checked_at' => 'datetime',
             'featured' => 'boolean',
             'price' => 'float',
             'rating' => 'float',
@@ -317,6 +320,7 @@ class Product extends Model
     {
         static::saved(function (Product $p) {
             static::flushCatalogCache();
+            \App\Support\MissingData::refresh($p);
             // Price history: first known price and every change.
             if ($p->price !== null && ($p->wasRecentlyCreated || $p->wasChanged('price'))) {
                 $p->priceHistory()->create(['price' => $p->price, 'currency' => $p->currency ?: 'EUR', 'source' => app()->runningInConsole() ? 'import' : (request()->is('api/*') ? 'agent' : (auth()->user()?->is_admin === false ? 'brand' : 'admin')), 'recorded_at' => now()]);

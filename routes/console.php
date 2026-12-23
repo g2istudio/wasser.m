@@ -13,4 +13,5 @@ Schedule::command('wasser:schedule-crawls')->everyFifteenMinutes()->withoutOverl
 Schedule::command('wasser:discovery')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('wasser:documents')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('wasser:check-price-alerts')->hourly()->withoutOverlapping();
+Schedule::command('wasser:missing-data')->dailyAt('09:00')->timezone('Europe/Berlin')->withoutOverlapping();
 Schedule::command('wasser:outreach')->dailyAt('09:30')->timezone('Europe/Berlin')->withoutOverlapping();

@@ -71,6 +71,34 @@ class SiteTest extends TestCase
         $this->get('/en/products/speclabel-one')->assertOk()->assertSee('Maximum inlet pressure')->assertSee('>Ion Exchange Water Softening</td>', false);
     }
 
+    public function test_cards_list_what_the_manufacturer_has_to_be_asked_for(): void
+    {
+        \App\Support\Taxonomy::ensureCategories();
+        $id = fn (string $slug) => \App\Models\Category::where('slug', $slug)->value('id');
+        $p = Product::create(['slug' => 'ask-soft', 'brand_name' => 'Ask', 'name' => 'Soft 10', 'status' => 'published', 'category_id' => $id('water-softeners'),
+            'specs' => ['Gewicht' => '12 kg', 'maximum_inlet_pressure' => '6 bar', 'dimensions_raw' => '-', 'installation_type' => 'Hauseingang']]);
+        $missing = $p->fresh()->missing_fields;
+        foreach (['resin', 'capacity', 'dimensions', 'warranty', 'price', 'photo', 'filters'] as $field) {
+            $this->assertContains($field, $missing);
+        }
+        foreach (['weight', 'pressure', 'installation', 'drain_ratio', 'noise', 'lab'] as $field) {
+            $this->assertNotContains($field, $missing);
+        }
+        // new data shortens the list by itself, and the price history still sees the change
+        $p->update(['price' => 900, 'specs' => $p->specs + ['Harzmenge' => '10 l', 'Garantie' => '2 Jahre']]);
+        $this->assertSame([], array_intersect(['resin', 'warranty', 'price'], $p->fresh()->missing_fields));
+        $this->assertSame(1, $p->priceHistory()->count());
+        $this->artisan('wasser:missing-data ask-soft --na=filters --report')->assertSuccessful();
+        $this->assertNotContains('filters', $p->fresh()->missing_fields);
+        $this->assertNull($p->fresh()->sources_checked_at);
+        $this->artisan('wasser:missing-data ask-soft --na=nonsense')->assertFailed();
+        // the list is for the editors, not for visitors
+        $this->get('/products/ask-soft')->assertOk()->assertDontSee('Beim Hersteller anfragen');
+        $admin = \App\Models\User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->get('/admin/products')->assertOk()->assertSee('Beim Hersteller anfragen');
+        $this->actingAs($admin)->get("/admin/products/{$p->id}/edit")->assertOk()->assertSee('Harz', false)->assertSee('Trifft auf dieses Gerät nicht zu');
+    }
+
     public function test_reviews_are_moderated(): void
     {
         $this->postJson('/api/reviews', ['product_id' => 'pearl', 'name' => 'Anna', 'rating' => 5, 'comment' => 'Sehr gutes Wasser, leise.'])
@@ -180,11 +208,15 @@ class SiteTest extends TestCase
         Product::create(['slug' => 'acme-ro', 'brand_id' => $brand->id, 'brand_name' => 'Acme Wasser', 'name' => 'RO 1', 'status' => 'published', 'price' => 400]);
 
         $this->artisan('wasser:outreach')->assertSuccessful();
+        $this->assertSame(0, \App\Models\OutreachMessage::count()); // the manufacturer's own page was not read yet
+        $this->artisan('wasser:missing-data acme-ro --checked --note="Gibt es das Gerät auch in Weiß?"')->assertSuccessful();
+        $this->artisan('wasser:outreach')->assertSuccessful();
         $msg = \App\Models\OutreachMessage::firstOrFail();
         $this->assertSame('draft', $msg->status);
         $this->assertSame('de', $msg->locale);
         $this->assertStringContainsString('Acme Wasser RO 1', $msg->body);
         $this->assertStringContainsString('Ersatzfilter', $msg->body);
+        $this->assertStringContainsString('auch in Weiß?', $msg->body);
         \Illuminate\Support\Facades\Mail::assertNothingSent();
 
         $msg->update(['status' => 'approved']);

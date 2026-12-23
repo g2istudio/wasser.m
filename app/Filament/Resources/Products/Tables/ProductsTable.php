@@ -31,12 +31,18 @@ class ProductsTable
                     ->formatStateUsing(fn (string $state) => Product::STATUS_LABELS[$state] ?? $state),
                 TextColumn::make('gate')->label('Zurückgehalten')->wrap()->toggleable()
                     ->state(fn (Product $r) => $r->status === Product::STATUS_PUBLISHED ? null : (implode(', ', app(\App\Services\PublishGate::class)->reasons($r)) ?: 'bereit')),
+                TextColumn::make('missing')->label('Beim Hersteller anfragen')->toggleable()->badge()->color('warning')
+                    ->state(fn (Product $r) => $r->missing_fields ? count($r->missing_fields).' Angaben' : null)
+                    ->tooltip(fn (Product $r) => implode(', ', array_map(fn ($f) => \App\Support\MissingData::label($f), $r->missing_fields ?? []))),
                 IconColumn::make('featured')->boolean()->toggleable(),
                 TextColumn::make('updated_at')->dateTime('d.m.Y H:i')->sortable()->toggleable(),
             ])
             ->filters([
                 SelectFilter::make('status')->options(Product::STATUS_LABELS),
                 SelectFilter::make('brand')->relationship('brand', 'name')->searchable(),
+                SelectFilter::make('missing')->label('Fehlende Angabe')->options(\App\Support\MissingData::options())
+                    ->query(fn ($query, array $data) => ($data['value'] ?? null) ? $query->whereJsonContains('missing_fields', $data['value']) : $query),
+                \Filament\Tables\Filters\TernaryFilter::make('sources_checked_at')->label('Quellen geprüft')->nullable(),
             ])
             ->recordActions([
                 Action::make('view')->label('Ansehen')->icon('heroicon-o-arrow-top-right-on-square')

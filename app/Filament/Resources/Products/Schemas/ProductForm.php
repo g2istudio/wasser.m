@@ -41,6 +41,17 @@ class ProductForm
                 Section::make('Technische Daten')->schema([
                     KeyValue::make('specs')->keyLabel('Merkmal')->valueLabel('Wert')->reorderable(),
                 ]),
+                Section::make('Beim Hersteller anfragen')->collapsible()
+                    ->description('Diese Angaben fehlen auf der Karte. Sie kommen in die Herstelleranfrage, sobald die Quellen geprüft sind.')
+                    ->schema([
+                        \Filament\Forms\Components\Placeholder::make('missing_list')->label('Fehlende Angaben')
+                            ->content(fn (?Product $record) => $record && $record->missing_fields
+                                ? implode(' · ', array_map(fn ($f) => \App\Support\MissingData::label($f), $record->missing_fields)) : 'Keine'),
+                        \Filament\Forms\Components\DateTimePicker::make('sources_checked_at')->label('Herstellerseite und PDFs geprüft am'),
+                        Select::make('missing_na')->label('Trifft auf dieses Gerät nicht zu')->multiple()->options(\App\Support\MissingData::options()),
+                        Textarea::make('missing_note')->label('Zusätzliche Frage an den Hersteller')->rows(2)
+                            ->helperText('Wird wörtlich in die Anfrage übernommen.'),
+                    ]),
                 Section::make('Zertifikate & Laborwerte')->description('Nur mit Quelle (Zertifikatsdatenbank, Prüfbericht).')->collapsible()->schema([
                     \Filament\Forms\Components\Repeater::make('extra.certificates')->label('Zertifikate')->columns(3)->defaultItems(0)
                         ->schema([

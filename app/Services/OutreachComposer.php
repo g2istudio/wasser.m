@@ -5,47 +5,25 @@ namespace App\Services;
 use App\Models\Brand;
 use App\Models\OutreachMessage;
 use App\Models\Product;
+use App\Support\MissingData;
 
 /** Finds the data a manufacturer could add and writes a factual data request. */
 class OutreachComposer
 {
-    /** compare-card key => [German, English] question. */
-    public const FIELDS = [
-        'flow' => ['Leistung / Durchfluss (l/min oder GPD)', 'Capacity / flow rate (l/min or GPD)'],
-        'stages' => ['Anzahl und Art der Filterstufen', 'Number and type of filter stages'],
-        'membrane' => ['Membran bzw. Filtertechnologie', 'Membrane / filter technology'],
-        'remin' => ['Remineralisierung (ja/nein, welche Mineralien)', 'Remineralisation (yes/no, which minerals)'],
-        'noise' => ['Geräuschpegel in dB', 'Noise level in dB'],
-        'power' => ['Stromverbrauch (W)', 'Power consumption (W)'],
-        'warranty' => ['Garantiedauer', 'Warranty period'],
-        'dimensions' => ['Abmessungen', 'Dimensions'],
-        'installation' => ['Installationsart', 'Installation type'],
-    ];
-
-    /** @return array<string, list<string>> product name => missing items (in the given language) */
+    /**
+     * Only products whose manufacturer page and PDFs were read: nobody is asked for data they already publish.
+     *
+     * @return array<string, list<string>> product name => missing items (in the given language)
+     */
     public function missingFor(Brand $brand, string $locale = 'de'): array
     {
-        $i = $locale === 'en' ? 1 : 0;
         $out = [];
         $products = Product::published()->where(fn ($q) => $q->where('brand_id', $brand->id)->orWhere('brand_name', $brand->name))
-            ->with('replacementFilters')->orderBy('name')->get();
+            ->whereNotNull('sources_checked_at')->with('replacementFilters', 'category')->orderBy('name')->get();
         foreach ($products as $p) {
-            $card = $p->compareCard();
-            $missing = [];
-            foreach (self::FIELDS as $key => $labels) {
-                $v = $card[$key] ?? null;
-                if ($v === null || $v === '' || $v === '—' || $v === '-') {
-                    $missing[] = $labels[$i];
-                }
-            }
-            if ($p->replacementFilters->whereNotNull('price')->isEmpty()) {
-                $missing[] = $locale === 'en' ? 'Replacement filters: model numbers, prices and service life' : 'Ersatzfilter: Artikelnummern, Preise und Standzeiten';
-            }
-            if ($p->certificates() === []) {
-                $missing[] = $locale === 'en' ? 'Certificates (e.g. NSF/ANSI 42/53/58, DVGW) with certificate number' : 'Zertifikate (z. B. NSF/ANSI 42/53/58, DVGW) mit Zertifikatsnummer';
-            }
-            if ($p->labResults() === []) {
-                $missing[] = $locale === 'en' ? 'Independent lab reports on contaminant reduction' : 'Unabhängige Laborberichte zur Schadstoffreduktion';
+            $missing = array_map(fn ($field) => MissingData::label($field, $locale), MissingData::for($p));
+            if ($p->missing_note) {
+                $missing[] = $p->missing_note;
             }
             if ($missing) {
                 $out[$p->fullName()] = $missing;
