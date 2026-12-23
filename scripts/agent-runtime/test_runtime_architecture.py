@@ -475,10 +475,14 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
                                                  '<body class="post-template-default single single-post postid-3">')))
         self.assertFalse(_looks_like_article(page("erogatore-hi-class", "Hi Class", '<body class="page-template-default page">')))
         for title in ("Assumere acqua a Barletta, cosa c'è da sapere", "Lavora con Acqualife", "Pagina Esito Referenza - Filtrazione acqua",
-                      "Erogatore acqua in offerta - Filtrazione acqua", "Erogatori acqua made in italy"):
+                      "Erogatore acqua in offerta - Filtrazione acqua", "Erogatori acqua made in italy", "- Filtrazione acqua",
+                      "Roma filiale distributore dei depuratori d'acqua a osmosi inversa"):
             self.assertFalse(_official_page_system(page("x", title)), title)
-        self.assertTrue(_official_page_system(page("y", "Addolcitore anticalcare da 15 litri")))
-        self.assertTrue(_official_page_system(page("produit/flipper", "Flipper")))
+        for title in ("Addolcitore anticalcare da 15 litri", "Flipper", "Fatro® Duo: Efficient reverse osmosis with a high retention rate",
+                      "Rain Expert UV | Bayard", "INFINITY Vital | Osmose Wasserfilter mit spagyrischer Wasserbelebung"):
+            self.assertTrue(_official_page_system(page("y", title)), title)
+        # topaqua.at keeps its devices in posts directly below the domain
+        self.assertFalse(_looks_like_article(page("topaqua-diamond", "TopAqua Diamond Trinkwasserfilter -", '<body class="single single-post">')))
 
     def test_comparison_with_osmosis_is_not_the_technology(self):
         from extractor.category_rules import classify_installation, classify_technology

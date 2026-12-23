@@ -203,10 +203,14 @@ def _looks_like_article(snapshot) -> bool:
     types = _jsonld_types(snapshot)
     if types & {"article", "blogposting", "newsarticle", "faqpage", "techarticle"} and "product" not in types:
         return True
-    # WordPress marks a blog post in the body class; a device described in a post has its data sheet and with it
-    # Product data (acqualife: 234 posts about water, recipes and cities)
-    if "product" not in types and re.search(r"<body\b[^>]*\bclass=[\"'][^\"']*\bsingle-post\b", snapshot.raw_content or "", re.I):
-        return True
+    # WordPress marks a blog post in the body class (acqualife: 234 posts about water, recipes and cities, some with
+    # the data sheet of a device that has its own page)
+    datasheet = any('"_source": "datasheet"' in raw for raw in snapshot.json_ld or [])
+    if ("product" not in types or datasheet) and re.search(r"<body\b[^>]*\bclass=[\"'][^\"']*\bsingle-post\b", snapshot.raw_content or "", re.I):
+        # topaqua.at writes its devices as posts directly below the domain: "TopAqua Diamond Trinkwasserfilter"
+        head = re.split(r"\s+[|–—-](?:\s+|$)", (snapshot.title or "").strip(), maxsplit=1)[0]
+        path = re.sub(r"https?://[^/]+", "", snapshot.url).strip("/")
+        return "/" in path or len(head.split()) > 4 or not DEVICE_WORD.search(head)
     # og:type=article alone is not enough: WordPress/Yoast sets it on ordinary product pages too.
     return bool(ARTICLE_PATH.search(re.sub(r"https?://[^/]+", "", snapshot.url))) and "product" not in types
 
@@ -345,22 +349,26 @@ def _model_code(snapshot) -> str | None:
     return None
 
 
-DEVICE_WORD = re.compile(r"(?i)filter|osmos|softener|enthärt|entkalk|anlage|system\b|adoucisseur|purificateur|filtre|fontaine|"
-                         r"waterontharder|depuratore\b|addolcitore\b|erogatore\b|purificatore\b|frigogasatore\b|descalcificador\b|"
-                         r"purificador\b|dispenser|wasserspender|ioni[sz]er")
+DEVICE_WORD = re.compile(r"(?i)filter|osmos|softener|enthärt|entkalk|adoucisseur|purificateur|filtre|waterontharder|"
+                         r"depuratore\b|addolcitore\b|erogatore\b|purificatore\b|descalcificador\b|purificador\b|dispenser|wasserspender")
+# pages every company has; checked on 270 pages of live devices, whose headlines contain none of these
+COMPANY_PAGE = re.compile(
+    r"(?i)\b(thank[ -]you|danke|merci|gracias|grazie|benvenut\w*|referen[zc]\w*|recension\w*|certificazion\w*|certificati|"
+    r"diritto|recesso|garanzia|termini|condizioni|lavora|karriere|stellenangebot\w*|carriere|consiglia\w*|presentaci|famiglia|"
+    r"progetto|notizie|recall|sms|calendario|eventi|fiere|offert[ae]|omaggio|opportunit[àa]|sessione|esito|buono|nel mondo|"
+    r"made in|domande|glossario|informazioni|vantaggi|consigli|ricett[ae]|cos[’']?è|cosa|perch[éè]|importanza|sicurezza|"
+    r"filiale|distributore dei|distributore di|contattaci|supervalutazione|gioco|giochi|missione|azienda|manutenzione|test acqua|"
+    r"potabile di|bere acqua|assumere|conosciamo|controllo|video|gocciolina|scuole)\b")
 
 
 def _official_page_system(snapshot) -> bool:
-    """A page without Product data that still describes one system: the wording alone is on every page of a water
-    company, so the headline must also be a device's name, not a sentence ("Assumere acqua a Barletta, cosa …")."""
-    head = re.split(r"\s+[|–—-]\s+", (snapshot.title or "").strip(), maxsplit=1)[0]
-    if not _names_a_model(snapshot):
-        if len(head.split()) > 6 or re.search(r"(?i)[?!,:]|\b(offert[ae]|angebote?|offres?|ofertas?|made in)\b", head):
-            return False
-        # "Lavora con Acqualife", "Pagina Esito": neither a product address nor a device word in the headline
-        path = re.sub(r"https?://[^/]+", "", snapshot.url).casefold()
-        if not DEVICE_WORD.search(head) and not re.search(r"/(products?|produkte?|produits?|prodott[oi]|productos?|portfolio)/", path):
-            return False
+    """A page without Product data that still describes one system. The wording ("osmosi inversa") is on every page of
+    a water company, so pages about the company, its offers and its advice are told apart by their headline and address."""
+    title = (snapshot.title or "").strip()
+    head = re.split(r"(?:^|\s+)[|–—-]\s+", title, maxsplit=1)[0]
+    slug = re.sub(r"https?://[^/]+", "", snapshot.url).split("?")[0].rstrip("/").rsplit("/", 1)[-1].replace("-", " ")
+    if title and not head or COMPANY_PAGE.search(head) or COMPANY_PAGE.search(slug):
+        return False
     text = f"{snapshot.title}\n{snapshot.visible_text[:12000]}".casefold()
     return any(term in text for term in OFFICIAL_PRODUCT_TERMS)
 
@@ -430,7 +438,7 @@ GENERIC_MODEL_WORDS = {
     "dienstleistung", "dienstleistungen", "service", "lösungen", "loesungen", "solutions",
     "adoucisseur", "adoucisseurs", "osmoseur", "purificateur", "eau", "d", "de", "du", "l", "la", "le",
     "erogatore", "erogatori", "purificatore", "purificatori", "frigogasatore", "refrigeratore", "impianto", "impianti",
-    "domestico", "uso", "casa", "anticalcare",
+    "domestico", "uso", "casa",
     "depuratore", "depuratori", "addolcitore", "addolcitori", "acqua", "filtro", "filtri", "osmosi", "inversa",
     "membrane", "membrana", "rechange", "ricambio", "waterfilter", "waterontharder",
     "filtre", "filtres", "fontaine", "fontaines", "carafe", "carafes", "purificateurs", "système", "systeme", "robinet",
