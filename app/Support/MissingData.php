@@ -66,6 +66,10 @@ class MissingData
         foreach ($p->specs ?? [] as $key => $value) {
             if (SpecLabels::value($value) !== null) {
                 $keys[] = mb_strtolower($key.' '.SpecLabels::label((string) $key));
+                // old cards: "Leistung" = "3 Filterstufen"
+                if (is_string($value) && preg_match('/\d+\s*-?\s*(?:stufig|(?:filter)?stufen)/iu', $value)) {
+                    $keys[] = 'filterstufen';
+                }
             }
         }
         $missing = [];
@@ -80,10 +84,10 @@ class MissingData
         $answered = [
             'price' => (float) $p->price > 0,
             'photo' => $p->photo() !== Product::PHOTO_PLACEHOLDER,
-            'filters' => $category === 'components' || $category === 'hydrogen-bottles' || $p->replacementFilters->whereNotNull('price')->isNotEmpty(),
+            'filters' => in_array($category, ['components', 'hydrogen-bottles', 'water-softeners'], true) || $p->replacementFilters->whereNotNull('price')->isNotEmpty(),
             'documents' => ! empty($p->documents),
             'certificates' => $p->certificates() !== [],
-            'lab' => $category === 'water-softeners' || $category === 'components' || $p->labResults() !== [],
+            'lab' => in_array($category, ['components', 'water-softeners', 'whole-house'], true) || $p->labResults() !== [],
         ];
         foreach ($answered as $field => $ok) {
             if (! $ok && ! in_array($field, $na, true)) {

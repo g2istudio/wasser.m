@@ -78,18 +78,18 @@ class SiteTest extends TestCase
         $p = Product::create(['slug' => 'ask-soft', 'brand_name' => 'Ask', 'name' => 'Soft 10', 'status' => 'published', 'category_id' => $id('water-softeners'),
             'specs' => ['Gewicht' => '12 kg', 'maximum_inlet_pressure' => '6 bar', 'dimensions_raw' => '-', 'installation_type' => 'Hauseingang']]);
         $missing = $p->fresh()->missing_fields;
-        foreach (['resin', 'capacity', 'dimensions', 'warranty', 'price', 'photo', 'filters'] as $field) {
+        foreach (['resin', 'capacity', 'dimensions', 'warranty', 'price', 'photo'] as $field) {
             $this->assertContains($field, $missing);
         }
-        foreach (['weight', 'pressure', 'installation', 'drain_ratio', 'noise', 'lab'] as $field) {
+        foreach (['weight', 'pressure', 'installation', 'drain_ratio', 'noise', 'lab', 'filters'] as $field) {
             $this->assertNotContains($field, $missing);
         }
         // new data shortens the list by itself, and the price history still sees the change
         $p->update(['price' => 900, 'specs' => $p->specs + ['Harzmenge' => '10 l', 'Garantie' => '2 Jahre']]);
         $this->assertSame([], array_intersect(['resin', 'warranty', 'price'], $p->fresh()->missing_fields));
         $this->assertSame(1, $p->priceHistory()->count());
-        $this->artisan('wasser:missing-data ask-soft --na=filters --report')->assertSuccessful();
-        $this->assertNotContains('filters', $p->fresh()->missing_fields);
+        $this->artisan('wasser:missing-data ask-soft --na=documents --report')->assertSuccessful();
+        $this->assertNotContains('documents', $p->fresh()->missing_fields);
         $this->assertNull($p->fresh()->sources_checked_at);
         $this->artisan('wasser:missing-data ask-soft --na=nonsense')->assertFailed();
         // the list is for the editors, not for visitors
