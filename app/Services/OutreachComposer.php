@@ -19,7 +19,7 @@ class OutreachComposer
     {
         $out = [];
         $products = Product::published()->where(fn ($q) => $q->where('brand_id', $brand->id)->orWhere('brand_name', $brand->name))
-            ->whereNotNull('sources_checked_at')->with('replacementFilters', 'category')->orderBy('name')->get();
+            ->whereNotNull('sources_checked_at')->with('replacementFilters', 'spareParts', 'category')->orderBy('name')->get();
         foreach ($products as $p) {
             $missing = array_map(fn ($field) => MissingData::label($field, $locale), MissingData::for($p));
             if ($p->missing_note) {

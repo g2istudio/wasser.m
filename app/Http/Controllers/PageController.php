@@ -69,7 +69,7 @@ class PageController extends Controller
             preg_match_all('#<section class="(?:panel product-knowledge-links|[^"]*product-seo-guide[^"]*)"[^>]*>.*?</section>#s', (string) $page->main_html, $links);
 
             return self::markPreview(response()->view('products.show', [
-                'product' => $page->pageable->load('brand', 'category', 'replacementFilters'), 'knowledgeLinks' => implode('', $links[0])]), $preview);
+                'product' => $page->pageable->load('brand', 'category', 'replacementFilters', 'spareParts'), 'knowledgeLinks' => implode('', $links[0])]), $preview);
         }
         // a stored brand page whose products are all hidden: 302, they may be published again
         if ($page && preg_match('#^brands/([a-z0-9-]+?)(-en)?$#', $page->path, $bm)
@@ -87,7 +87,7 @@ class PageController extends Controller
             }
 
             if ($page->pageable instanceof Product) {
-                $page->main_html = self::injectBeforeMainEnd($page->main_html, view('products.extras', ['product' => $page->pageable->load('replacementFilters')])->render());
+                $page->main_html = self::injectBeforeMainEnd($page->main_html, view('products.extras', ['product' => $page->pageable->load('brand', 'category', 'replacementFilters', 'spareParts')])->render());
             }
             if ($page->path === 'compare') {
                 $page->main_html = str_replace(['zwei oder drei', 'two or three', 'Select two or three'], ['zwei bis vier', 'two to four', 'Select two to four'], $page->main_html);

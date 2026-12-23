@@ -52,6 +52,14 @@ class MissingData
         'price' => ['Unverbindliche Preisempfehlung inkl. MwSt.', 'Recommended retail price incl. VAT'],
         'photo' => ['Produktfoto mit Erlaubnis zur Veröffentlichung', 'Product photo with permission to publish'],
         'filters' => ['Ersatzfilter: Artikelnummern, Preise und Standzeiten', 'Replacement filters: model numbers, prices and service life'],
+        'filter_details' => ['Ersatzfilter: fehlende Preise oder Wechselintervalle einzelner Filter', 'Replacement filters: missing prices or change intervals of single filters'],
+        'spare_parts' => ['Ersatzteile: Artikelnummern, Preise und Bezugsquelle', 'Spare parts: article numbers, prices and where to buy them'],
+        'spare_supply' => ['Wie viele Jahre Ersatzteile lieferbar sind', 'For how many years spare parts are supplied'],
+        'removal' => ['Reduktionsraten in Prozent mit Prüfbericht (Kalk, PFAS, Nitrat, Blei, Chlor, Bakterien)', 'Reduction rates in percent with test report (limescale, PFAS, nitrate, lead, chlorine, bacteria)'],
+        'persons' => ['Empfohlene Haushaltsgröße (Personen)', 'Recommended household size (people)'],
+        'hardness' => ['Maximal zulässige Wasserhärte (°dH)', 'Maximum permitted water hardness (°dH)'],
+        'site' => ['Voraussetzungen vor Ort: Steckdose und Abfluss nötig (ja/nein)', 'Requirements on site: power socket and drain needed (yes/no)'],
+        'video' => ['Video zu Einbau und Filterwechsel (Link)', 'Video on installation and filter change (link)'],
         'documents' => ['Datenblatt und Bedienungsanleitung (PDF)', 'Data sheet and user manual (PDF)'],
         'certificates' => ['Zertifikate (z. B. NSF/ANSI 42/53/58, DVGW) mit Zertifikatsnummer', 'Certificates (e.g. NSF/ANSI 42/53/58, DVGW) with certificate number'],
         'lab' => ['Unabhängige Laborberichte zur Schadstoffreduktion', 'Independent lab reports on contaminant reduction'],
@@ -77,14 +85,31 @@ class MissingData
             if (in_array($field, $na, true) || ($only && ! in_array($category, $only, true)) || in_array($category, $not, true)) {
                 continue;
             }
+            if (($field === 'warranty' && Care::warranty($p) !== null)
+                || ($field === 'filter_capacity' && $p->replacementFilters->contains(fn ($f) => $f->lifetime_months > 0))) {
+                continue;
+            }
             if (! array_filter($keys, fn ($k) => preg_match($pattern.'u', $k))) {
                 $missing[] = $field;
             }
         }
+        $suitable = collect(Suitability::rows($p))->keyBy('field');
+        $isOpen = fn (string $field) => $suitable->has($field) && $suitable[$field]['value_de'] === null;
+        $component = $category === 'components';
+        $noFilters = $component || in_array($category, ['hydrogen-bottles', 'water-softeners'], true);
+        $priced = $p->replacementFilters->whereNotNull('price')->isNotEmpty();
         $answered = [
             'price' => (float) $p->price > 0,
             'photo' => $p->photo() !== Product::PHOTO_PLACEHOLDER,
-            'filters' => in_array($category, ['components', 'hydrogen-bottles', 'water-softeners'], true) || $p->replacementFilters->whereNotNull('price')->isNotEmpty(),
+            'filters' => $noFilters || $priced,
+            'filter_details' => $noFilters || ! $priced || ! $p->replacementFilters->contains(fn ($f) => $f->isCounted() && ($f->price === null || ! $f->lifetime_months)),
+            'spare_parts' => $component || $p->spareParts->isNotEmpty(),
+            'spare_supply' => $component || Care::supply($p) !== null,
+            'removal' => $noFilters || ! empty($p->care['removes']),
+            'persons' => ! $isOpen('persons'),
+            'hardness' => ! $isOpen('hardness'),
+            'site' => ! $isOpen('socket') && ! $isOpen('drain'),
+            'video' => in_array($category, self::PORTABLE, true) || Care::videos($p) !== [],
             'documents' => ! empty($p->documents),
             'certificates' => $p->certificates() !== [],
             'lab' => in_array($category, ['components', 'water-softeners', 'whole-house'], true) || $p->labResults() !== [],
@@ -115,7 +140,7 @@ class MissingData
      */
     public static function refresh(Product $p): void
     {
-        $missing = self::for((clone $p)->load('replacementFilters', 'category'));
+        $missing = self::for((clone $p)->load('replacementFilters', 'spareParts', 'category'));
         if ($p->missing_fields !== $missing) {
             Product::whereKey($p->getKey())->toBase()->update(['missing_fields' => json_encode($missing)]);
             $p->setAttribute('missing_fields', $missing)->syncOriginalAttribute('missing_fields');

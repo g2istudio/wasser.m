@@ -489,7 +489,7 @@ class AgentImportApiTest extends TestCase
         $this->send(['product_id' => $product->id, 'documents' => $documents, 'error' => null], 'dd1', path: '/api/imports/documents')
             ->assertOk()->assertJson(['action' => 'updated']);
         $html = $this->get('/products/acme-water-ro-500')->assertOk()->getContent();
-        $this->assertStringContainsString('Dokumente des Herstellers', $html);
+        $this->assertStringContainsString('Anleitung, Datenblatt', $html);
         $this->assertStringContainsString('href="https://acme.example/files/ro-500-datenblatt.pdf"', $html);
         $this->assertStringContainsString('2–8 bar', $html);
         $this->assertStringNotContainsString('12,5 kg', $html);  // the card has its own weight

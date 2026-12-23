@@ -12,7 +12,7 @@ class Brand extends Model
 
     protected function casts(): array
     {
-        return ['extra' => 'array', 'rating' => 'float', 'founded' => 'integer', 'portal_edited_at' => 'datetime'];
+        return ['extra' => 'array', 'service' => 'array', 'rating' => 'float', 'founded' => 'integer', 'portal_edited_at' => 'datetime'];
     }
 
     public function products(): HasMany

@@ -37,6 +37,7 @@ class Product extends Model
             'extra' => 'array',
             'brand_fields' => 'array',
             'documents' => 'array',
+            'care' => 'array',
             'documents_checked_at' => 'datetime',
             'missing_fields' => 'array',
             'missing_na' => 'array',
@@ -125,7 +126,20 @@ class Product extends Model
 
     public function replacementFilters(): HasMany
     {
-        return $this->hasMany(ReplacementFilter::class);
+        return $this->hasMany(ReplacementFilter::class)->where('kind', ReplacementFilter::KIND_FILTER)->where('visible', true)
+            ->orderBy('sort')->orderBy('id');
+    }
+
+    public function spareParts(): HasMany
+    {
+        return $this->hasMany(ReplacementFilter::class)->where('kind', ReplacementFilter::KIND_PART)->where('visible', true)
+            ->orderBy('sort')->orderBy('id');
+    }
+
+    /** Filters and parts, hidden rows included. */
+    public function careItems(): HasMany
+    {
+        return $this->hasMany(ReplacementFilter::class)->orderBy('sort')->orderBy('id');
     }
 
     public function priceHistory(): HasMany

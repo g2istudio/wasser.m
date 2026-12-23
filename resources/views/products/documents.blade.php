@@ -1,12 +1,17 @@
 @php($docs = \App\Support\ProductDocuments::links($product))
-@if ($docs)
+@php($videos = \App\Support\Care::videos($product))
+@if ($docs || $videos)
 @php($docFacts = \App\Support\ProductDocuments::facts($product))
 <section class="wm-panel" id="dokumente">
-<h2 data-de="Dokumente des Herstellers" data-en="Manufacturer documents">Dokumente des Herstellers</h2>
+<h2 data-de="Anleitung, Datenblatt &amp; Videos" data-en="Manual, data sheet &amp; videos">Anleitung, Datenblatt &amp; Videos</h2>
 <ul class="cert-list">
 @foreach ($docs as $d)
 <li><a href="{{ $d['url'] }}" rel="nofollow noopener" target="_blank"><b>{{ $d['title'] }}</b></a>
 <small><span data-de="{{ $d['type_de'] }}" data-en="{{ $d['type_en'] }}">{{ $d['type_de'] }}</span> · {{ $d['note'] }}</small></li>
+@endforeach
+@foreach ($videos as $v)
+<li><a href="{{ $v['url'] }}" rel="nofollow noopener" target="_blank"><b>▶ {{ $v['title'] }}</b></a>
+<small><span data-de="Video: {{ $v['de'] }}" data-en="Video: {{ $v['en'] }}">Video: {{ $v['de'] }}</span></small></li>
 @endforeach
 </ul>
 @if ($docFacts)

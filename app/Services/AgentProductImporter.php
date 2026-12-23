@@ -151,9 +151,17 @@ class AgentProductImporter
         if (! $filters || in_array('filters', $product->brand_fields ?? [], true)) {
             return;
         }
-        $product->replacementFilters()->where('origin', 'agent')->delete();
+        $product->careItems()->where('origin', 'agent')->delete();
+        // rows checked by hand stay; the agent must not list the same filter a second time
+        $curated = $product->careItems()->where('origin', 'curated')->get();
+        $norm = fn ($v) => preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower((string) $v));
         foreach ($filters as $f) {
+            if ($curated->contains(fn ($c) => ($norm($f['model_number'] ?? '') !== '' && $norm($c->model_number) === $norm($f['model_number']))
+                || $norm($c->name) === $norm($f['name']) || (! empty($f['source_url']) && $c->source_url === $f['source_url']))) {
+                continue;
+            }
             $product->replacementFilters()->create([
+                'counts' => ! $curated->contains(fn ($c) => $c->isCounted()),
                 'name' => mb_substr($f['name'], 0, 255),
                 'model_number' => $f['model_number'] ?? null,
                 'filter_type' => $f['filter_type'] ?? null,

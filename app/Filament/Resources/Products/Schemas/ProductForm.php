@@ -41,6 +41,22 @@ class ProductForm
                 Section::make('Technische Daten')->schema([
                     KeyValue::make('specs')->keyLabel('Merkmal')->valueLabel('Wert')->reorderable(),
                 ]),
+                Section::make('Garantie, Eignung und Reinigungsleistung')->collapsible()->collapsed()->hiddenOn('create')
+                    ->description('Nur Angaben des Herstellers. Leere Felder erscheinen als „keine Herstellerangabe“ und kommen in die Anfrage.')->schema([
+                        \Filament\Schemas\Components\Grid::make(3)->schema([
+                            TextInput::make('care.persons')->label('Haushaltsgröße (Personen)')->placeholder('1–4'),
+                            TextInput::make('care.warranty')->label('Garantie')->placeholder('2 Jahre'),
+                            TextInput::make('care.spare_parts')->label('Ersatzteile lieferbar')->placeholder('10 Jahre'),
+                        ]),
+                        \Filament\Schemas\Components\Grid::make(4)->schema(array_map(
+                            fn (string $key) => TextInput::make('care.removes.'.$key)->label('Reduktion: '.\App\Support\Removal::SUBSTANCES[$key][0])->placeholder('bis zu 99 %'),
+                            array_keys(\App\Support\Removal::SUBSTANCES))),
+                        \Filament\Forms\Components\Repeater::make('care.videos')->label('Videos')->columns(3)->defaultItems(0)->schema([
+                            TextInput::make('url')->label('Link')->url()->required(),
+                            TextInput::make('title')->label('Titel'),
+                            Select::make('type')->label('Thema')->options(array_map(fn ($t) => $t[0], \App\Support\Care::VIDEO_TYPES)),
+                        ]),
+                    ]),
                 Section::make('Beim Hersteller anfragen')->collapsible()
                     ->description('Diese Angaben fehlen auf der Karte. Sie kommen in die Herstelleranfrage, sobald die Quellen geprüft sind.')
                     ->schema([

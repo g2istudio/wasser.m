@@ -36,7 +36,7 @@ class BrandCatalog
             'source_url' => $p->source_url,
             'specs' => $specs,
             'certificates' => array_values($p->extra['brand_certificates'] ?? []),
-            'filters' => $p->replacementFilters()->orderBy('id')->get(['name', 'model_number', 'lifetime_months', 'price', 'source_url'])
+            'filters' => $p->replacementFilters()->get(['name', 'model_number', 'lifetime_months', 'price', 'source_url'])
                 ->map->only(['name', 'model_number', 'lifetime_months', 'price', 'source_url'])->all(),
         ];
     }
@@ -167,8 +167,7 @@ class BrandCatalog
             $p->brand_fields = array_values(array_unique(array_merge($p->brand_fields ?? [], array_keys($changes))));
             $p->save();
             if (isset($changes['filters'])) {
-                $p->replacementFilters()->delete();
-                $p->replacementFilters()->createMany($filters);
+                $this->syncFilters($p, $filters);
                 Product::flushCatalogCache();
             }
             // published products change at once; the admin keeps a record of who changed what
@@ -217,6 +216,28 @@ class BrandCatalog
     private static function specText(mixed $value): string
     {
         return is_bool($value) ? ($value ? 'Ja' : 'Nein') : (string) $value;
+    }
+
+    /** Known rows are updated, so that photo, interval range and pack size survive an edit in the portal. */
+    private function syncFilters(Product $p, array $filters): void
+    {
+        $old = $p->replacementFilters()->get();
+        foreach ($filters as $i => $f) {
+            $row = $old->first(fn ($o) => $o->name === $f['name'])
+                ?? $old->first(fn ($o) => $f['model_number'] && $o->model_number === $f['model_number'])
+                ?? $old->first(fn ($o) => $f['source_url'] && $o->source_url === $f['source_url']);
+            if (! $row) {
+                $p->replacementFilters()->create($f + ['sort' => $i]);
+
+                continue;
+            }
+            $old = $old->reject(fn ($o) => $o->is($row));
+            if ($row->lifetime_months !== $f['lifetime_months']) {
+                $f['lifetime_min_months'] = null;
+            }
+            $row->update($f + ['sort' => $i]);
+        }
+        $old->each->delete();
     }
 
     private function filters(array $rows, string $currency): array
