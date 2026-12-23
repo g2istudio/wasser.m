@@ -61,15 +61,18 @@ class ProductCareTest extends TestCase
         $twin = $p->replacementFilters()->create(['name' => 'PP cartridge', 'price' => 10, 'currency' => 'EUR', 'origin' => 'agent']);
         $byHand = $p->replacementFilters()->create(['name' => 'Membran', 'price' => 55, 'currency' => 'EUR', 'origin' => 'manual']);
         $stale = $p->replacementFilters()->create(['name' => 'Altes Menue', 'origin' => 'agent']);
+        // filters of the old site carry the origin "manual", too; the file names them
+        $legacy = $p->replacementFilters()->create(['name' => 'PP-Cartridge', 'price' => 10, 'currency' => 'EUR', 'origin' => 'manual']);
+        $set = $p->replacementFilters()->create(['name' => 'Jahresset', 'price' => 70, 'currency' => 'EUR', 'lifetime_months' => 12, 'origin' => 'manual']);
         $foreign = $p->replacementFilters()->create(['name' => 'Carbon', 'price' => 20, 'currency' => 'EUR', 'origin' => 'agent']);
-        $entry = ['slug' => 'acme-ro', 'hide' => ['Altes Menue'], 'warranty' => '3 Jahre', 'persons' => '1–4', 'removes' => ['pfas' => 'bis zu 99 %'], 'items' => [
+        $entry = ['slug' => 'acme-ro', 'hide' => ['Altes Menue'], 'uncount' => ['Jahresset'], 'warranty' => '3 Jahre', 'persons' => '1–4', 'removes' => ['pfas' => 'bis zu 99 %'], 'items' => [
             ['kind' => 'filter', 'name' => 'Sedimentfilter PP', 'type' => 'Sedimentfilter', 'months' => 12, 'months_min' => 6, 'counted' => true, 'price' => 12.5, 'currency' => 'EUR', 'url' => 'https://acme.test/pp', 'image' => 'https://acme.test/pp.jpg', 'was' => ['PP Cartridge']],
             ['kind' => 'filter', 'name' => 'Membran', 'months' => 24, 'price' => 60, 'currency' => 'EUR', 'url' => 'https://acme.test/ro'],
             ['kind' => 'filter', 'name' => 'Carbon', 'price' => 25, 'currency' => 'USD', 'url' => 'https://acme.test/c'],
             ['kind' => 'part', 'name' => 'Wasserhahn', 'type' => 'Wasserhahn', 'price' => 30, 'currency' => 'EUR', 'url' => 'https://acme.test/tap'],
         ]];
         $this->import([$entry], ['--dry-run' => true]);
-        $this->assertSame(5, $p->careItems()->count());
+        $this->assertSame(7, $p->careItems()->count());
         $this->assertNull($p->fresh()->care);
 
         $this->import([$entry, ['slug' => 'gone']], [], ['Acme' => ['url' => 'https://acme.test/kontakt', 'phone' => '+49 30 123456']]);
@@ -77,9 +80,10 @@ class ProductCareTest extends TestCase
         // entered by hand: only empty fields are filled
         $this->assertSame([55.0, 24.0, 'manual'], [$byHand->fresh()->price, $byHand->fresh()->lifetime_months, $byHand->fresh()->origin]);
         $this->assertSame([20.0, 'EUR'], [$foreign->fresh()->price, $foreign->fresh()->currency]);
-        $this->assertSame([false, false], [$stale->fresh()->visible, $twin->fresh()->visible]);
+        $this->assertSame([false, false, false], [$stale->fresh()->visible, $twin->fresh()->visible, $legacy->fresh()->visible]);
+        $this->assertSame([true, false], [$set->fresh()->visible, $set->fresh()->counts]);
         $this->assertSame(['Wasserhahn'], $p->spareParts()->pluck('name')->all());
-        $this->assertSame(3, $p->replacementFilters()->count());
+        $this->assertSame(4, $p->replacementFilters()->count());
         $missing = $p->fresh()->missing_fields;
         $this->assertSame([], array_intersect(['warranty', 'persons', 'spare_parts', 'removal', 'filters'], $missing));
         $this->assertContains('spare_supply', $missing);
@@ -116,8 +120,15 @@ class ProductCareTest extends TestCase
         $p->replacementFilters()->create(['name' => 'C', 'price' => 40, 'currency' => 'USD', 'lifetime_months' => 12]);
         $tco = Tco::for($p->fresh());
         $this->assertSame(60.0, $tco['filters_per_year']);
-        $this->assertSame(['C'], $tco['open']);
+        $this->assertSame(['C', 'RO-Membran'], $tco['open']);
         $this->get('/products/acme-df')->assertOk()->assertSee('mind. ')->assertSee('Alternative oder Zubehör');
+
+        $big = $this->product('acme-big', 'under-sink-ro');
+        $big->replacementFilters()->create(['name' => 'Kleiner Filterwechsel', 'price' => 97, 'currency' => 'EUR', 'lifetime_months' => 12]);
+        $big->replacementFilters()->create(['name' => 'Großer Filterwechsel', 'price' => 247, 'currency' => 'EUR', 'lifetime_months' => 24]);
+        $year = Tco::running($big->fresh());
+        // year 1: 97 €, year 2: 247 €; no membrane named, so it is a minimum
+        $this->assertSame([172.0, ['RO-Membran']], [$year['filters'], $year['open']]);
 
         $s = $this->product('acme-soft', 'water-softeners', ['specs' => ['Salzverbrauch pro Regeneration' => '4 kg', 'Harzmenge' => '25 L', 'Wasserverbrauch pro Regeneration' => '150 L']]);
         $year = Tco::running($s->fresh());

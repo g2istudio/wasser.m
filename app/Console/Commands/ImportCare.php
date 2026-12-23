@@ -6,6 +6,7 @@ use App\Models\Brand;
 use App\Models\Product;
 use App\Models\ReplacementFilter;
 use App\Support\MissingData;
+use App\Support\Tco;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -16,12 +17,16 @@ use Illuminate\Support\Facades\DB;
  */
 class ImportCare extends Command
 {
-    protected $signature = 'wasser:import-care {--file= : default database/data/product-care.json} {--dry-run : only show what would change}';
+    protected $signature = 'wasser:import-care {--file= : default database/data/product-care.json} {--dry-run : only show what would change}
+        {--refresh : also rewrite the rows of an earlier import, after corrections in the file}';
 
     protected $description = 'Loads replacement filters, spare parts and service data of the products';
 
     /** Names that crawled tables left behind instead of a filter name. */
     private const NO_NAME = '/^(filterwechsel|membranwechsel|&|ft-line)/iu';
+
+    /** @var list<string> normalised names of rows on the current product that the data file covers */
+    private array $checked = [];
 
     public function handle(): int
     {
@@ -58,6 +63,7 @@ class ImportCare extends Command
         foreach ($data['brands'] ?? [] as $name => $service) {
             $n['brands'] += Brand::where('name', $name)->whereNull('service')->update(['service' => json_encode($service, JSON_UNESCAPED_SLASHES)]);
         }
+        $suspicious = $this->suspicious();
         if ($this->option('dry-run')) {
             DB::rollBack();
             $this->warn('Dry run: nothing was saved.');
@@ -69,6 +75,10 @@ class ImportCare extends Command
         foreach ($n as $what => $count) {
             $this->line("{$what}: {$count}");
         }
+        if ($suspicious) {
+            $this->warn('Please check the yearly cost: '.count($suspicious));
+            array_map(fn ($line) => $this->line('  '.$line), $suspicious);
+        }
         if ($absent) {
             $this->warn('Not in the catalogue: '.count($absent).' ('.implode(', ', array_slice($absent, 0, 10)).(count($absent) > 10 ? ', …' : '').')');
         }
@@ -76,10 +86,40 @@ class ImportCare extends Command
         return self::SUCCESS;
     }
 
+    /**
+     * Cards whose yearly cost looks wrong: filters dearer than the device, or two counted filters of one kind.
+     *
+     * @return list<string>
+     */
+    private function suspicious(): array
+    {
+        $out = [];
+        foreach (Product::published()->with('replacementFilters', 'category')->orderBy('slug')->get() as $p) {
+            $counted = $p->replacementFilters->filter->isCounted();
+            $year = Tco::running($p)['filters'] ?? 0;
+            if ($p->price > 0 && $year > $p->price && strtoupper($p->currency ?: 'EUR') === 'EUR') {
+                $out[] = "{$p->slug}: filters ".round($year)." € a year, device {$p->price} €";
+            }
+            $twice = $counted->countBy(fn ($f) => $f->filter_type ?: 'name '.self::norm($f->name))->filter(fn ($count) => $count > 1)->keys()
+                ->merge($counted->whereNotNull('model_number')->countBy(fn ($f) => 'no. '.self::norm($f->model_number))->filter(fn ($count) => $count > 1)->keys());
+            if ($twice->isNotEmpty()) {
+                $out[] = "{$p->slug}: counted twice ".$twice->implode(', ');
+            }
+            // rows of the old site next to checked ones of the same device
+            if ($counted->contains('origin', 'curated') && $counted->contains('origin', 'manual')) {
+                $out[] = "{$p->slug}: unchecked next to checked: ".$counted->where('origin', 'manual')->pluck('name')->implode(' | ');
+            }
+        }
+
+        return $out;
+    }
+
     private function items(Product $product, array $entry, string $checked, array &$n): void
     {
         $free = $product->careItems()->get()->sortByDesc('visible')->keyBy('id');
         $known = array_map(self::norm(...), array_merge(...array_map(fn ($i) => $i['was'] ?? [], $entry['items'] ?? []) ?: [[]]));
+        // the filters of the old site carry the origin "manual" too: those named in the file were checked for it
+        $this->checked = [...$known, ...array_map(self::norm(...), [...($entry['hide'] ?? []), ...($entry['uncount'] ?? [])])];
         foreach ($entry['items'] ?? [] as $sort => $item) {
             $row = $this->find($free, $item);
             if ($row) {
@@ -98,7 +138,7 @@ class ImportCare extends Command
         }
         foreach ($free as $row) {
             // the crawl saved some filters twice: the first row was updated above, the second only repeats it
-            $double = ! self::byHand($row) && in_array(self::norm($row->name), $known, true);
+            $double = ! $this->byHand($row) && in_array(self::norm($row->name), $known, true);
             if ($row->visible && ($double || in_array($row->name, $entry['hide'] ?? [], true))) {
                 $row->visible = false;
                 $n['hidden']++;
@@ -117,9 +157,9 @@ class ImportCare extends Command
         return preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower((string) $v));
     }
 
-    private static function byHand(ReplacementFilter $row): bool
+    private function byHand(ReplacementFilter $row): bool
     {
-        return in_array($row->origin, ['manual', 'brand'], true);
+        return $row->origin === 'brand' || ($row->origin === 'manual' && ! in_array(self::norm($row->name), $this->checked, true));
     }
 
     private function find($free, array $item): ?ReplacementFilter
@@ -136,9 +176,9 @@ class ImportCare extends Command
 
     private function fill(ReplacementFilter $row, array $item, int $sort, string $checked): void
     {
-        $byHand = $row->exists && self::byHand($row);
+        $byHand = $row->exists && $this->byHand($row);
         // a price that was read later (agent, admin) is not set back by a second run
-        $newer = $row->exists && ! $byHand && (! $row->checked_at || $row->checked_at->toDateString() < $checked);
+        $newer = $row->exists && ! $byHand && ($this->option('refresh') || ! $row->checked_at || $row->checked_at->toDateString() < $checked);
         $set = function (string $field, mixed $value, bool $overwrite) use ($row) {
             if ($value !== null && ($overwrite || $row->{$field} === null || $row->{$field} === '')) {
                 $row->{$field} = $value;

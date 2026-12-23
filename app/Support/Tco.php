@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Product;
+use App\Models\ReplacementFilter;
 
 /**
  * Total cost of ownership over N years: purchase + replacement filters
@@ -69,12 +70,23 @@ class Tco
         $filters = $product->relationLoaded('replacementFilters') ? $product->replacementFilters : $product->replacementFilters()->get();
         $filterYear = 0.0;
         $open = [];
-        foreach ($filters->filter->isCounted() as $f) {
+        $counted = $filters->filter->isCounted();
+        // "Großer Filterwechsel" every 24 months takes the place of the small one that is due at the same time
+        $small = $counted->first(fn ($f) => ! self::isBigService($f) && preg_match('/filterwechsel/iu', $f->name));
+        foreach ($counted as $f) {
             $cost = $f->currencyCode() === 'EUR' ? $f->costPerYear() : null;
             if ($cost === null) {
                 $open[] = $f->name;
+            } elseif ($small?->price && self::isBigService($f)) {
+                $cost = max(0, $cost - $small->price * 12 / $f->lifetime_months);
             }
             $filterYear += $cost ?? 0;
+        }
+        // no membrane among the filters of a reverse osmosis device: the sum is only a minimum, unless one cartridge does it all
+        $single = str_starts_with(trim((string) ($product->specs['Filteranzahl'] ?? $product->specs['physical_filter_count'] ?? '')), '1');
+        if ($filterYear > 0 && ! $single && in_array($product->category?->slug, ['under-sink-ro', 'direct-flow-ro', 'countertop-ro'], true)
+            && ! $counted->contains(fn ($f) => preg_match('/membran|\bRO\b|osmos|filtersatz|filterset|wechselset|\bset\b|satz\b|\din-?1|\d-in-1|all.?in.?one/iu', $f->filter_type.' '.$f->name))) {
+            $open[] = 'RO-Membran';
         }
         $softener = $product->category?->slug === 'water-softeners';
         $regeneration = $softener ? self::regeneration($product) : null;
@@ -94,6 +106,11 @@ class Tco
 
         return ['filters' => $filterYear, 'salt' => $salt, 'salt_kg' => $saltKg, 'water' => $water, 'power' => $power,
             'per_year' => $filterYear + $salt + $water + $power, 'open' => $open, 'household' => $household];
+    }
+
+    private static function isBigService(ReplacementFilter $f): bool
+    {
+        return (bool) preg_match('/^großer filterwechsel/iu', $f->name);
     }
 
     /**
