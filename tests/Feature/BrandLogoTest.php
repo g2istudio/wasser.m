@@ -39,6 +39,10 @@ class BrandLogoTest extends TestCase
         $brand->update(['logo' => 'storage/media/brands/hydropure-ab12cd.webp', 'portal_edited_at' => now()]);
         $this->assertStringEndsWith('hydropure-ab12cd.webp', BrandLogo::url($brand));
 
+        // product pages built from the database link to the brand with its logo
+        Product::create(['slug' => 'hydropure-one', 'name' => 'One', 'brand_name' => 'Hydropure', 'brand_id' => $brand->id, 'status' => Product::STATUS_PUBLISHED]);
+        $this->get('/products/hydropure-one')->assertOk()->assertSee('<a href="/brands/hydropure"><img src=', false);
+
         // a tiny stored icon is not used
         $none = Brand::create(['slug' => 'no-logo', 'name' => 'No <Logo>', 'logo' => 'assets/brands/lourdes.png']);
         $this->assertNull(BrandLogo::url($none));

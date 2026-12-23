@@ -53,6 +53,9 @@
 <section class="device-layout">
 <div class="device-photo">@if ($img)<img alt="{{ $name }}" src="{{ $img }}" loading="eager">@endif</div>
 <div class="device-info">
+@if ($product->brand && ($logo = \App\Support\BrandLogo::url($product->brand)))
+<a href="/brands/{{ $product->brand->slug }}"><img src="{{ $logo }}" alt="{{ $product->brand->name }} Logo" loading="lazy" style="display:block;max-width:180px;max-height:75px;margin-bottom:12px"></a>
+@endif
 @if ($category)<span class="badge">{{ $category }}</span>@endif
 <h1>{{ $name }}</h1>
 <p class="lead">{{ $summary }}</p>
