@@ -24,14 +24,14 @@ USER_AGENT = "WasserMarketAgent/1.0 (+https://wasser.market)"
 MAX_BYTES = 20_000_000
 MAX_PAGES = 80
 MAX_FACT_PAGES = 120  # longer books (a membrane maker's technical manual) are not about one device
-MAX_READ = 4
+MAX_READ = 8
 MAX_LINKS = 8
 
 # Shop and legal papers, price lists and whole catalogues: never about one device.
 FOREIGN = re.compile(
     r"\bagb\b|widerruf|datenschutz|privacy|cookie|impressum|terms|conditions? (?:g[eé]n[eé]rales|of)|\bcgv\b|"
     r"condizioni|condiciones|voorwaarden|politi(?:que|ca|k)\b|policy|c[oó]d(?:igo|ice)[ _-]?[eé]tic|\bsepa\b|"
-    r"r[uü]cksend|retour(?:e|formular|nieren)|return[ _-]?form|formular|formulaire|modulo|"
+    r"zubeh[oö]r|accessor|r[uü]cksend|retour(?:e|formular|nieren)|return[ _-]?form|formular|formulaire|modulo|"
     r"katalog|catalog(?:ue|o)?\b|cat[aá]logo|catalogus|preisliste|price[ _-]?list|tarif|listino|lista[ _-]de[ _-]precios|"
     r"info[ _-]legali|informa(?:tions?|zioni|ci[oó]n)[ _-]l[eé]ga|consenso|gew[aä]hrleistung|legal[ _-]guarantee|garantiebeding|"
     r"warranty[ _-](?:info|terms|card)|supplier|homologaci[oó]n[ _-]?proveedor|homologacionproveedor|iso[ _-]?(?:9001|14001|22000|45001)|"
@@ -67,7 +67,10 @@ SITE_CHROME = {"footer", "nav", "header"}
 OTHER_PRODUCTS = re.compile(r"related|upsell|cross-?sell|recommend|zubeh|accessor|similar|footer|cookie", re.I)
 EMPTY_WORDS = {"filter", "wasserfilter", "system", "systeme", "anlage", "water", "wasser", "the", "der", "die", "das", "und",
                "and", "mit", "with", "pour", "per", "para", "eau", "acqua", "agua", "osmose", "osmosis", "umkehrosmose",
-               "reverse", "inverse", "inversa", "osmosi", "purifier", "sprudler", "wassersprudler", "wasserspender"}
+               "reverse", "inverse", "inversa", "osmosi", "purifier", "sprudler", "wassersprudler", "wasserspender", "connect", "home",
+               "smart", "stufen", "stufig", "stufige", "stage", "umkehrosmoseanlage", "osmoseanlage", "untertisch", "trinkwasser",
+               "trinkwasserfilter", "wasserfilteranlage", "filteranlage", "osmoseur", "sous", "evier", "undersink", "countertop",
+               "sink", "drinking", "purificateur", "fontaine", "dispenser", "depuratore", "tankless", "tankloser"}
 
 
 def _clean(value: object) -> str:
@@ -105,20 +108,24 @@ def belongs_to(model: str, *texts: str) -> bool:
 def _names(model: str, text: str) -> bool:
     """The whole name, or every number of it plus one of its words."""
     squashed = _squash(model)
-    if len(squashed) >= 4 and squashed not in EMPTY_WORDS:
+    words = re.findall(r"[^\W_]+", model.casefold())
+    # "Connect" or "3 Stufen" describe any device; a whole generic title still counts when it stands there word for word
+    distinctive = any(w not in EMPTY_WORDS and len(w) >= 3 for w in words)
+    if len(squashed) >= 4 and (distinctive or (len(words) > 1 and len(squashed) >= 14)):
         # "PX500-A" = "PX 500 A", but "500" is not part of "5000"
         pattern = r"[\W_]*".join(map(re.escape, squashed))
         before = "[0-9]" if squashed[0].isdigit() else r"[^\W_]"
         after = "[0-9]" if squashed[-1].isdigit() else "[a-z]{4}"
         if re.search(rf"(?<!{before}){pattern}(?!{after})", text):
             return True
-    words = [w for w in re.findall(r"[^\W_]+", model.casefold())]
     numbered = [w for w in words if re.search(r"\d", w)]
     plain = [w for w in words if len(w) >= 3 and w not in numbered and w not in EMPTY_WORDS]
 
     def present(word: str) -> bool:
         return bool(re.search(rf"(?<![^\W_]){re.escape(word)}(?![^\W_])", text))
 
+    if numbered and not plain and not any(len(w) >= 3 for w in numbered):
+        return False
     if numbered:
         return all(present(w) for w in numbered) and (not plain or any(present(w) for w in plain))
     return bool(plain) and all(present(w) for w in plain)
@@ -266,7 +273,7 @@ def read_pdf(url: str) -> dict | None:
 # ---------------------------------------------------------------------------------------------
 
 N = r"\d+(?:[.,]\d+)?"
-RANGE = rf"(?P<a>{N})(?:\s*(?P<ua>UNIT))?(?:\s*(?:-|–|—|÷|~|/|bis|to|à|a|tot|max\.?|hasta)\s*(?P<b>{N}))?\s*(?P<u>UNIT)"
+RANGE = rf"(?P<a>{N})(?:\s*(?P<ua>UNIT))?(?:\s*(?:-|–|—|÷|~|/|bis|to|à|a|tot|max\.?|hasta)\s*(?:max\w*\.?\s*)?(?P<b>{N}))?\s*(?P<u>UNIT)"
 
 
 def _range(unit: str) -> str:
@@ -337,14 +344,14 @@ RATIO_WORD = re.compile(r"abwasser|reinwasser|waste|drain|rejet|scarico|rechazo|
 RATIO = re.compile(r"(?<![\d:.,])(\d(?:[.,]\d+)?)\s*:\s*(\d(?:[.,]\d+)?)(?![\d:])")
 CHANGE_WORD = re.compile(r"wechsel|austausch|tausch|ersetz|replac|chang|remplac|sostitu|sustitu|vervang|lebensdauer|standzeit|"
                          r"nutzungsdauer|lifetime|lifespan|service life|dur[eé]e de vie|durata|vida [uú]til|levensduur", re.I)
-INTERVAL = re.compile(rf"(?P<a>\d{{1,2}})(?:\s*(?:-|–|bis|to|à|a|tot)\s*(?P<b>\d{{1,2}}))?\s*(?P<u>{MONTH}|{YEAR})", re.I)
+INTERVAL = re.compile(rf"(?<![\d/])(?P<a>\d{{1,2}})(?:\s*(?:-|–|/|bis|to|à|a|tot)\s*(?P<b>\d{{1,2}}))?\s*(?P<u>{MONTH}|{YEAR})", re.I)
 STANDARD_CONTEXT = re.compile(r"zertifi|certifi|gepr[uü]ft|tested|test[eé]|pr[uü]fzeichen|konform|conform|approved|zugelassen|zulassung|"
                               r"attest|testat|homologad|omologat|gecertificeerd|goedgekeurd|nach|gem[aä][sß]", re.I)
+MATERIAL = re.compile(r"filtermedi|\bmedi(?:um|a)\b|granulat|material|dichtung|seal\b|aktivkohle|activated carbon|\bAWWA\b|zulassungen|component|bauteil", re.I)
 STANDARDS = (
-    ("NSF/ANSI {}", re.compile(r"NSF\s*/?\s*(?:ANSI)?(?:\s*/\s*CAN)?\s*(?:standards?\s*)?(\d{2,3})\b", re.I)),
+    ("NSF/ANSI {}", re.compile(r"NSF\s*/?\s*(?:ANSI)?(?:\s*/\s*CAN)?\s*(?:standards?\s*)?-?(\d{2,3}(?:\s*(?:,|&|/|\+|and|und|et|e)\s*\d{2,3})*)\b", re.I)),
     ("DVGW", re.compile(r"\bDVGW\b")), ("KTW", re.compile(r"\bKTW\b")), ("WRAS", re.compile(r"\bWRAS\b")),
-    ("ACS", re.compile(r"\bACS\b")), ("WQA", re.compile(r"\bWQA\b")), ("TÜV", re.compile(r"\bT[ÜU]V\b")),
-    ("SGS", re.compile(r"\bSGS\b")), ("KIWA", re.compile(r"\bKIWA\b", re.I)), ("SVGW", re.compile(r"\bSVGW\b")),
+    ("ACS", re.compile(r"\bACS\b")), ("KIWA", re.compile(r"\bKIWA\b", re.I)), ("SVGW", re.compile(r"\bSVGW\b")),
     ("DM 25/2012", re.compile(r"\bD\.?\s*M\.?\s*(?:n\.?\s*)?25\s*/\s*(?:20)?12\b", re.I)),
 )
 UNITS = {"lpm": "l/min", "gpm": "gpm", "gpd": "GPD", "psi": "psi", "mpa": "MPa", "bar": "bar", "bars": "bar"}
@@ -381,13 +388,19 @@ def _unit(field: str, raw: str) -> str:
 
 def _more_values(line: str, end: int, following: str) -> bool:
     """A column for another model follows: "8,5 kg 10 kg", "8 / 10 / 12 kg", or a second bare value below."""
-    return bool(re.match(rf"\s*[/|;,]?\s*(?:{N})(?![\d/]*\s*(?:v|hz|bar|°|psi)\b)", line[end:], re.I)
+    return bool(re.match(rf"\s*(?:[/|;,]|or\b|oder\b|ou\b|of\b)?\s*(?:{N})(?![\d/]*\s*(?:v|hz|bar|°|psi)\b)", line[end:], re.I)
                 or re.fullmatch(rf"{N}\s*[^\W\d]{{0,5}}(?:\s*/\s*[^\W\d]{{1,6}})?", following.strip()))
+
+
+NEGATION = re.compile(r"\b(?:not|never|nicht|niemals|kein\w*|non|no|ne|pas|jamais|nunca|niet|geen)\b|darunter|dar[uü]ber|or (?:below|less|above|more)|"
+                      r"ou (?:moins|plus|dessous)|o inferior", re.I)
+CHOICE = re.compile(r"option|opzional|opcional|wahlweise|gegen aufpreis|\bif you\b", re.I)
+BETWEEN = re.compile(rf"\b(?:between|zwischen|entre|compris\w* entre|tra|fra|tussen|from|von|de)\s+({N}\s*[^\W\d]{{0,4}}(?:\s*°?\s*C)?)\s+(?:and|und|et|e|y|en|to|bis|à|a)\s+(?={N})", re.I)
 
 
 def document_facts(text: str) -> dict[str, tuple[str, str]]:
     """field -> (value, quote); only fields for which the document states exactly one value."""
-    lines = [line for line in (_clean(line) for line in text.splitlines()) if line]
+    lines = [BETWEEN.sub(r" \1 - ", line) for line in (_clean(line) for line in text.splitlines()) if line]
     seen: dict[str, dict[str, str]] = {}
     unclear: set[str] = set()
 
@@ -395,13 +408,19 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
         seen.setdefault(field, {}).setdefault(value, quote[:240])
 
     for index, line in enumerate(lines):
-        if len(line) > 1500 or line.endswith("?"):
+        if len(line) > 1500 or line.endswith("?") or NEGATION.search(line) or CHOICE.search(line):
             continue
         following = lines[index + 1] if index + 1 < len(lines) else ""
         for field, words, _, low, high in RULES:
             if field in {"weight", "tank_volume"} and PACKAGING.search(line):
                 continue
             if field in NOT_OPERATING and NOT_OPERATING[field].search(line):
+                continue
+            if field == "max_hardness" and not re.search(r"max|bis\b|up to|jusqu|<|≤", line, re.I):
+                continue
+            if field == "warranty" and re.search(r"legal|gesetzl|l[eé]gale", line, re.I):
+                continue
+            if field == "tank_volume" and re.search(r"\bplein|\bfull\b|\bvoll|rempli", line, re.I):
                 continue
             if field == "stages" and not STAGE_LINE.search(line):  # "L'installation comporte 7 étapes"
                 continue
@@ -438,6 +457,10 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
                         value = f"max. {value}"
                     elif re.search(r"min|ab |>|≥", before, re.I):
                         value = f"min. {value}"
+                    elif near := re.match(r"\s*\(?(max|min)", whole[base + match.end():], re.I):
+                        value = f"{near.group(1).lower()}. {value}"
+                    else:
+                        continue  # "at 25 °C", "bei 3 bar": a test condition, not the operating range
                 add(field, f"{value} {unit}".strip(), quote)
         if DIMENSION_WORD.search(f"{lines[index - 1] if index else ''} {line}") and not PACKAGING.search(line):
             for match in DIMENSION.finditer(line):
@@ -450,6 +473,11 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
                 size = match.group(1)
                 add("connection", f"{_clean(size)}″" if size else _clean(match.group(0)).upper(), line)
         for match in VOLTAGE.finditer(line):
+            levels = [int(v) for v in re.findall(r"\d+", match.group(1))]
+            if max(levels) > 2.5 * min(levels) or re.search(r"\d\s*V?\s*(?:or|oder|ou|of|/)\s*$", line[:match.start()], re.I) \
+                    or re.match(r"\s*(?:(?:or|oder|ou|of)\s*\d|/\s*\d+\s*V)", line[match.end():], re.I):
+                unclear.add("voltage")  # "230/12V" is a transformer, "110V or 220" a choice
+                continue
             if re.search(r"spannung|strom|netz|volt|tension|alimenta|voeding|power|hz|adapter", line, re.I):
                 add("voltage", re.sub(r"\s*[-–/]\s*", "–", match.group(1)) + " V", line)
         if RATIO_WORD.search(line):
@@ -470,13 +498,16 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
     facts = {field: next(iter(values.items())) for field, values in seen.items() if len(values) == 1 and field not in unclear}
     standards: dict[str, str] = {}
     for index, line in enumerate(lines):
+        around = " ".join(lines[max(0, index - 1):index + 2])
+        # a denial, or the certificate of a filter medium or a seal instead of the device
+        if NEGATION.search(line) or MATERIAL.search(around) or not STANDARD_CONTEXT.search(around):
+            continue
         for name, pattern in STANDARDS:
             for match in pattern.finditer(line):
-                around = " ".join(lines[max(0, index - 1):index + 2])
-                if STANDARD_CONTEXT.search(around):
-                    standards.setdefault(name.format(match.group(1)) if "{}" in name else name, line[:240])
+                for number in re.findall(r"\d{2,3}", match.group(1)) if "{}" in name else [""]:
+                    standards.setdefault(name.format(number), line[:240])
     if standards:
-        facts["standards"] = (", ".join(sorted(standards)), " | ".join(dict.fromkeys(standards.values()))[:240])
+        facts["standards"] = (", ".join(sorted(standards, key=lambda n: (n[:4], int(re.sub(r"\D", "", n) or 0)))), " | ".join(dict.fromkeys(standards.values()))[:240])
     return facts
 
 
@@ -489,19 +520,10 @@ def _title(document: dict) -> str:
     return (label or "PDF")[:160]
 
 
-def _other_device(model: str, document: dict, text: str) -> bool:
-    """Shops link papers of other models too (the G5P700A manual on the page of the RG17)."""
-    words = [w for w in re.findall(r"[^\W_]+", model.casefold()) if len(w) >= 3 or re.search(r"\d", w)]
-    if len(text) >= 300:
-        # readable, and not one distinctive word of the name in it
-        return not any(re.search(rf"(?<![^\W_]){re.escape(w)}(?![^\W_])", text, re.I) for w in words if w not in EMPTY_WORDS)
-    code = re.compile(r"(?=[a-z\d]*[a-z])(?=[a-z\d]*\d)[a-z\d]{4,14}")
-    named = f"{document['label']} {file_name(document['url'])}".casefold()
-    return any(code.fullmatch(w) for w in words) and any(code.fullmatch(w) for w in re.findall(r"[^\W_]+", named))
-
-
-def collect_documents(html: str, page_url: str, model: str, reader=read_pdf, request_hook=None) -> list[dict]:
+def collect_documents(html: str, page_url: str, model: str, brand: str = "", reader=read_pdf, request_hook=None) -> list[dict]:
     """The device's documents with the facts read from them, ready for the site."""
+    # "OJA Libertos": the brand stands in every paper of the maker and is not part of the name to look for
+    model = re.sub(rf"^\s*{re.escape(brand)}\b[\s:–-]*", "", model, flags=re.I).strip() or model if brand else model
     result = []
     reads = 0
     found = find_documents(html, page_url, model)
@@ -509,8 +531,7 @@ def collect_documents(html: str, page_url: str, model: str, reader=read_pdf, req
         if len(result) >= MAX_LINKS:
             break
         content = None
-        readable = document["type"] in READ_ORDER
-        if readable and reads < MAX_READ:
+        if reads < MAX_READ:
             reads += 1
             try:
                 if request_hook:
@@ -524,9 +545,9 @@ def collect_documents(html: str, page_url: str, model: str, reader=read_pdf, req
                 continue
         text = (content or {}).get("text") or ""
         own = document["named"] or belongs_to(model, text)
-        if not own and (document["type"] == "document" or _other_device(model, document, text)):
-            continue
-        facts = document_facts(text) if text and own and (content["pages"] or 0) <= MAX_FACT_PAGES else {}
+        if not own:
+            continue  # shops link papers of other models too: a paper that does not name this device is not shown
+        facts = document_facts(text) if text and document["type"] in READ_ORDER and ((content or {}).get("pages") or 0) <= MAX_FACT_PAGES else {}
         result.append({
             "url": document["url"], "title": _title(document), "type": document["type"],
             "language": language(text) if text else None, "pages": (content or {}).get("pages"),

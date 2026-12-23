@@ -374,7 +374,7 @@ def read_documents(repository, meter, args) -> dict:
                 response = polite_get(url, retries=1, headers={"User-Agent": USER_AGENT}, timeout=30)
                 response.raise_for_status()
                 html = _decode_html(response)[:3_000_000]
-            documents = collect_documents(html, url, target["model"], request_hook=count)
+            documents = collect_documents(html, url, target["model"], target.get("brand") or "", request_hook=count)
         except BudgetExceeded:
             break
         except Exception as problem:  # one bad page must not stop the job

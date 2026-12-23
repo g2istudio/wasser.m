@@ -27,6 +27,8 @@ class FindDocumentsTest(unittest.TestCase):
         self.assertFalse(belongs_to("Osmo 500", "Osmo 300 und Osmo 5000"))
         self.assertTrue(belongs_to("X8 Tankloser Untertisch Filter 800 GPD mit F3", "WD-X8 User Manual"))
         self.assertFalse(belongs_to("FilmTec BW30 PRO-400", "BW30 PRO-365 Element"))
+        self.assertFalse(belongs_to("Home Water Connect", "Vi Mini mode d'emploi connect, home"))
+        self.assertFalse(belongs_to("3-Stufen Umkehrosmoseanlage", "TITANSORB 3 mm, Stufen"))
         self.assertFalse(belongs_to("Wasserfilter", "Wasserfilter Anleitung"))
 
 
@@ -64,6 +66,24 @@ Zertifiziert nach NSF/ANSI 58""")
         self.assertEqual(self.values("Durchfluss\n1,9 l/min\n2,5 l/min"), {})
 
 
+    def test_lines_that_misled_the_first_dry_run(self):
+        for text in ("Operate at temperatures of 0°C or below.", "Maximum productivity (at a water temperature of +25 °C)",
+                     "* Sur base dureté d'entrée 35°f / sortie 7°f", "Alimentation électrique transfo 230/12V",
+                     "Wire the supplied 110V or 220 volt cord", "Leistung 800GPD RO-Membran (optional auch in 1100 GPD)",
+                     "*System accessory is not NSF/ANSI 42 certified.", "garantía legal de 2 años",
+                     "Zertifizierungsstatus Filtermedium NSF/ANSI/CAN 61", "3/8 ″CONNECTION OPTION 2:",
+                     "TÜV SÜD certifies", "remplir un réservoir plein de 10 litres"):
+            self.assertEqual(self.values(text), {}, text)
+        for text, facts in {
+            "Check the water pressure is between 14.5 psi and 87 psi.": {"pressure": "14,5–87 psi"},
+            "Pression 2,7 bars mini": {"pressure": "min. 2,7 bar"},
+            "Changer la membrane tous les 4/5 ans": {"membrane_change": "48–60 Monate"},
+            "tested according to NSF/ANSI 42&58 for": {"standards": "NSF/ANSI 42, NSF/ANSI 58"},
+            "Pression min 2,5 bar – max 7 bar": {"pressure": "2,5–7 bar"},
+        }.items():
+            self.assertEqual(self.values(text), facts, text)
+
+
 class CollectDocumentsTest(unittest.TestCase):
     def test_facts_only_from_documents_naming_the_model_and_no_contradictions(self):
         texts = {"12345": "Osmo 500 Peso 9 kg\nPressione 2-6 bar", "osmo500_brochure": "Weight 10 kg",
@@ -74,16 +94,16 @@ class CollectDocumentsTest(unittest.TestCase):
                     return {"text": text, "pages": 1}
             return None
         found = collect_documents(PAGE, "https://example.com/osmo-500", "Osmo 500", reader=reader)
-        self.assertEqual([d["title"] for d in found], ["Scheda tecnica Osmo 500", "Brochure", "Mode d'emploi"])
-        self.assertEqual([[f["field"] for f in d["facts"]] for d in found], [["pressure"], [], []])
+        self.assertEqual([d["title"] for d in found], ["Scheda tecnica Osmo 500", "Brochure"])
+        self.assertEqual([[f["field"] for f in d["facts"]] for d in found], [["pressure"], []])
 
     def test_papers_of_another_model_are_not_linked(self):
         page = '<main><a href="/m/G5P700A_manual.pdf">User manual</a><a href="/m/vi-mini.pdf">Mode d\'emploi</a></main>'
         texts = {"G5P700A": "", "vi-mini": "Adoucisseur Vi Mini. " * 40}
         reader = lambda url: {"text": next(t for k, t in texts.items() if k in url), "pages": 3}
         self.assertEqual(collect_documents(page, "https://example.com/x", "RG17", reader=reader), [])
-        found = collect_documents(page, "https://example.com/x", "Vi Mini", reader=reader)
-        self.assertEqual([d["url"][-11:] for d in found], ["/vi-mini.pdf"[-11:], "_manual.pdf"])
+        found = collect_documents(page, "https://example.com/x", "Durlem Vi Mini", "Durlem", reader=reader)
+        self.assertEqual([d["url"][-11:] for d in found], ["vi-mini.pdf"])
 
     def test_unit_before_the_value_and_lines_about_something_else(self):
         facts = {k: v for k, (v, _) in document_facts("Pressione operativa bar 1,4 - 8,6\nTemperatura operativa °C 4 - 49\n"
