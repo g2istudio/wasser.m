@@ -57,7 +57,7 @@
 <h1>{{ $name }}</h1>
 <p class="lead">{{ $summary }}</p>
 <div class="price">{{ $price }}</div>
-@if ($product->source_url)
+@if (preg_match("#^https?://#", (string) $product->source_url))
 <p><a class="btn primary" href="{{ $product->source_url }}" target="_blank" rel="nofollow noopener">Offizielle Produktseite ↗</a></p>
 @endif
 </div>

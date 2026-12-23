@@ -101,7 +101,7 @@ class SiteTest extends TestCase
 
     public function test_migrated_page_gives_way_to_newer_data(): void
     {
-        $p = Product::create(['slug' => 'old-osmo', 'brand_name' => 'Old', 'name' => 'Osmo', 'status' => 'published', 'summary' => 'Alter Text.',
+        $p = Product::create(['slug' => 'old-osmo', 'brand_name' => 'Old', 'name' => 'Osmo', 'status' => 'published', 'summary' => 'Alter Text.', 'source_url' => 'products/old-osmo',
             'specs' => ['Durchfluss' => '2 l/min', 'technology' => 'Reverse Osmosis', 'Gewicht' => '—'],
             'extra' => ['compare_card' => ['id' => 'old-osmo', 'brand' => 'Old', 'name' => 'Osmo', 'cat' => 'Countertop', 'membrane' => 'RO 800 GPD', 'dimensions' => 'Not published', 'flow' => 'bis 99 %', 'warranty' => '3 Jahre']]]);
         $p->page()->create(['path' => 'products/old-osmo', 'type' => 'product', 'title' => 'Old Osmo', 'in_sitemap' => true,
@@ -112,7 +112,7 @@ class SiteTest extends TestCase
         $p->update(['specs' => ['Durchfluss' => '2 l/min', 'technology' => 'Ion Exchange Water Softening', 'weight_kg' => '350 g',
             'Leistung' => '87 W', 'Herkunft' => 'Korea', 'Breite' => '220 mm', 'Tiefe' => '510 mm', 'Höhe' => '437 mm', 'Garantie' => '5 Jahre']]);
         $this->get('/products/old-osmo')->assertOk()->assertDontSee('Fester alter Aufbau')->assertSee('Ionenaustausch (Enthärtung)')
-            ->assertSee('350 g')->assertDontSee('Gewicht (kg)')->assertSee('Einsatz und Auswahl');
+            ->assertSee('350 g')->assertDontSee('Offizielle Produktseite')->assertDontSee('Gewicht (kg)')->assertSee('Einsatz und Auswahl');
         // the comparison: gaps filled, the corrected technology shown, a curated value kept
         $card = $p->fresh()->compareCard();
         $this->assertSame(['220 mm × 510 mm × 437 mm', 'Ionenaustausch (Enthärtung)', '3 Jahre', '2 l/min', '87 W', 'Korea', '—'], [$card['dimensions'], $card['membrane'], $card['warranty'], $card['flow'], $card['power'], $card['country'], $card['noise']]);
