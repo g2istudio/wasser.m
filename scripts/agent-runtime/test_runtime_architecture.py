@@ -164,6 +164,18 @@ class RuntimeArchitectureTests(unittest.TestCase):
         ))
 
 
+class ForeignExporterTest(unittest.TestCase):
+    def test_translated_site_of_a_chinese_exporter(self):
+        from companies import rule_vet, site_label
+        self.assertEqual(site_label("fr.chunkewatertreatment.com"), "chunkewatertreatment")
+        self.assertEqual(site_label("www.bwt.com"), "bwt")
+        page = "<p>Fabricant osmose, nos produits. Guangzhou, China. Tel +86 20 1234567</p>"
+        found = rule_vet("fr.chunkewatertreatment.com", "", "", page)
+        self.assertEqual((found["kind"], found["country"]), ("other", "CN"))
+        page = "<p>Hersteller, eigene Produktion, Umkehrosmose made in Germany, nicht aus China.</p>"
+        self.assertEqual(rule_vet("wasserwerk.de", "", "", page)["kind"], "manufacturer")
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -503,4 +503,13 @@ class AgentImportApiTest extends TestCase
         $this->send(['product_id' => $product->id, 'documents' => [['url' => 'javascript:alert(1)', 'type' => 'manual']]], 'dd3', path: '/api/imports/documents')->assertStatus(422);
         $this->send([], 'dt3', 'wrong', path: '/api/agent/jobs/documents')->assertUnauthorized();
     }
+
+    public function test_national_site_of_a_known_brand_is_no_new_company(): void
+    {
+        \App\Models\Brand::create(['name' => 'Ecowater Systems', 'slug' => 'ecowater-systems', 'website' => 'https://www.ecowater.it']);
+        $vet = ['kind' => 'manufacturer', 'sells_own_water_treatment_systems' => true, 'brand_name' => 'Ecowater', 'country' => 'BE', 'confidence' => 0.8];
+        app(\App\Services\CompanyDiscovery::class)->ingestCandidates([
+            ['domain' => 'ecowater.be', 'vet' => $vet], ['domain' => 'aquanord.be', 'vet' => ['brand_name' => 'Aquanord'] + $vet]], 'BE', 'nl', 'q');
+        $this->assertSame(['aquanord.be' => 'candidate', 'ecowater.be' => 'existing'], \App\Models\CompanyCandidate::orderBy('domain')->pluck('status', 'domain')->all());
+    }
 }

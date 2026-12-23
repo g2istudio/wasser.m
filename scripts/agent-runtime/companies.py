@@ -129,6 +129,20 @@ ADVICE_DOMAIN = re.compile(r"(?i)kiezen\.|(^|-)(expert|gids|info|prix|preis|prei
                            r"guide|guida|prezzi|precios|proveedores|entreprise|vergelijk\w*|vergelijken)(-|\.)")
 
 
+LANGUAGE_HOSTS = {"www", "shop", "store", "de", "en", "fr", "it", "es", "nl", "pl", "pt", "cs", "sv", "da", "fi", "ru", "tr", "eu"}
+# exporters with a translated site (fr.chunkewatertreatment.com, inozner.com): not a European company
+FAR_EAST = re.compile(r"\b(?:china|chinese|shanghai|shenzhen|guangdong|guangzhou|zhejiang|hangzhou|ningbo|jiangsu|qingdao|shandong|xiamen|"
+                      r"beijing|foshan|dongguan|henan|zhengzhou|hebei|fujian|p\.?r\.? china)\b|\+\s?86[\s-]?\d|\b0086[\s-]?\d", re.I)
+
+
+def site_label(domain: str) -> str:
+    """The telling part of a host: "chunkewatertreatment" for fr.chunkewatertreatment.com."""
+    labels = domain.lower().split(".")
+    while len(labels) > 2 and labels[0] in LANGUAGE_HOSTS:
+        labels = labels[1:]
+    return labels[0]
+
+
 def product_evidence(html: str) -> list[str]:
     """Signs of a product range on the homepage: Product markup, prices, a cart, links to product pages."""
     signs = []
@@ -156,7 +170,7 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
     text = visible_text(html, 30000).casefold() if html else ""
     if not text:
         return {"kind": "unknown", "confidence": 0.0, "reason": "homepage not reachable", "method": "rules"}
-    token = re.sub(r"[^a-z0-9]", "", _fold(domain.split(".")[0]))
+    token = re.sub(r"[^a-z0-9]", "", _fold(site_label(domain)))
     about = visible_text(extra_html, 30000).casefold() if extra_html else ""
     jsonld = [b for b in _jsonld_brands(html)]
     own = [b for b in jsonld if token and token[:5] in re.sub(r"[^a-z0-9]", "", b.casefold())]
@@ -178,6 +192,10 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
     from crawler.candidate_worker import FOREIGN_BRANDS
     dealer = [b for b in FOREIGN_BRANDS if len(b) >= 5 and re.sub(r"[^a-z0-9]", "", _fold(b)) not in token
               and len(re.findall(rf"\b{re.escape(b.casefold())}\b", text)) >= 4]
+    far_east = FAR_EAST.findall(visible_text(html, 60000) + " " + about)
+    if len(far_east) >= 2 or any("86" in hit for hit in far_east):
+        return {"kind": "other", "sells_own_water_treatment_systems": False, "brand_name": company_name(domain, title, html)[:80],
+                "country": "CN", "confidence": 0.7, "reason": f"company in China: {', '.join(dict.fromkeys(far_east))}"[:240], "method": "rules"}
     if ADVICE_DOMAIN.search(domain.removeprefix("www.")) and not own:
         kind, conf, reason = "media", 0.7, "comparison, advice or lead site by its name"
     elif water == 0:
@@ -227,7 +245,7 @@ def company_name(domain: str, title: str = "", html: str = "") -> str:
     head = re.split(r"\s+[|–—:-]\s+", title or "")[0].strip()
     if head and len(head.split()) <= 3 and not _generic_title(head):
         return head
-    label = domain.lower().removeprefix("www.").split(".")[0]
+    label = site_label(domain)
     return " ".join(part.capitalize() for part in label.split("-") if part) or domain
 
 

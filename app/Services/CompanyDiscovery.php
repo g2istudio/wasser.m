@@ -113,6 +113,8 @@ class CompanyDiscovery
         $knownNames = Brand::pluck('name')->map(fn ($n) => self::nameKey($n))->filter()
             ->merge(CompanyCandidate::whereNotIn('status', ['rejected', 'unvetted'])->pluck('name')->map(fn ($n) => self::nameKey($n))->filter())
             ->flip();
+        // the national site of a brand that is already here (ecowater.be / ecowater.it)
+        $knownLabels = $known->keys()->map(fn ($h) => self::siteLabel($h))->filter(fn ($l) => strlen($l) >= 6)->flip();
         $minConfidence = config('wasser.discovery.min_confidence');
         $new = 0;
         foreach ($hits as $hit) {
@@ -134,6 +136,7 @@ class CompanyDiscovery
                 && (float) ($vet['confidence'] ?? 0) >= $minConfidence;
             $status = match (true) {
                 ! empty($hit['known']) || $known->has($domain) => 'existing',
+                $isBrand && $knownLabels->has(self::siteLabel($domain)) => 'existing',
                 $isBrand && ($nk = self::nameKey((string) ($vet['brand_name'] ?? ''))) && $knownNames->has($nk) => 'existing',
                 ! self::european($domain, (string) ($vet['country'] ?? '')) => 'rejected',
                 ! $vet || ($vet['kind'] ?? 'unknown') === 'unknown' => 'unvetted',
@@ -168,6 +171,17 @@ class CompanyDiscovery
         }
 
         return $new;
+    }
+
+    /** "ecowater" for www.ecowater.be and fr.ecowater.com. */
+    private static function siteLabel(string $host): string
+    {
+        $labels = explode('.', preg_replace('/^www\./', '', mb_strtolower($host)));
+        while (count($labels) > 2 && (strlen($labels[0]) === 2 || in_array($labels[0], ['shop', 'store'], true))) {
+            array_shift($labels);
+        }
+
+        return $labels[0];
     }
 
     /** Move a crawling batch forward: fill it, follow progress, mark it ready. */
