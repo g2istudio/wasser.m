@@ -679,8 +679,8 @@ injectHydrogenCatalogCards();
 function injectHydrogenBrands(){
  const grid=document.querySelector('.brand-directory-grid');if(!grid)return;
  [
-  {slug:'ionbottles',name:'ionBottles',country:'USA',logo:'/assets/brands/ionbottles.svg',text:'Portable PEM-Hydrogenflaschen mit digitalen Funktionen und Labordaten.'},
-  {slug:'level-up-way',name:'Level Up Way',country:'USA',logo:'/assets/brands/level-up-way.svg',text:'Kompakte Hydrogen-Wassergeräte und Wellnessprodukte.'}
+  {slug:'ionbottles',name:'ionBottles',country:'USA',logo:'/assets/brands/logos/ionbottles.webp',text:'Portable PEM-Hydrogenflaschen mit digitalen Funktionen und Labordaten.'},
+  {slug:'level-up-way',name:'Level Up Way',country:'USA',logo:'/assets/brands/logos/level-up-way.webp',text:'Kompakte Hydrogen-Wassergeräte und Wellnessprodukte.'}
  ].forEach(brand=>{if(grid.querySelector(`[href$="brands/${brand.slug}"]`))return;const card=document.createElement('a');card.className='brand-directory-card';card.href=`/brands/${brand.slug}`;card.dataset.brandName=brand.name.toLowerCase();card.dataset.brandCountry=brand.country.toLowerCase();card.innerHTML=`<div class="brand-logo-wrap"><img src="${brand.logo}" alt="${brand.name} Logo" loading="lazy"></div><div class="brand-card-body"><span class="badge">Hydrogen Water</span><h3>${brand.name}</h3><p>${brand.text}</p><span class="brand-meta">${brand.country} · 1 Modell</span><span class="brand-link">Profil ansehen →</span></div>`;grid.appendChild(card)});
 }
 injectHydrogenBrands();

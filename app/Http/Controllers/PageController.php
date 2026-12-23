@@ -104,6 +104,7 @@ class PageController extends Controller
             }
 
             if ($page->pageable instanceof Product) {
+                $page->main_html = \App\Support\BrandLogo::productPage($page->main_html, $page->pageable->brand);
                 [$page->main_html, $page->head_html] = \App\Support\LivePrices::productPage($page->pageable, $page->main_html, $page->head_html);
             }
             $page->main_html = \App\Support\LivePrices::cards($page->main_html);

@@ -124,4 +124,4 @@
 @media(max-width:700px){.versus-links{columns:1}.versus-table th img{width:80px;height:80px}}
 
 /* brand page of a brand that maintains its own profile */
-.brand-page-logo{display:block;max-width:220px;max-height:90px;object-fit:contain;margin:0 0 14px}
+.brand-page-logo{display:block;max-width:264px;max-height:110px;object-fit:contain;margin:0 0 14px;background:#fff;border:1px solid var(--line);border-radius:14px}

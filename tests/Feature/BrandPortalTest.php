@@ -255,7 +255,7 @@ class BrandPortalTest extends TestCase
         $this->actingAs($this->user);
         Livewire::test(EditBrand::class, ['record' => $brand->id])->assertDontSee('contact_email')
             ->fillForm(['description_de' => 'Profil von uns', 'description_en' => 'Our own profile'])->call('save')->assertHasNoFormErrors();
-        $this->get('/brands/waterdrop')->assertOk()->assertSee('Profil von uns')->assertSee('assets/brands/waterdrop.png', false);
+        $this->get('/brands/waterdrop')->assertOk()->assertSee('Profil von uns')->assertSee('assets/brands/logos/waterdrop.webp', false);
         $this->get('/en/brands/waterdrop')->assertOk()->assertSee('>Our own profile<', false);
         $html = $this->get('/brands')->assertOk()->getContent();
         $this->assertSame(1, substr_count($html, 'href="/brands/waterdrop"'));

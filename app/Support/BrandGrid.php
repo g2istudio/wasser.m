@@ -50,6 +50,7 @@ class BrandGrid
      */
     public static function syncBrandPage(string $html, Brand $brand): string
     {
+        $html = BrandLogo::brandPage($html, $brand);
         // cards of products hidden since the migration, and the model count of the profile box
         $hidden = $brand->products()->where('status', '!=', \App\Models\Product::STATUS_PUBLISHED)->get(['slug', 'legacy_id'])
             ->flatMap(fn ($p) => [$p->slug, $p->legacy_id])->filter()->flip();
@@ -73,7 +74,7 @@ class BrandGrid
 
     public static function sync(string $html): string
     {
-        $html = self::translateMeta($html);
+        $html = BrandLogo::cards(self::translateMeta($html));
         // stored cards of brands without a published product (BLANCO after its only card was hidden)
         // and of brands that maintain their profile themselves (added again below from the database)
         $empty = Brand::whereDoesntHave('products', fn ($q) => $q->published())->orWhereNotNull('portal_edited_at')->pluck('slug')->flip();
@@ -90,7 +91,7 @@ class BrandGrid
             $metaEn = trim(ucwords($en).' · '.$b->products_count.' '.($one ? 'model' : 'models'), ' ·');
 
             return '<a class="brand-directory-card" href="/brands/'.e($b->slug).'" data-brand-name="'.e(mb_strtolower($b->name)).'" data-brand-country="'.e($en).'">'
-                .'<div class="brand-logo-wrap">'.($b->portal_edited_at && $b->logo ? '<img src="'.e(asset_url($b->logo)).'" alt="'.e($b->name).' Logo" loading="lazy">' : '<span class="brand-logo-text">'.e($b->name).'</span>').'</div>'
+                .'<div class="brand-logo-wrap">'.BrandLogo::html($b).'</div>'
                 .'<div class="brand-card-body"><span class="badge" data-de="Wasseraufbereitung" data-en="Water treatment">Wasseraufbereitung</span>'
                 .'<h3>'.e($b->name).'</h3><p class="brand-meta" data-de="'.e($metaDe).'" data-en="'.e($metaEn).'">'.e($metaDe).'</p>'
                 .'<span class="brand-link" data-de="Marke ansehen →" data-en="View brand →">Marke ansehen →</span></div></a>';

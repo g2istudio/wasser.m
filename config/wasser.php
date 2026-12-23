@@ -5,7 +5,7 @@ return [
     'site_url' => rtrim(env('WASSER_SITE_URL', 'https://wasser.market'), '/'),
     'gtag_id' => env('WASSER_GTAG_ID', 'G-XYC4SQT8L5'),
     // Bump to bust browser caches of /assets/*.css and *.js.
-    'asset_version' => env('WASSER_ASSET_VERSION', '20261223-brands1'),
+    'asset_version' => env('WASSER_ASSET_VERSION', '20261223-logos1'),
 
     // Receives installer requests and new installer registrations.
     'admin_email' => env('WASSER_ADMIN_EMAIL'),

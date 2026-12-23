@@ -30,7 +30,7 @@
 <main>
 <div class="container">
 <div class="breadcrumbs"><a href="/">Home</a> / <a href="/brands">Marken</a> / {{ $brand->name }}</div>
-@if ($brand->portal_edited_at && $brand->logo)<img class="brand-page-logo" src="{{ $brand->logoUrl() }}" alt="{{ $brand->name }} Logo">@endif
+@if ($logo = \App\Support\BrandLogo::url($brand))<img class="brand-page-logo" src="{{ $logo }}" alt="{{ $brand->name }} Logo">@endif
 <h1>{{ $brand->name }}</h1>
 <p class="lead"@if ($en) data-de="{{ $text }}" data-en="{{ $en }}"@endif>{{ $text }}</p>
 <p>@if ($brand->country)<span class="badge">{{ \App\Support\BrandGrid::countryName($brand->country) }}</span> @endif
