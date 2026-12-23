@@ -62,12 +62,14 @@ class PageController extends Controller
             }
             $preview = $page->pageable;
         }
-        // The brand maintains this product: the page comes from the database, the stored knowledge links stay.
-        if ($page && $page->raw_html === null && $page->pageable instanceof Product && $page->pageable->hasBrandContent()) {
-            preg_match('#<section class="panel product-knowledge-links">.*?</section>#s', (string) $page->main_html, $links);
+        // The brand maintains this product, or data was added after the migration: the page comes from the database,
+        // the stored guide and knowledge links stay.
+        if ($page && $page->raw_html === null && $page->pageable instanceof Product
+            && ($page->pageable->hasBrandContent() || $page->pageable->outgrewPage((string) $page->main_html))) {
+            preg_match_all('#<section class="(?:panel product-knowledge-links|[^"]*product-seo-guide[^"]*)"[^>]*>.*?</section>#s', (string) $page->main_html, $links);
 
             return self::markPreview(response()->view('products.show', [
-                'product' => $page->pageable->load('brand', 'category', 'replacementFilters'), 'knowledgeLinks' => $links[0] ?? '']), $preview);
+                'product' => $page->pageable->load('brand', 'category', 'replacementFilters'), 'knowledgeLinks' => implode('', $links[0])]), $preview);
         }
         // a stored brand page whose products are all hidden: 302, they may be published again
         if ($page && preg_match('#^brands/([a-z0-9-]+?)(-en)?$#', $page->path, $bm)

@@ -70,7 +70,7 @@
 @foreach ($product->specs as $key => $value)
 @php($text = \App\Support\SpecLabels::value($value))
 @continue($text === null)
-@php($label = \App\Support\SpecLabels::label($key))
+@php($label = \App\Support\SpecLabels::labelFor((string) $key, $value))
 @php($en = \App\Support\SpecLabels::english($key))
 <tr><td @if ($en) data-de="{{ $label }}" data-en="{{ $en }}"@endif>{{ $label }}</td><td @if (is_string($value) && $text !== trim($value)) data-de="{{ $text }}" data-en="{{ $value }}"@endif>{{ $text }}</td></tr>
 @endforeach

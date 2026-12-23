@@ -79,6 +79,30 @@ class Product extends Model
         return (bool) array_intersect($this->brand_fields ?? [], ['name', 'summary', 'category', 'image', 'specs', 'source_url']);
     }
 
+    /**
+     * The database knows more than the migrated page shows as fixed text: specs or a description were added or corrected
+     * after the migration. Values are compared as text, so a page that already shows everything stays as it is.
+     */
+    public function outgrewPage(string $html): bool
+    {
+        $plain = fn (string $t) => mb_strtolower(preg_replace('/[\s\x{00a0}]+/u', '', html_entity_decode(strip_tags($t), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        $page = $plain(preg_replace('#<(script|style)\b.*?</\1>#is', '', $html));
+        if ($this->summary && ! str_contains($page, $plain($this->summary)) && ! preg_match('/Herstellerdaten|Technikdaten des Herstellers/u', $this->summary)) {
+            return true;
+        }
+        foreach ($this->specs ?? [] as $value) {
+            $text = \App\Support\SpecLabels::value($value);
+            if ($text === null || is_bool($value)) {
+                continue;  // "Ja" is on every page and proves nothing
+            }
+            if (! str_contains($page, $plain((string) $value)) && ! str_contains($page, $plain($text))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function brand(): BelongsTo
     {
         return $this->belongsTo(Brand::class);
@@ -269,9 +293,17 @@ class Product extends Model
                 $card['cat'] = $this->category->name_en;
                 $card['cat_de'] = $this->category->name_de;
             }
+            $spec = array_filter($this->specCard(), fn ($v) => $v !== '—');
+            // the card was written at migration: gaps are filled from the specs, a corrected technology replaces the old one
+            foreach ($spec as $key => $value) {
+                if (in_array($card[$key] ?? null, [null, '', '-', '—'], true)
+                    || $key === 'membrane' && preg_match('/osmos|\bRO\b/iu', (string) $card[$key]) && ! preg_match('/osmos|\bRO\b/iu', $value)) {
+                    $card[$key] = $value;
+                }
+            }
             if ($this->hasBrandContent()) {
                 $card = array_merge($card, ['name' => $this->name, 'image' => ltrim($this->photo(), '/')],
-                    in_array('specs', $this->brand_fields, true) ? array_filter($this->specCard(), fn ($v) => $v !== '—') : []);
+                    in_array('specs', $this->brand_fields, true) ? $spec : []);
             }
 
             return $card;
@@ -294,25 +326,31 @@ class Product extends Model
         ], $this->specCard());
     }
 
-    /** Comparison values read from the specs; German labels are what brands type in the portal. */
+    /** Comparison values read from the specs; machine keys first, then the German labels of old cards and of the portal. */
     private function specCard(): array
     {
         $specs = $this->specs ?? [];
-        $own = $this->brand_fields !== null;
-        $pick = fn (array $keys, array $labels = []) => collect($own ? [...$keys, ...$labels] : $keys)->map(fn ($k) => $specs[$k] ?? null)
-            ->first(fn ($v) => $v !== null && $v !== '' && ! is_array($v)) ?? '—';
+        $pick = fn (array $keys, string $not = '') => collect($keys)->map(fn ($k) => \App\Support\SpecLabels::value($specs[$k] ?? null))
+            ->first(fn ($v) => $v !== null && ($not === '' || ! preg_match($not, $v))) ?? '—';
+        $size = $pick(['dimensions_cm', 'dimensions', 'dimensions_raw', 'Abmessungen', 'Maße', 'Abmessungen (B × T × H)', 'Maße (B × T × H)']);
+        if ($size === '—') {
+            $sides = array_map(fn ($keys) => $pick($keys), [['width_mm', 'Breite'], ['depth_mm', 'Tiefe'], ['height_mm', 'Höhe']]);
+            $size = in_array('—', $sides, true) ? '—' : implode(' × ', array_map(fn ($v) => is_numeric($v) ? $v.' mm' : $v, $sides));
+        }
 
         return [
-            'flow' => $pick(['rated_capacity_gpd', 'membrane_gpd', 'dispensing_flow_lpm', 'flow_l_min'], ['RO-Leistung', 'Membranleistung', 'Durchfluss', 'Leistung']),
-            'membrane' => $pick(['membrane_type', 'technology'], ['Technologie', 'Membran', 'Filtration']),
-            'stages' => (string) $pick(['advertised_stage_count', 'filtration_stages'], ['Filterstufen', 'Stufen']),
-            'installation' => $pick(['installation_type', 'installation'], ['Installation', 'Montage', 'Bauart']),
-            'dimensions' => $pick(['dimensions_cm', 'dimensions'], ['Abmessungen', 'Maße']),
-            'remin' => $pick(['remineralization'], ['Remineralisierung', 'Mineralisierung']),
-            'tds' => $pick(['tds_reduction_percent']),
-            'noise' => $pick(['noise_db'], ['Geräuschpegel', 'Lautstärke', 'Geräusch']),
-            'power' => $pick(['max_power_w', 'power_consumption_w'], ['Stromverbrauch', 'Leistungsaufnahme']),
-            'warranty' => $pick(['warranty_years', 'warranty'], ['Garantie']),
+            // "Leistung" = "3 Filterstufen" on old cards is no flow
+            'flow' => $pick(['rated_capacity_gpd', 'membrane_gpd', 'dispensing_flow_lpm', 'flow_l_min', 'membrane_capacity_gpd', 'RO-Leistung', 'Nennleistung',
+                'Membranleistung', 'Durchfluss', 'Leistung'], '/stufe|^\D*$/iu'),
+            'membrane' => $pick(['membrane_type', 'technology', 'Technologie', 'Membran', 'Filtration']),
+            'stages' => $pick(['advertised_stage_count', 'filtration_stages', 'Filterstufen', 'Stufen']),
+            'installation' => $pick(['installation_type', 'installation', 'Installation', 'Montage', 'Bauart']),
+            'dimensions' => $size,
+            'remin' => $pick(['remineralization', 'Remineralisierung', 'Mineralisierung']),
+            'tds' => $pick(['tds_reduction_percent', 'TDS-Reduktion']),
+            'noise' => $pick(['noise_db', 'Geräuschpegel', 'Lautstärke', 'Geräusch']),
+            'power' => $pick(['max_power_w', 'maximum_power_w', 'power_consumption_w', 'Max. Leistungsaufnahme', 'Stromverbrauch', 'Leistungsaufnahme']),
+            'warranty' => $pick(['warranty_years', 'warranty', 'Garantie']),
         ];
     }
 

@@ -99,6 +99,25 @@ class SiteTest extends TestCase
         $this->actingAs($admin)->get("/admin/products/{$p->id}/edit")->assertOk()->assertSee('Harz', false)->assertSee('Trifft auf dieses Gerät nicht zu');
     }
 
+    public function test_migrated_page_gives_way_to_newer_data(): void
+    {
+        $p = Product::create(['slug' => 'old-osmo', 'brand_name' => 'Old', 'name' => 'Osmo', 'status' => 'published', 'summary' => 'Alter Text.',
+            'specs' => ['Durchfluss' => '2 l/min', 'technology' => 'Reverse Osmosis', 'Gewicht' => '—'],
+            'extra' => ['compare_card' => ['id' => 'old-osmo', 'brand' => 'Old', 'name' => 'Osmo', 'cat' => 'Countertop', 'membrane' => 'RO 800 GPD', 'dimensions' => '—', 'warranty' => '3 Jahre']]]);
+        $p->page()->create(['path' => 'products/old-osmo', 'type' => 'product', 'title' => 'Old Osmo', 'in_sitemap' => true,
+            'main_html' => '<main><p>Fester alter Aufbau. Alter Text.</p><table><tr><td>2 l/min</td><td>Reverse Osmosis</td></tr></table>'
+                .'<section class="product-seo-guide" aria-labelledby="g"><h2>Einsatz und Auswahl</h2></section></main>']);
+        $this->get('/products/old-osmo')->assertOk()->assertSee('Fester alter Aufbau');
+
+        $p->update(['specs' => ['Durchfluss' => '2 l/min', 'technology' => 'Ion Exchange Water Softening', 'weight_kg' => '350 g',
+            'Breite' => '220 mm', 'Tiefe' => '510 mm', 'Höhe' => '437 mm', 'Garantie' => '5 Jahre']]);
+        $this->get('/products/old-osmo')->assertOk()->assertDontSee('Fester alter Aufbau')->assertSee('Ionenaustausch (Enthärtung)')
+            ->assertSee('350 g')->assertDontSee('Gewicht (kg)')->assertSee('Einsatz und Auswahl');
+        // the comparison: gaps filled, the corrected technology shown, a curated value kept
+        $card = $p->fresh()->compareCard();
+        $this->assertSame(['220 mm × 510 mm × 437 mm', 'Ionenaustausch (Enthärtung)', '3 Jahre'], [$card['dimensions'], $card['membrane'], $card['warranty']]);
+    }
+
     public function test_reviews_are_moderated(): void
     {
         $this->postJson('/api/reviews', ['product_id' => 'pearl', 'name' => 'Anna', 'rating' => 5, 'comment' => 'Sehr gutes Wasser, leise.'])

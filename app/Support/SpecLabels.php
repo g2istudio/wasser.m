@@ -148,6 +148,13 @@ class SpecLabels
         return self::LABELS[$key] ?? Str::ucfirst(str_replace('_', ' ', $key));
     }
 
+    /** Label for a value that carries its own unit: "Gewicht (kg)" with "350 g" is shown as "Gewicht". */
+    public static function labelFor(string $key, mixed $value): string
+    {
+        return is_string($value) && preg_match('/\d\s*[\p{L}°%µ]/u', $value)
+            ? preg_replace('/ \((?:kg|l|l\/min|GPD|°C|ml|cm|mm|W|µm)\)$/u', '', self::label($key)) : self::label($key);
+    }
+
     /** English name of a machine key for the /en pages; null for labels written in German by hand. */
     public static function english(string $key): ?string
     {
