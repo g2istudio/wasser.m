@@ -305,8 +305,9 @@ class Product extends Model
                     $card[$key] = $value;
                 }
             }
-            foreach (['flow', 'membrane', 'stages', 'installation', 'dimensions', 'remin', 'tds', 'noise', 'power', 'warranty', 'country'] as $key) {
-                if (\App\Support\SpecLabels::value($card[$key] ?? null) === null && ! is_bool($card[$key] ?? null)) {
+            $card += $this->specCard();  // rows an old card lacks altogether
+            foreach ($card as $key => $value) {
+                if (is_string($value) && $value !== '' && \App\Support\SpecLabels::value($value) === null) {
                     $card[$key] = '—';  // one sign for "no data" ("Not published")
                 }
             }
