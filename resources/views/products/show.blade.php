@@ -64,12 +64,15 @@
 </section>
 <div class="content-grid">
 <section class="panel">
-@if (! empty($product->specs))
+@if (collect($product->specs)->contains(fn ($v) => \App\Support\SpecLabels::value($v) !== null))
 <h2>Technische Daten</h2>
 <table class="spec-table">
 @foreach ($product->specs as $key => $value)
-@continue(is_array($value) || $value === null || $value === '')
-<tr><td>{{ \App\Support\SpecLabels::label($key) }}</td><td>{{ is_bool($value) ? ($value ? 'Ja' : 'Nein') : $value }}</td></tr>
+@php($text = \App\Support\SpecLabels::value($value))
+@continue($text === null)
+@php($label = \App\Support\SpecLabels::label($key))
+@php($en = \App\Support\SpecLabels::english($key))
+<tr><td @if ($en) data-de="{{ $label }}" data-en="{{ $en }}"@endif>{{ $label }}</td><td @if (is_string($value) && $text !== trim($value)) data-de="{{ $text }}" data-en="{{ $value }}"@endif>{{ $text }}</td></tr>
 @endforeach
 </table>
 @endif

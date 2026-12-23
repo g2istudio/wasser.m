@@ -138,7 +138,7 @@ class BrandPortalTest extends TestCase
         $this->actingAs($this->user);
         $page = Livewire::test(EditProduct::class, ['record' => $p->id]);
         $specs = array_values($page->get('data.specs'));
-        $this->assertSame(['Durchfluss (l/min)', 'Tankless'], array_column($specs, 'label'));
+        $this->assertSame(['Durchfluss (l/min)', 'Tanklos'], array_column($specs, 'label'));
         $specs[] = ['key' => null, 'label' => 'Garantie', 'value' => '5 Jahre'];
         $page->fillForm(['name' => 'X1 Pro 3/4"', 'summary' => 'Neue Beschreibung <img src=x onerror=alert(1)>', 'price' => 549.5, 'specs' => $specs,
             'filters' => [['name' => 'Filter A', 'lifetime_months' => 12, 'price' => 40]],

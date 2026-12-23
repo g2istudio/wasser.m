@@ -59,6 +59,18 @@ class SiteTest extends TestCase
         $this->actingAs(\App\Models\User::factory()->create(['is_admin' => false]))->get('/products/test-brand-x1')->assertStatus(302);
     }
 
+    public function test_agent_specs_are_shown_in_german_without_empty_rows(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Speclabel', 'slug' => 'speclabel']);
+        Product::create(['brand_id' => $brand->id, 'brand_name' => 'Speclabel', 'name' => 'Speclabel One', 'slug' => 'speclabel-one',
+            'status' => 'published', 'specs' => ['technology' => 'Ion Exchange Water Softening', 'maximum_inlet_pressure' => '6 bar',
+                'dimensions_raw' => '-', 'Kaltwasser' => '—', 'frequency_hz' => '50-60 Hz Hz', 'tankless' => true]]);
+        $this->get('/products/speclabel-one')->assertOk()
+            ->assertSee('Ionenaustausch (Enthärtung)')->assertSee('Max. Eingangsdruck')->assertSee('50-60 Hz')->assertDontSee('Hz Hz</td>', false)
+            ->assertDontSee('>Abmessungen</td>', false)->assertDontSee('>Kaltwasser</td>', false);
+        $this->get('/en/products/speclabel-one')->assertOk()->assertSee('Maximum inlet pressure')->assertSee('>Ion Exchange Water Softening</td>', false);
+    }
+
     public function test_reviews_are_moderated(): void
     {
         $this->postJson('/api/reviews', ['product_id' => 'pearl', 'name' => 'Anna', 'rating' => 5, 'comment' => 'Sehr gutes Wasser, leise.'])
