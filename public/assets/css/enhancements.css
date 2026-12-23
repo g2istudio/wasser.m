@@ -122,3 +122,6 @@
 .page-head .vs{color:#1f6feb}
 .versus-links{columns:2;padding-left:18px}
 @media(max-width:700px){.versus-links{columns:1}.versus-table th img{width:80px;height:80px}}
+
+/* brand page of a brand that maintains its own profile */
+.brand-page-logo{display:block;max-width:220px;max-height:90px;object-fit:contain;margin:0 0 14px}

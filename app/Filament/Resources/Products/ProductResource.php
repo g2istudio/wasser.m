@@ -20,6 +20,19 @@ class ProductResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
+    /** Products submitted by brands wait for a decision. */
+    public static function getNavigationBadge(): ?string
+    {
+        $n = Product::where('status', Product::STATUS_SUBMITTED)->count();
+
+        return $n ? (string) $n : null;
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Von Marken eingereicht';
+    }
+
     public static function form(Schema $schema): Schema
     {
         return ProductForm::configure($schema);

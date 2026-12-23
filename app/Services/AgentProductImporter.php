@@ -63,7 +63,7 @@ class AgentProductImporter
         ];
 
         if ($existing) {
-            $this->update($existing, array_filter($attributes, fn ($v) => $v !== null));
+            $this->update($existing, $existing->withoutBrandFields(array_filter($attributes, fn ($v) => $v !== null)));
             $this->syncFilters($existing, $card);
 
             return [$existing, false];
@@ -135,7 +135,7 @@ class AgentProductImporter
 
         $review = array_diff_key($changes, $auto);
         if ($review) {
-            $product->drafts()->where('status', 'pending')->update(['status' => 'rejected', 'decided_at' => now()]);
+            $product->drafts()->where('status', 'pending')->where('source', 'agent')->update(['status' => 'rejected', 'decided_at' => now()]);
             $this->lastDraft = $product->drafts()->create([
                 'changes' => $review,
                 'proposed' => array_intersect_key($attributes, $review) + ['extra' => $extra],
@@ -148,7 +148,7 @@ class AgentProductImporter
     private function syncFilters(Product $product, array $card): void
     {
         $filters = array_filter((array) ($card['replacement_filters'] ?? []), fn ($f) => is_array($f) && ! empty($f['name']));
-        if (! $filters) {
+        if (! $filters || in_array('filters', $product->brand_fields ?? [], true)) {
             return;
         }
         $product->replacementFilters()->where('origin', 'agent')->delete();

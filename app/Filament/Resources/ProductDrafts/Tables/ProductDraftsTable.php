@@ -49,10 +49,13 @@ class ProductDraftsTable
             ->columns([
                 TextColumn::make('product.name')->label('Produkt')->description(fn (ProductDraft $d) => $d->product?->brand_name)->searchable(),
                 TextColumn::make('changes')->label('Änderungen (alt → neu)')->getStateUsing(fn (ProductDraft $d) => self::diff($d))->html()->wrap(),
+                TextColumn::make('source')->label('Von')->badge()->color('gray')
+                    ->formatStateUsing(fn (ProductDraft $record) => $record->source === 'brand' ? 'Marke: '.($record->user?->email ?? '–') : 'Agent'),
                 TextColumn::make('status')->badge()->colors(['warning' => 'pending', 'success' => 'applied', 'gray' => 'rejected']),
                 TextColumn::make('created_at')->dateTime('d.m.Y H:i')->sortable(),
             ])
             ->filters([
+                SelectFilter::make('source')->label('Von')->options(['agent' => 'Agent', 'brand' => 'Marke']),
                 SelectFilter::make('status')->options(['pending' => 'Offen', 'applied' => 'Übernommen', 'rejected' => 'Verworfen'])->default('pending'),
             ])
             ->recordActions([

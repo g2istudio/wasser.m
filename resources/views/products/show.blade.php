@@ -6,7 +6,7 @@
     $imgAbs = $img && ! str_starts_with($img, 'http') ? $site.$img : ($img && str_starts_with($img, url('/')) ? $site.parse_url($img, PHP_URL_PATH) : $img);
     $category = $product->category?->name_de ?? $product->category_label;
     $summary = $product->summary ?: trim($name.' ist ein System aus der Kategorie '.$category.'.');
-    $price = $product->price ? number_format($product->price, 0, ',', '.').' '.($product->currency === 'EUR' ? '€' : $product->currency) : 'Preis auf Anfrage';
+    $price = $product->price ? $product->money($product->price) : 'Preis auf Anfrage';
     $ld = array_filter([
         '@context' => 'https://schema.org',
         '@type' => 'Product',
@@ -24,7 +24,7 @@
         ['@type' => 'ListItem', 'position' => 2, 'name' => 'Produkte', 'item' => $site.'/products'],
         ['@type' => 'ListItem', 'position' => 3, 'name' => $name, 'item' => $canonical],
     ]];
-    $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG;
 @endphp
 @extends('layouts.site', [
     'title' => $name.' – Daten & technische Angaben',
@@ -89,6 +89,7 @@
 </div>
 </aside>
 </div>
+{!! $knowledgeLinks ?? '' !!}
 </div>
 @include('products.extras')
 </main>

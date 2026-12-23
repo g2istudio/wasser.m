@@ -219,7 +219,8 @@ class CompanyDiscovery
         return DB::transaction(function () use ($batch, $candidate) {
             $slug = Str::slug($candidate->name) ?: Str::slug($candidate->domain);
             $brand = Brand::where('slug', $slug)->orWhereRaw('LOWER(name) = ?', [mb_strtolower($candidate->name)])->first();
-            if ($brand && $brand->discovery_status === null && $brand->products()->published()->exists()) {
+            if ($brand && $brand->discovery_status === null
+                && ($brand->products()->published()->exists() || $brand->members()->approved()->exists())) {
                 $candidate->update(['status' => 'existing', 'brand_id' => $brand->id, 'reason' => 'Brand already on the site']);
 
                 return false;

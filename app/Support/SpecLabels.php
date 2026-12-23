@@ -27,6 +27,24 @@ class SpecLabels
         'warranty' => 'Garantie',
     ];
 
+    /** Machine key of a known label, so "Durchfluss (l/min)" typed by a brand lands in flow_l_min. */
+    public static function keyFor(string $label): ?string
+    {
+        foreach (self::LABELS as $key => $known) {
+            if (mb_strtolower($known) === mb_strtolower(trim($label))) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    public static function known(): array
+    {
+        return array_values(self::LABELS);
+    }
+
     public static function label(string $key): string
     {
         return self::LABELS[$key] ?? Str::ucfirst(str_replace('_', ' ', $key));

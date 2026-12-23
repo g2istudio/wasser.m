@@ -57,15 +57,27 @@ class PageController extends Controller
         // Unpublished products are visible to admins only, as a marked preview.
         $preview = null;
         if ($page && $page->pageable instanceof Product && $page->pageable->status !== Product::STATUS_PUBLISHED) {
-            if (! self::isAdmin()) {
+            if (! self::canPreview($page->pageable)) {
                 return self::fallback($path) ?? abort(404);
             }
             $preview = $page->pageable;
+        }
+        // The brand maintains this product: the page comes from the database, the stored knowledge links stay.
+        if ($page && $page->raw_html === null && $page->pageable instanceof Product && $page->pageable->hasBrandContent()) {
+            preg_match('#<section class="panel product-knowledge-links">.*?</section>#s', (string) $page->main_html, $links);
+
+            return self::markPreview(response()->view('products.show', [
+                'product' => $page->pageable->load('brand', 'category', 'replacementFilters'), 'knowledgeLinks' => $links[0] ?? '']), $preview);
         }
         // a stored brand page whose products are all hidden: 302, they may be published again
         if ($page && preg_match('#^brands/([a-z0-9-]+?)(-en)?$#', $page->path, $bm)
             && \App\Models\Brand::where('slug', $bm[1])->whereDoesntHave('products', fn ($q) => $q->published())->exists()) {
             return redirect('/brands', 302);
+        }
+        // The brand maintains its profile: German and English come from the database.
+        if ($page && $page->raw_html === null && preg_match('#^brands/([a-z0-9-]+?)(-en)?$#', $page->path, $bm)
+            && ($brand = \App\Models\Brand::public()->where('slug', $bm[1])->whereNotNull('portal_edited_at')->first())) {
+            return self::brandPage($brand);
         }
         if ($page) {
             if ($page->raw_html !== null) {
@@ -102,9 +114,8 @@ class PageController extends Controller
         // Products added after the migration (admin panel or import agent)
         // have no legacy page and are rendered from the template.
         if (preg_match('#^products/([a-z0-9-]+)$#', $path, $m)) {
-            $query = self::isAdmin() ? Product::query() : Product::published();
-            $product = $query->with('brand')->where('slug', $m[1])->first();
-            if (! $product) {
+            $product = Product::with('brand')->where('slug', $m[1])->first();
+            if (! $product || ($product->status !== Product::STATUS_PUBLISHED && ! self::canPreview($product))) {
                 return self::fallback($path) ?? abort(404);
             }
 
@@ -115,12 +126,11 @@ class PageController extends Controller
         // Brands added by the discovery batches have no legacy page: rendered from the template
         if (preg_match('#^brands/([a-z0-9-]+)$#', $path, $m)) {
             $brand = \App\Models\Brand::public()->where('slug', $m[1])->first();
-            $products = $brand?->products()->published()->with('category')->orderBy('name')->get() ?? collect();
-            if ($products->isEmpty()) {
+            if (! $brand || ! $brand->products()->published()->exists()) {
                 return self::fallback($path) ?? abort(404);
             }
 
-            return response()->view('brands.show', ['brand' => $brand, 'products' => $products]);
+            return self::brandPage($brand);
         }
 
         return self::fallback($path) ?? abort(404);
@@ -133,7 +143,7 @@ class PageController extends Controller
      */
     private static function fallback(string $path): ?\Illuminate\Http\RedirectResponse
     {
-        if ($path === '' || preg_match('#\.[a-z0-9]{2,5}$#i', $path) || preg_match('#^(admin|api|livewire|filament|storage|data)(/|$)#', $path)) {
+        if ($path === '' || preg_match('#\.[a-z0-9]{2,5}$#i', $path) || preg_match('#^(admin|brand-portal|api|livewire|filament|storage|data)(/|$)#', $path)) {
             return null;
         }
         $live = fn (string $p) => Page::where('path', $p)->whereNull('pageable_id')->exists();
@@ -185,22 +195,33 @@ class PageController extends Controller
         return redirect('/', 301);
     }
 
-    private static function isAdmin(): bool
+    private static function brandPage(\App\Models\Brand $brand)
     {
-        return (bool) auth()->user()?->is_admin;
+        return response()->view('brands.show', ['brand' => $brand,
+            'products' => $brand->products()->published()->with('category')->orderBy('name')->get()]);
     }
 
-    /** Banner, noindex and no caching for an admin preview of an unpublished product. */
+    /** Admins see every unpublished product, brand accounts those of their own brands. */
+    private static function canPreview(Product $product): bool
+    {
+        $user = auth()->user();
+
+        return $user && ($user->is_admin || in_array((int) $product->brand_id, $user->brandIds(), true));
+    }
+
+    /** Banner, noindex and no caching for a preview of an unpublished product. */
     private static function markPreview($response, ?Product $product)
     {
         if (! $product) {
             return $response;
         }
         $html = $response instanceof \Illuminate\Http\Response ? $response->getContent() : (string) $response->render();
-        $edit = url('/admin/products/'.$product->id.'/edit');
+        $admin = (bool) auth()->user()?->is_admin;
+        $edit = url(($admin ? '/admin' : '/brand-portal').'/products/'.$product->id.'/edit');
         $banner = '<div style="position:sticky;top:0;z-index:9999;background:#b45309;color:#fff;padding:10px 16px;font:600 14px/1.4 system-ui,sans-serif;text-align:center">'
-            .'Vorschau für Admins: dieses Produkt ist nicht veröffentlicht (Status: '.e($product->status).'). '
-            .'<a href="'.e($edit).'" style="color:#fff;text-decoration:underline">Im Admin bearbeiten</a></div>';
+            .($admin ? 'Vorschau für Admins: dieses Produkt ist nicht veröffentlicht (Status: '.e($product->status).'). '
+                : 'Vorschau: dieses Produkt ist noch nicht öffentlich / Preview: this product is not public. ')
+            .'<a href="'.e($edit).'" style="color:#fff;text-decoration:underline">'.($admin ? 'Im Admin bearbeiten' : 'Bearbeiten / Edit').'</a></div>';
         $html = preg_replace('/<body([^>]*)>/i', '<body$1>'.$banner, $html, 1);
         $html = preg_replace('/<head([^>]*)>/i', '<head$1><meta name="robots" content="noindex,nofollow">', $html, 1);
 

@@ -13,7 +13,7 @@ namespace App\Support;
 class HtmlLocalizer
 {
     /** Paths that stay language-neutral (never prefixed with /en). */
-    private const NEUTRAL = '#^/(?:assets|data|storage|api|admin|livewire|en(?:/|$)|sitemap\.xml|favicon|up$|preisalarm/)#';
+    private const NEUTRAL = '#^/(?:assets|data|storage|api|admin|brand-portal|livewire|en(?:/|$)|sitemap\.xml|favicon|up$|preisalarm/)#';
 
     private static ?array $dict = null;
 

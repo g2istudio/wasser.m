@@ -13,6 +13,21 @@ class Product extends Model
     public const STATUS_PUBLISHED = 'published';
     public const STATUS_REVIEW = 'review';
 
+    // set in the brand portal
+    public const STATUS_DRAFT = 'draft';         // the brand is still working on it
+    public const STATUS_SUBMITTED = 'submitted'; // waits for the admin
+    public const STATUS_WITHDRAWN = 'withdrawn'; // was public, taken down by the brand
+
+    public const STATUS_LABELS = [
+        self::STATUS_PUBLISHED => 'Veröffentlicht',
+        self::STATUS_REVIEW => 'In Prüfung',
+        self::STATUS_SUBMITTED => 'Von der Marke eingereicht',
+        self::STATUS_DRAFT => 'Entwurf der Marke',
+        self::STATUS_WITHDRAWN => 'Von der Marke zurückgezogen',
+    ];
+
+    public const CURRENCIES = ['EUR', 'CHF', 'GBP', 'USD', 'PLN', 'CZK', 'SEK', 'DKK', 'NOK', 'HUF', 'RON', 'BGN'];
+
     protected $guarded = ['id'];
 
     protected function casts(): array
@@ -20,10 +35,43 @@ class Product extends Model
         return [
             'specs' => 'array',
             'extra' => 'array',
+            'brand_fields' => 'array',
             'featured' => 'boolean',
             'price' => 'float',
             'rating' => 'float',
         ];
+    }
+
+    /** Columns behind each field a brand can maintain (App\Services\BrandCatalog). */
+    private const BRAND_COLUMNS = ['category' => ['category_id', 'category_label'], 'price' => ['price', 'currency']];
+
+    /**
+     * Import data without the fields the brand maintains itself.
+     * Keys of `extra` that belong to the brand keep their current value.
+     */
+    public function withoutBrandFields(array $attributes): array
+    {
+        $fields = $this->brand_fields ?? [];
+        foreach ($fields as $field) {
+            foreach (self::BRAND_COLUMNS[$field] ?? [$field] as $column) {
+                unset($attributes[$column]);
+            }
+        }
+        if ($fields && isset($attributes['extra'])) {
+            foreach (['price_excl_vat', 'brand_certificates', 'created_by'] as $key) {
+                if (array_key_exists($key, $this->extra ?? []) && ($key !== 'price_excl_vat' || in_array('price', $fields, true))) {
+                    $attributes['extra'][$key] = $this->extra[$key];
+                }
+            }
+        }
+
+        return $attributes;
+    }
+
+    /** The brand rewrote what the migrated page shows as fixed text: render the page from the database instead. */
+    public function hasBrandContent(): bool
+    {
+        return (bool) array_intersect($this->brand_fields ?? [], ['name', 'summary', 'category', 'image', 'specs', 'source_url']);
     }
 
     public function brand(): BelongsTo
@@ -56,9 +104,11 @@ class Product extends Model
         return $this->hasMany(ProductDraft::class);
     }
 
-    /** "1.062 CHF", "299 €": the amount in this product's own currency. */
-    public function money(float|int|string|null $amount, int $decimals = 0): string
+    /** "1.062 CHF", "299 €", "499,90 €": the amount in this product's own currency, cents only when there are any. */
+    public function money(float|int|string|null $amount, ?int $decimals = null): string
     {
+        $decimals ??= fmod(round((float) $amount, 2), 1) == 0 ? 0 : 2;
+
         return number_format((float) $amount, $decimals, ',', '.').' '.self::currencySymbol($this->currency);
     }
 
@@ -103,6 +153,11 @@ class Product extends Model
         foreach ($this->extra['certificates'] ?? [] as $c) {
             if (! empty($c['name'])) {
                 $out[] = ['name' => $c['name'], 'issuer' => $c['issuer'] ?? null, 'url' => $c['url'] ?? null, 'origin' => 'curated'];
+            }
+        }
+        foreach ($this->extra['brand_certificates'] ?? [] as $c) {
+            if (! empty($c['name'])) {
+                $out[] = ['name' => $c['name'], 'issuer' => $c['issuer'] ?? null, 'url' => $c['url'] ?? null, 'origin' => 'manufacturer'];
             }
         }
         foreach ($this->extra['agent_card']['certifications'] ?? [] as $c) {
@@ -209,13 +264,15 @@ class Product extends Model
                 $card['cat'] = $this->category->name_en;
                 $card['cat_de'] = $this->category->name_de;
             }
+            if ($this->hasBrandContent()) {
+                $card = array_merge($card, ['name' => $this->name, 'image' => ltrim($this->photo(), '/')],
+                    in_array('specs', $this->brand_fields, true) ? array_filter($this->specCard(), fn ($v) => $v !== '—') : []);
+            }
 
             return $card;
         }
-        $specs = $this->specs ?? [];
-        $pick = fn (array $keys) => collect($keys)->map(fn ($k) => $specs[$k] ?? null)->first(fn ($v) => $v !== null && $v !== '') ?? '—';
 
-        return [
+        return array_merge([
             'id' => $this->slug,
             'brand' => $this->brand_name,
             'name' => $this->name,
@@ -226,19 +283,31 @@ class Product extends Model
             'features' => [],
             'image' => preg_match('#^https?://#', $this->photo()) ? $this->photo() : ltrim($this->photo(), '/'),
             'url' => 'products/'.$this->slug,
-            'flow' => $pick(['rated_capacity_gpd', 'membrane_gpd', 'dispensing_flow_lpm', 'flow_l_min']),
-            'membrane' => $pick(['membrane_type', 'technology']),
-            'stages' => (string) $pick(['advertised_stage_count', 'filtration_stages']),
-            'installation' => $pick(['installation_type', 'installation']),
-            'dimensions' => $pick(['dimensions_cm', 'dimensions']),
-            'remin' => $pick(['remineralization']),
-            'tds' => $pick(['tds_reduction_percent']),
-            'noise' => $pick(['noise_db']),
-            'power' => $pick(['max_power_w', 'power_consumption_w']),
-            'warranty' => $pick(['warranty_years']),
             'country' => $this->brand?->country ?? '—',
             'maint' => '—', 'liter' => '—', 'pfas' => '—', 'viruses' => '—', 'bacteria' => '—',
             'nitrates' => '—', 'lead' => '—', 'arsenic' => '—', 'micro' => '—',
+        ], $this->specCard());
+    }
+
+    /** Comparison values read from the specs; German labels are what brands type in the portal. */
+    private function specCard(): array
+    {
+        $specs = $this->specs ?? [];
+        $own = $this->brand_fields !== null;
+        $pick = fn (array $keys, array $labels = []) => collect($own ? [...$keys, ...$labels] : $keys)->map(fn ($k) => $specs[$k] ?? null)
+            ->first(fn ($v) => $v !== null && $v !== '' && ! is_array($v)) ?? '—';
+
+        return [
+            'flow' => $pick(['rated_capacity_gpd', 'membrane_gpd', 'dispensing_flow_lpm', 'flow_l_min'], ['RO-Leistung', 'Membranleistung', 'Durchfluss', 'Leistung']),
+            'membrane' => $pick(['membrane_type', 'technology'], ['Technologie', 'Membran', 'Filtration']),
+            'stages' => (string) $pick(['advertised_stage_count', 'filtration_stages'], ['Filterstufen', 'Stufen']),
+            'installation' => $pick(['installation_type', 'installation'], ['Installation', 'Montage', 'Bauart']),
+            'dimensions' => $pick(['dimensions_cm', 'dimensions'], ['Abmessungen', 'Maße']),
+            'remin' => $pick(['remineralization'], ['Remineralisierung', 'Mineralisierung']),
+            'tds' => $pick(['tds_reduction_percent']),
+            'noise' => $pick(['noise_db'], ['Geräuschpegel', 'Lautstärke', 'Geräusch']),
+            'power' => $pick(['max_power_w', 'power_consumption_w'], ['Stromverbrauch', 'Leistungsaufnahme']),
+            'warranty' => $pick(['warranty_years', 'warranty'], ['Garantie']),
         ];
     }
 
@@ -248,7 +317,7 @@ class Product extends Model
             static::flushCatalogCache();
             // Price history: first known price and every change.
             if ($p->price !== null && ($p->wasRecentlyCreated || $p->wasChanged('price'))) {
-                $p->priceHistory()->create(['price' => $p->price, 'currency' => $p->currency ?: 'EUR', 'source' => app()->runningInConsole() ? 'import' : (request()->is('api/*') ? 'agent' : 'admin'), 'recorded_at' => now()]);
+                $p->priceHistory()->create(['price' => $p->price, 'currency' => $p->currency ?: 'EUR', 'source' => app()->runningInConsole() ? 'import' : (request()->is('api/*') ? 'agent' : (auth()->user()?->is_admin === false ? 'brand' : 'admin')), 'recorded_at' => now()]);
             }
         });
         static::deleted(function (Product $p) {

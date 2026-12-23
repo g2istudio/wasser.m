@@ -26,10 +26,7 @@ class ProductForm
                     TextInput::make('brand_name')->required(),
                     Select::make('category_id')->relationship('category', 'name_de'),
                     TextInput::make('category_label')->helperText('Kategorie-Bezeichnung wie auf der Website'),
-                    Select::make('status')->required()->default(Product::STATUS_PUBLISHED)->options([
-                        Product::STATUS_PUBLISHED => 'Veröffentlicht',
-                        Product::STATUS_REVIEW => 'In Prüfung',
-                    ]),
+                    Select::make('status')->required()->default(Product::STATUS_PUBLISHED)->options(Product::STATUS_LABELS),
                     Toggle::make('featured'),
                     Textarea::make('summary')->rows(3)->columnSpanFull(),
                 ]),

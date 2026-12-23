@@ -47,8 +47,14 @@ class LivePrices
             return $html;
         }
         $products = Product::published()->whereIn('slug', array_unique($all[2]))->get()->keyBy('slug');
+        // products maintained by their brand: name, photo and values of the stored card are outdated
+        $own = Product::published()->whereNotNull('brand_fields')->with(['brand', 'category', 'replacementFilters'])->get()
+            ->filter->hasBrandContent()->map->compareCard()->keyBy('id');
 
-        return preg_replace_callback(self::CARD, function ($m) use ($products) {
+        return preg_replace_callback(self::CARD, function ($m) use ($products, $own) {
+            if ($card = $own[$m[2]] ?? null) {
+                return view('products.card', ['card' => $card])->render();
+            }
             $label = ($p = $products[$m[2]] ?? null) ? self::label($p) : null;
             if ($label === null) {
                 return $m[0];
