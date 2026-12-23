@@ -506,7 +506,7 @@ class AgentImportApiTest extends TestCase
 
     public function test_national_site_of_a_known_brand_is_no_new_company(): void
     {
-        \App\Models\Brand::create(['name' => 'Ecowater Systems', 'slug' => 'ecowater-systems', 'website' => 'https://www.ecowater.it']);
+        \App\Models\Brand::create(['name' => 'Ecowater Systems', 'slug' => 'ecowater-systems', 'website' => 'https://www.ecowater-systems.it']);
         $vet = ['kind' => 'manufacturer', 'sells_own_water_treatment_systems' => true, 'brand_name' => 'Ecowater', 'country' => 'BE', 'confidence' => 0.8];
         app(\App\Services\CompanyDiscovery::class)->ingestCandidates([
             ['domain' => 'ecowater.be', 'vet' => $vet], ['domain' => 'aquanord.be', 'vet' => ['brand_name' => 'Aquanord'] + $vet]], 'BE', 'nl', 'q');

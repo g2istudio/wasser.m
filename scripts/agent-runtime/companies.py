@@ -207,6 +207,9 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
         kind, conf, reason = "unknown", 0.3, "both manufacturer and shop wording: check by hand"
     elif installer >= 2 and installer > maker and not own and not evidence:
         kind, conf, reason = "installer", 0.7, f"installer or service wording: {installer}, no own brand in product markup"
+    # "fabricant" alone proves little (Calceo: an installer, Aquasonic: advertising pages): without a range a person looks
+    elif maker >= 2 and not own and not evidence:
+        kind, conf, reason = "unknown", 0.3, f"manufacturer wording ({maker}) but no products on the homepage: check by hand"
     # a site repeats its own name whatever it does (Depurtecnica 23x: an installer): the name counts only next to a range
     elif own or maker >= 2 or (token_hits >= 5 and not others and evidence):
         kind = "manufacturer" if maker >= 2 else "brand"

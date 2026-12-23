@@ -173,7 +173,8 @@ class ForeignExporterTest(unittest.TestCase):
         found = rule_vet("fr.chunkewatertreatment.com", "", "", page)
         self.assertEqual((found["kind"], found["country"]), ("other", "CN"))
         page = "<p>Hersteller, eigene Produktion, Umkehrosmose made in Germany, nicht aus China.</p>"
-        self.assertEqual(rule_vet("wasserwerk.de", "", "", page)["kind"], "manufacturer")
+        self.assertEqual(rule_vet("wasserwerk.de", "", "", page)["kind"], "unknown")  # words without a range: by hand
+        self.assertEqual(rule_vet("wasserwerk.de", "", "", page + "<button>In den Warenkorb</button>")["kind"], "manufacturer")
 
 
 if __name__ == "__main__":

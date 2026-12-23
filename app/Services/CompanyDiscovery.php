@@ -114,7 +114,10 @@ class CompanyDiscovery
             ->merge(CompanyCandidate::whereNotIn('status', ['rejected', 'unvetted'])->pluck('name')->map(fn ($n) => self::nameKey($n))->filter())
             ->flip();
         // the national site of a brand that is already here (ecowater.be / ecowater.it)
-        $knownLabels = $known->keys()->map(fn ($h) => self::siteLabel($h))->filter(fn ($l) => strlen($l) >= 6)->flip();
+        // and "ecowater-systems.it": the first word counts too, unless it is a word of the trade
+        $knownLabels = $known->keys()->map(fn ($h) => self::siteLabel($h))
+            ->flatMap(fn ($l) => [$l, explode('-', $l)[0]])
+            ->filter(fn ($l) => strlen($l) >= 6 && ! preg_match('/^(wasser\w*|water|filter|osmose\w*|osmosis|umkehrosmose\w*|aquatec|trinkwasser|adoucisseur\w*|depura\w*|tratamiento\w*|filtration)$/', $l))->flip();
         $minConfidence = config('wasser.discovery.min_confidence');
         $new = 0;
         foreach ($hits as $hit) {
