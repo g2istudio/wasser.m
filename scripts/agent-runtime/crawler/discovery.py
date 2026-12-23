@@ -422,6 +422,10 @@ def classify_snapshot(snapshot: PageSnapshot) -> Classification:
         return Classification("SYSTEM", "Standalone filtration system terminology")
     if any(term in name for term in SKIP_TERMS):
         return Classification("SKIP", "Accessory or replacement product name")
+    # a manufacturer's page with a data sheet ("Dati tecnici Gold Evolution 130"): any word for a water device is enough
+    if node.get("_source") == "datasheet" and re.search(
+            r"filter|filtr|osmos|enthärt|entkalk|erogatore|depuratore|addolcitore|purificat|adoucisseur|descalcificador|ontharder", haystack):
+        return Classification("SYSTEM", "Manufacturer page with a data sheet of a water device")
     return Classification("SKIP", "No explicit standalone-system terminology")
 
 

@@ -203,12 +203,17 @@ def _looks_like_article(snapshot) -> bool:
     types = _jsonld_types(snapshot)
     if types & {"article", "blogposting", "newsarticle", "faqpage", "techarticle"} and "product" not in types:
         return True
+    # WordPress marks a blog post in the body class; a device described in a post has its data sheet and with it
+    # Product data (acqualife: 234 posts about water, recipes and cities)
+    if "product" not in types and re.search(r"<body\b[^>]*\bclass=[\"'][^\"']*\bsingle-post\b", snapshot.raw_content or "", re.I):
+        return True
     # og:type=article alone is not enough: WordPress/Yoast sets it on ordinary product pages too.
     return bool(ARTICLE_PATH.search(re.sub(r"https?://[^/]+", "", snapshot.url))) and "product" not in types
 
 
 SERVICE_PAGE_SEGMENTS = {
     "assistenza", "azienda", "chi-siamo", "chisiamo", "contatti", "contatto", "carrello", "categorie", "categoria",
+    "grazie", "thank-you", "recensioni", "recensione", "opinioni", "offerta", "opportunita", "omaggio", "video",
     "newsletter", "newsletter-modulo", "installazioni", "condizioni", "spedizioni", "privacy", "index",
     "qui-sommes-nous", "contactez-nous", "over-ons", "klantenservice", "panier", "carrito", "contacto",
     "frequently", "work", "join", "technical-service", "trolley", "cart", "faq", "faqs",
@@ -340,7 +345,22 @@ def _model_code(snapshot) -> str | None:
     return None
 
 
+DEVICE_WORD = re.compile(r"(?i)filter|osmos|softener|enthärt|entkalk|anlage|system\b|adoucisseur|purificateur|filtre|fontaine|"
+                         r"waterontharder|depuratore\b|addolcitore\b|erogatore\b|purificatore\b|frigogasatore\b|descalcificador\b|"
+                         r"purificador\b|dispenser|wasserspender|ioni[sz]er")
+
+
 def _official_page_system(snapshot) -> bool:
+    """A page without Product data that still describes one system: the wording alone is on every page of a water
+    company, so the headline must also be a device's name, not a sentence ("Assumere acqua a Barletta, cosa …")."""
+    head = re.split(r"\s+[|–—-]\s+", (snapshot.title or "").strip(), maxsplit=1)[0]
+    if not _names_a_model(snapshot):
+        if len(head.split()) > 6 or re.search(r"(?i)[?!,:]|\b(offert[ae]|angebote?|offres?|ofertas?|made in)\b", head):
+            return False
+        # "Lavora con Acqualife", "Pagina Esito": neither a product address nor a device word in the headline
+        path = re.sub(r"https?://[^/]+", "", snapshot.url).casefold()
+        if not DEVICE_WORD.search(head) and not re.search(r"/(products?|produkte?|produits?|prodott[oi]|productos?|portfolio)/", path):
+            return False
     text = f"{snapshot.title}\n{snapshot.visible_text[:12000]}".casefold()
     return any(term in text for term in OFFICIAL_PRODUCT_TERMS)
 
@@ -374,7 +394,7 @@ def _model_from_official_title(snapshot, brand: str | None, property_model: str 
         before_dash = re.sub(r"(?i)^((kit|pack|set|lot|bundle|combo|promo)\s+)+", "", before_dash).strip() or before_dash
         first = re.match(r"([A-Za-z0-9][A-Za-z0-9.+'’-]*[A-Za-z0-9]|[A-Za-z0-9])", before_dash)
         if first and first.group(1).casefold() not in {
-            "reverse", "umkehrosmose", "umkehrosmoseanlage", "osmoseanlage", "wasserfilter"
+            "reverse", "umkehrosmose", "umkehrosmoseanlage", "osmoseanlage", "wasserfilter", "erogatore", "purificatore", "impianto"
         }:
             return first.group(1)
         return property_model
@@ -409,6 +429,8 @@ GENERIC_MODEL_WORDS = {
     "wasseraufbereitung", "patronenentsalzung", "entsalzung", "schweiz", "österreich", "industrie", "pharma",
     "dienstleistung", "dienstleistungen", "service", "lösungen", "loesungen", "solutions",
     "adoucisseur", "adoucisseurs", "osmoseur", "purificateur", "eau", "d", "de", "du", "l", "la", "le",
+    "erogatore", "erogatori", "purificatore", "purificatori", "frigogasatore", "refrigeratore", "impianto", "impianti",
+    "domestico", "uso", "casa", "anticalcare",
     "depuratore", "depuratori", "addolcitore", "addolcitori", "acqua", "filtro", "filtri", "osmosi", "inversa",
     "membrane", "membrana", "rechange", "ricambio", "waterfilter", "waterontharder",
     "filtre", "filtres", "fontaine", "fontaines", "carafe", "carafes", "purificateurs", "système", "systeme", "robinet",

@@ -444,6 +444,62 @@ class HtmlProductAndReviewFixesTest(unittest.TestCase):
         self.assertIsNone(synthesize_product_jsonld("<h1>Über uns</h1><p>Wir sind ein Familienbetrieb.</p>"))
         self.assertTrue(has_product_jsonld(['{"@graph":[{"@type":"Product"}]}']))
 
+    def test_manufacturer_page_with_data_sheet_is_a_product(self):
+        import json
+        from crawler.discovery import classify_snapshot
+        from crawler.html_product import synthesize_product_jsonld
+        rows = ("<table><tr><td>Prod.acqua a 25°C Pressione 3 bar</td><td>130l/h</td></tr><tr><td>Pompa LPM (circa)</td><td>4,2</td></tr>"
+                "<tr><td>Tipo membrana</td><td>330 GPD</td></tr><tr><td>Colore</td><td>bianco</td></tr></table>")
+        # two sizes of one device: the family name
+        html = ("<title>Un solo stile nel Gold Evolution</title><h1>Un solo stile nel Gold Evolution e Gold Evolution pH +Plus</h1>"
+                f"<h2>Dati tecnici dell’impianto Gold Evolution 130</h2>{rows}<h2>Dati tecnici dell’impianto Gold Evolution 150</h2>{rows}")
+        node = json.loads(synthesize_product_jsonld(html))
+        self.assertEqual(("Gold Evolution", "datasheet"), (node["name"], node["_source"]))
+        page = PageSnapshot(url="https://a.example/erogatore-acqua-gold-evolution/", title="Un solo stile nel Gold Evolution",
+                            visible_text="", json_ld=[json.dumps(node)])
+        self.assertEqual("SYSTEM", classify_snapshot(page).value)
+        # the headline carries the code when the data sheet has no name
+        node = json.loads(synthesize_product_jsonld(f"<h1>Erogatore acqua domestico a osmosi inversa GoldSlim 90</h1><h2>Dati tecnici</h2>{rows}"))
+        self.assertEqual("GoldSlim 90", node["name"])
+        # different devices on one page, a page without a data sheet, an impurity table: no product
+        self.assertIsNone(synthesize_product_jsonld(f"<h1>Gamma</h1><h2>Technische Daten Alpha 1</h2>{rows}<h2>Technische Daten Beta 2</h2>{rows}"))
+        self.assertIsNone(synthesize_product_jsonld("<h1>Wasserfilter für den Keller</h1><p>Druck und Durchfluss sind wichtig.</p>"))
+        self.assertIsNone(synthesize_product_jsonld("<h1>Acqua 2000</h1><table><tr><td>Batteri 99%</td><td>Piombo 93%</td></tr></table>"))
+
+    def test_company_pages_are_not_devices(self):
+        from crawler.candidate_worker import _looks_like_article, _official_page_system
+        text = "Il depuratore Acqualife a osmosi inversa"
+        def page(path, title, raw=""):
+            return PageSnapshot(url=f"https://a.example/{path}/", title=title, visible_text=text, raw_content=raw)
+        self.assertTrue(_looks_like_article(page("acqua-da-bere/bolletta", "Bolletta acqua",
+                                                 '<body class="post-template-default single single-post postid-3">')))
+        self.assertFalse(_looks_like_article(page("erogatore-hi-class", "Hi Class", '<body class="page-template-default page">')))
+        for title in ("Assumere acqua a Barletta, cosa c'è da sapere", "Lavora con Acqualife", "Pagina Esito Referenza - Filtrazione acqua",
+                      "Erogatore acqua in offerta - Filtrazione acqua", "Erogatori acqua made in italy"):
+            self.assertFalse(_official_page_system(page("x", title)), title)
+        self.assertTrue(_official_page_system(page("y", "Addolcitore anticalcare da 15 litri")))
+        self.assertTrue(_official_page_system(page("produit/flipper", "Flipper")))
+
+    def test_comparison_with_osmosis_is_not_the_technology(self):
+        from extractor.category_rules import classify_installation, classify_technology
+        from extractor.commerce_parser import _find_quote, _lookup, _specs
+        from bs4 import BeautifulSoup
+        body = ("Der Untertisch-Wasserfilter nutzt Aktivkohle. Was ist der Unterschied zwischen PJURE und Umkehrosmose? "
+                "Umkehrosmose holt fast alles aus dem Wasser.")
+        found = classify_technology("https://p.example/untertisch", "PJURE Untertisch-Wasserfilter", body, "", {},
+                                    find_quote=_find_quote, lookup=_lookup, keyword_text=body)
+        self.assertNotEqual("Reverse Osmosis", found[0])
+        tankless = "Diese Umkehrosmose-Anlage arbeitet ohne Tank."
+        found = classify_technology("https://p.example/x", "AS5000FF", tankless, "", {}, find_quote=_find_quote, lookup=_lookup,
+                                    keyword_text=tankless)
+        self.assertEqual("Reverse Osmosis", found[0])
+        # reviews are not data of the device, and "1-2-3" is no installation type
+        soup = BeautifulSoup('<div class="jdgm-rev"><p>Wendy: refund</p></div><p>Gewicht: 2 kg</p>', "html.parser")
+        self.assertEqual(["gewicht"], list(_specs(soup)))
+        found = classify_installation("https://p.example/x", "Untertisch-Wasserfilter", "", {"installation": ("12)", "12)")}, [],
+                                      find_quote=_find_quote, lookup=_lookup, manual_quote=lambda *a: None)
+        self.assertEqual("Under-counter", found[0])
+
     def test_og_article_alone_is_not_an_article(self):
         from crawler.candidate_worker import _looks_like_article
         page = PageSnapshot(url="https://evodrop.example/evofilter/", title="EVOfilter", visible_text="",
