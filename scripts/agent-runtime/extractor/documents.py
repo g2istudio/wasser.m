@@ -70,7 +70,7 @@ EMPTY_WORDS = {"filter", "wasserfilter", "system", "systeme", "anlage", "water",
                "reverse", "inverse", "inversa", "osmosi", "purifier", "sprudler", "wassersprudler", "wasserspender", "connect", "home",
                "smart", "stufen", "stufig", "stufige", "stage", "umkehrosmoseanlage", "osmoseanlage", "untertisch", "trinkwasser",
                "trinkwasserfilter", "wasserfilteranlage", "filteranlage", "osmoseur", "sous", "evier", "undersink", "countertop",
-               "sink", "drinking", "purificateur", "fontaine", "dispenser", "depuratore", "tankless", "tankloser"}
+               "sink", "drinking", "purificateur", "osmosée", "osmosee", "osmosé", "adoucie", "filtrée", "osmotizzata", "osmotizada", "fontaine", "dispenser", "depuratore", "tankless", "tankloser"}
 
 
 def _clean(value: object) -> str:
@@ -308,7 +308,7 @@ RULES: tuple[tuple[str, str, str, float, float], ...] = (
      _range(r"°\s*C\b|º\s*C\b"), 0, 100),
     ("tank_volume", r"(?:druck|speicher|wasser|vorrats|rein\w*)?(?:tank|beh[aä]lter|speicher)\w*|r[eé]servoir|serbatoio|dep[oó]sito|tanque",
      rf"(?P<a>{N})\s*(?P<u>l|lt|ltr|liter|litres?|liters?|litri|litros?)\b(?!\s*/)", 0.3, 1000),
-    ("weight", r"(?:netto|leer|eigen)?gewicht\w*|(?:net )?weight|poids|peso", rf"(?P<a>{N})\s*(?P<u>kg|kgs)\b", 0.05, 2000),
+    ("weight", r"(?:netto|leer|eigen)?gewicht\w*|(?:net )?weight|poids|peso", rf"(?P<a>{N})\s*(?P<u>kg|kgs)\b(?!\s*/)", 0.05, 2000),
     ("power", r"(?:nenn|anschluss|heiz|k[uü]hl)?leistung(?:saufnahme)?|stromverbrauch|(?:rated |max\.? )?power(?: consumption)?|puissance|potenza|potencia|vermogen",
      rf"(?P<a>{N})\s*(?P<u>k?W|Watt)\b(?!\s*h)", 1, 6000),
     ("noise", r"ger[aä]usch\w*|schall\w*|lautst[aä]rke|noise\w*|bruit|niveau sonore|rumorosit[aà]|ruido|geluid\w*",
@@ -358,7 +358,7 @@ INTERVAL = re.compile(rf"(?<![\d/])(?P<a>\d{{1,2}})(?:\s*(?:-|–|/|bis|to|à|a|
 STANDARD_CONTEXT = re.compile(r"zertifi|certifi|gepr[uü]ft|tested|test[eé]|pr[uü]fzeichen|konform|conform|approved|zugelassen|zulassung|"
                               r"attest|testat|homologad|omologat|gecertificeerd|goedgekeurd|nach|gem[aä][sß]", re.I)
 MEDIUM = re.compile(r"filtermedi(?:um|en)|filter media\b|materialnachweis|filtermaterial", re.I)
-MATERIAL = re.compile(r"filtermedi|\bmedi(?:um|a)\b|granulat|material|dichtung|seal\b|aktivkohle|activated carbon|\bAWWA\b|zulassungen|component|bauteil|nachweis", re.I)
+MATERIAL = re.compile(r"filtermedi|\bmedi(?:um|a)\b|granulat|material|dichtung|seal\b|aktivkohle|activated carbon|\bAWWA\b|zulassungen|component|bauteil|nachweis|stecker|schlauch|\bhose\b|fitting|armatur", re.I)
 STANDARDS = (
     ("NSF/ANSI {}", re.compile(r"NSF\s*/?\s*(?:ANSI)?(?:\s*/\s*CAN)?\s*(?:standards?\s*)?-?(\d{2,3}(?:\s*(?:,|&|/|\+|and|und|et|e)\s*\d{2,3})*)\b", re.I)),
     ("DVGW", re.compile(r"\bDVGW\b")), ("KTW", re.compile(r"\bKTW\b")), ("WRAS", re.compile(r"\bWRAS\b")),
@@ -405,8 +405,9 @@ def _more_values(line: str, end: int, following: str) -> bool:
 
 NEGATION = re.compile(r"\b(?:not|never|nicht|niemals|kein\w*|non|no|ne|pas|jamais|nunca|niet|geen)\b|darunter|dar[uü]ber|or (?:below|less|above|more)|"
                       r"ou (?:moins|plus|dessous)|o inferior", re.I)
-CHOICE = re.compile(r"option|opzional|opcional|wahlweise|gegen aufpreis|\bif you\b", re.I)
+CHOICE = re.compile(r"option|opzional|opcional|wahlweise|gegen aufpreis|beispiel|\bz\.\s?b\.|\be\.g\.|\bexample|\bpar ex|\bad es\.|\bp\.\s?ej|\bif you\b", re.I)
 CONVERSION = re.compile(rf"\s*\(\s*(?:ca\.?\s*)?{N}(?:\s*(?:-|–|to|bis)\s*{N})?\s*(?:psi|°\s*F|º\s*F|lbs?|gpm|gallons?|MPa|kPa)\s*\)", re.I)
+MAX_MIN = re.compile(rf"max\w*\.?\s*:?\s*({N})\s*(bars?|psi|MPa|[°º]\s*C)\s*[,;/–-]?\s*min\w*\.?\s*:?\s*({N})\s*(?:bars?|psi|MPa|[°º]\s*C)", re.I)
 BETWEEN = re.compile(rf"\b(?:between|zwischen|entre|compris\w* entre|tra|fra|tussen|from|von|de)\s+({N}\s*[^\W\d]{{0,4}}(?:\s*°?\s*C)?)\s+(?:and|und|et|e|y|en|to|bis|à|a)\s+(?={N})", re.I)
 
 
@@ -414,7 +415,7 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
     """field -> (value, quote); only fields for which the document states exactly one value."""
     lines = [BETWEEN.sub(r" \1 - ", line) for line in (_clean(line) for line in text.splitlines()) if line]
     # "1,4 bar (20 psi) bis Maximum 5,5 bar (80 psi)": the conversions in brackets hide the range
-    lines = [CONVERSION.sub("", line) for line in lines]
+    lines = [MAX_MIN.sub(r"\3 - \1 \2", CONVERSION.sub("", re.sub(r"(?:\s?[._]){4,}", " ", line))) for line in lines]
     seen: dict[str, dict[str, str]] = {}
     unclear: set[str] = set()
 
@@ -441,7 +442,7 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
             starts = [m.end() for m in WORD[field].finditer(line)] if words else [0]
             for start in starts:
                 # the value stands right after its name; a table may put it on the next line
-                window, whole, base = line[start:start + 90], line, start
+                window, whole, base = line[start:start + 60], line, start
                 match = VALUE[field].search(window)
                 if field in UNIT_FIRST and (table := UNIT_FIRST[field].match(window)):
                     match = table  # "Pressione operativa bar 1,4 - 8,6"
@@ -463,6 +464,12 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
                     unclear.add(field)
                     continue
                 unit = _unit(field, groups["u"])
+                if field in {"daily_output", "flow", "weight", "power"} and whole is line:
+                    # "2,000–8,000 GPD … 6,000 GPD": a series and one of its members
+                    others = {(m.group("a"), m.groupdict().get("b")) for m in VALUE[field].finditer(line) if _unit(field, m.group("u")) == unit}
+                    if len(others) > 1:
+                        unclear.add(field)
+                        continue
                 value = f"{_text(first)}–{_text(second)}" if second is not None and second != first else _text(first)
                 quote = line if whole is line else f"{line} {following}"
                 before = whole[:base + match.start()][-14:]
@@ -561,7 +568,8 @@ def collect_documents(html: str, page_url: str, model: str, brand: str = "", rea
         own = document["named"] or belongs_to(model, text)
         if not own:
             continue  # shops link papers of other models too: a paper that does not name this device is not shown
-        if MEDIUM.search(f"{document['label']} {file_name(document['url'])} {text[:400]}"):
+        top = f"{document['label']} {file_name(document['url'])} {text[:400]}"
+        if MEDIUM.search(top) and not re.search(r"filter-?system|anlage|system\b", top, re.I):
             continue  # the paper of a filter medium inside the device
         # a brochure of the whole range mentions the device but its values belong to any of them
         useful = document["type"] in READ_ORDER and (document["type"] != "brochure" or document["named"])

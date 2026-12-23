@@ -29,6 +29,7 @@ class FindDocumentsTest(unittest.TestCase):
         self.assertFalse(belongs_to("FilmTec BW30 PRO-400", "BW30 PRO-365 Element"))
         self.assertFalse(belongs_to("Reverse osmosis Fatro® Duo", "Reverse osmosis Fatro® Plus 1 to 8"))
         self.assertTrue(belongs_to("Reverse osmosis Fatro® Duo", "Datenblatt Fatro Duo"))
+        self.assertTrue(belongs_to("Libertos à eau osmosée", "MANUEL-LIBERTOS.pdf"))
         self.assertFalse(belongs_to("Home Water Connect", "Vi Mini mode d'emploi connect, home"))
         self.assertFalse(belongs_to("3-Stufen Umkehrosmoseanlage", "TITANSORB 3 mm, Stufen"))
         self.assertFalse(belongs_to("Wasserfilter", "Wasserfilter Anleitung"))
@@ -76,12 +77,15 @@ Zertifiziert nach NSF/ANSI 58""")
                      "Zertifizierungsstatus Filtermedium NSF/ANSI/CAN 61", "3/8 ″CONNECTION OPTION 2:",
                      "Gewährleistung von 2 Jahren. Garantie", "Stromanschluss über Schraub-Adapter 3/4\" Anschluss",
                      "Kartuschentyp: Keimfilter | Material: Membran (Porengröße 0,1 µm)",
-                     "Für einen guten Durchfluss sollte der Druck 2 - 3 bar betragen", "TÜV SÜD certifies", "remplir un réservoir plein de 10 litres"):
+                     "Für einen guten Durchfluss sollte der Druck 2 - 3 bar betragen", "TÜV SÜD certifies",
+                     "2,000–8,000 GPD HF5 Membrane 6,000 GPD - 3 membranes", "Aktuelle Durchflussrate, z. B. 1.00 m³/h",
+                     "1x GEKA Hahnstecker (DVGW) zugelassen", "soportar el peso de más de 300 kg/m2", "remplir un réservoir plein de 10 litres"):
             self.assertEqual(self.values(text), {}, text)
         for text, facts in {
             "Check the water pressure is between 14.5 psi and 87 psi.": {"pressure": "14,5–87 psi"},
             "Arbeitsdruck Minimum 1,4 bar (20psi) bis Maximum 5,5 bar (80 psi)": {"pressure": "1,4–5,5 bar"},
             "Temperatur Minimum 4 °C (39 °F) bis Maximum 38 °C (100 °F)": {"water_temperature": "4–38 °C"},
+            "Operating temperatures: Maximum 38 ºC (100.4 ºF) Minimum 5 ºC (41 ºF)": {"water_temperature": "5–38 °C"},
             "Pression 2,7 bars mini": {"pressure": "min. 2,7 bar"},
             "Changer la membrane tous les 4/5 ans": {"membrane_change": "48–60 Monate"},
             "tested according to NSF/ANSI 42&58 for": {"standards": "NSF/ANSI 42, NSF/ANSI 58"},
@@ -110,6 +114,12 @@ class CollectDocumentsTest(unittest.TestCase):
         self.assertEqual(collect_documents(page, "https://example.com/x", "RG17", reader=reader), [])
         found = collect_documents(page, "https://example.com/x", "Durlem Vi Mini", "Durlem", reader=reader)
         self.assertEqual([d["url"][-11:] for d in found], ["vi-mini.pdf"])
+
+    def test_the_paper_of_a_filter_medium_is_left_out_but_the_system_sheet_stays(self):
+        page = '<main><a href="/a.pdf">Datenblatt A</a><a href="/b.pdf">Datenblatt B</a></main>'
+        texts = {"a.pdf": "TITANSORB Datenblatt Filtermedium für Klar2O", "b.pdf": "Klar2O Datenblatt Filtersystem, enthaltene Filtermedien"}
+        reader = lambda url: {"text": texts[url[-5:]], "pages": 1}
+        self.assertEqual([d["url"][-5:] for d in collect_documents(page, "https://example.com/x", "Klar2O", reader=reader)], ["b.pdf"])
 
     def test_unit_before_the_value_and_lines_about_something_else(self):
         facts = {k: v for k, (v, _) in document_facts("Pressione operativa bar 1,4 - 8,6\nTemperatura operativa °C 4 - 49\n"
