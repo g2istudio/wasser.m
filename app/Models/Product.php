@@ -263,6 +263,7 @@ class Product extends Model
             'featured' => $this->featured ?: null,
             'summary' => $this->summary,
             'specs' => $this->specs,
+            'compare_card' => isset($this->extra['compare_card']) ? $this->baseCompareCard() : null,
             'source' => $this->source_url,
         ]), fn ($v) => $v !== null);
     }
@@ -296,8 +297,11 @@ class Product extends Model
             $spec = array_filter($this->specCard(), fn ($v) => $v !== '—');
             // the card was written at migration: gaps are filled from the specs, a corrected technology replaces the old one
             foreach ($spec as $key => $value) {
-                if (in_array($card[$key] ?? null, [null, '', '-', '—'], true)
-                    || $key === 'membrane' && preg_match('/osmos|\bRO\b/iu', (string) $card[$key]) && ! preg_match('/osmos|\bRO\b/iu', $value)) {
+                $old = (string) ($card[$key] ?? '');
+                if (\App\Support\SpecLabels::value($old) === null
+                    || $key === 'stages' && is_numeric($value)  // the page shows the same number
+                    || $key === 'flow' && ! preg_match('/\/|gpd|gpm|lpm|\bpro\b|\bper\b/i', $old)  // "bis 99 %", "1.900 Liter"
+                    || $key === 'membrane' && preg_match('/osmos|\bRO\b/iu', $old) && ! preg_match('/osmos|\bRO\b/iu', $value)) {
                     $card[$key] = $value;
                 }
             }

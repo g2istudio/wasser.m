@@ -171,7 +171,7 @@ class SpecLabels
             return null;
         }
         $text = trim((string) $value);
-        if (preg_match('/^(?:[-–—.]+|n\/a|null)?$/iu', $text)) {
+        if (preg_match('/^(?:[-–—.]+|n\/a|null|not published|nicht veröffentlicht|not available|keine angabe|k\. ?a\.)?$/iu', $text)) {
             return null;
         }
         $text = preg_replace('/\b(Hz|kg|GPD|W|bar|mm|cm)\s+\1$/u', '$1', $text);  // "50-60 Hz Hz"
