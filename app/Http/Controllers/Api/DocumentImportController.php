@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 /** Manufacturer PDFs: names the products to check and stores what the agent found (signed like the import API). */
 class DocumentImportController extends Controller
 {
-    /** Products whose documents were never read, published ones first; read again after half a year. */
+    /** Products whose documents were never read; read again after half a year. */
     public function targets(Request $request): JsonResponse
     {
         $data = $request->validate(['limit' => ['nullable', 'integer', 'min:1', 'max:100'], 'slug' => ['nullable', 'string', 'max:255']]);
@@ -27,16 +27,20 @@ class DocumentImportController extends Controller
                 ->pluck('source.brand_id')->filter()->all();
             $query->when($busy, fn ($q) => $q->whereNotIn('brand_id', $busy));
         }
-        $targets = $query->orderByRaw("CASE WHEN status = 'published' THEN 0 ELSE 1 END")->orderBy('documents_checked_at')->orderBy('id')
+        $targets = $query->orderBy('documents_checked_at')->orderBy('id')
             ->limit($data['limit'] ?? 20)->get()
             ->map(fn (Product $p) => ['id' => $p->id, 'slug' => $p->slug, 'brand' => $p->brand_name, 'model' => $p->name, 'source_url' => $p->source_url]);
 
         return response()->json(['ok' => true, 'targets' => $targets->values()]);
     }
 
+    /**
+     * Only cards in review: links and values are checked together with the card before it goes live.
+     * A public product gets its documents by hand (documents --slug), so nothing unchecked appears on the site.
+     */
     public static function due($query)
     {
-        return $query->whereIn('status', [Product::STATUS_PUBLISHED, Product::STATUS_REVIEW])->where('source_url', 'like', 'http%')
+        return $query->where('status', Product::STATUS_REVIEW)->where('source_url', 'like', 'http%')
             ->where(fn ($q) => $q->whereNull('documents_checked_at')->orWhere('documents_checked_at', '<', now()->subDays(180)));
     }
 

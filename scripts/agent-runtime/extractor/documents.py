@@ -31,7 +31,7 @@ MAX_LINKS = 8
 FOREIGN = re.compile(
     r"\bagb\b|widerruf|datenschutz|privacy|cookie|impressum|terms|conditions? (?:g[eé]n[eé]rales|of)|\bcgv\b|"
     r"condizioni|condiciones|voorwaarden|politi(?:que|ca|k)\b|policy|c[oó]d(?:igo|ice)[ _-]?[eé]tic|\bsepa\b|"
-    r"zubeh[oö]r|accessor|r[uü]cksend|retour(?:e|formular|nieren)|return[ _-]?form|formular|formulaire|modulo|"
+    r"zubeh[oö]r|accessor|\babo\b|case[ _-]story|r[uü]cksend|retour(?:e|formular|nieren)|return[ _-]?form|formular|formulaire|modulo|"
     r"katalog|catalog(?:ue|o)?\b|cat[aá]logo|catalogus|preisliste|price[ _-]?list|tarif|listino|lista[ _-]de[ _-]precios|"
     r"info[ _-]legali|informa(?:tions?|zioni|ci[oó]n)[ _-]l[eé]ga|consenso|gew[aä]hrleistung|legal[ _-]guarantee|garantiebeding|"
     r"warranty[ _-](?:info|terms|card)|supplier|homologaci[oó]n[ _-]?proveedor|homologacionproveedor|iso[ _-]?(?:9001|14001|22000|45001)|"
@@ -280,7 +280,7 @@ def read_pdf(url: str) -> dict | None:
 # Facts
 # ---------------------------------------------------------------------------------------------
 
-N = r"\d+(?:[.,]\d+)?"
+N = r"(?:\d+(?:[.,]\d+)?|(?<![\w.,])[.,]\d+)"
 RANGE = rf"(?P<a>{N})(?:\s*(?P<ua>UNIT))?(?:\s*(?:-|–|—|÷|~|/|bis|to|à|a|tot|max\.?|hasta)\s*(?:max\w*\.?\s*)?(?P<b>{N}))?\s*(?P<u>UNIT)"
 
 
@@ -335,21 +335,22 @@ VALUE = {name: re.compile(value, re.I) for name, _, value, *_ in RULES}
 STAGE_LINE = re.compile(r"filt|osmos|purif|system", re.I)
 # lines whose number is about something else: a test, a drop, a warning, the room, the hot water tap
 NOT_OPERATING = {
-    "pressure": re.compile(r"drop|vessel|per element|loss|verlust|perdit|perte|p[eé]rdida|test|pr[uü]f|burst|berst|\bif\b|\bwenn\b|\bfalls\b|\bsi (?:la|el|votre)\b|"
+    "pressure": re.compile(r"boiler|pump|pompe|r[eé]gl|einstell|drop|vessel|per element|loss|verlust|perdit|perte|p[eé]rdida|test|pr[uü]f|burst|berst|\bif\b|\bwenn\b|\bfalls\b|\bsi (?:la|el|votre)\b|"
                            r"\bse la\b|less than|unter\b|co2|co₂|flasche|sollte|should|empf[eo]hl|recommend|recommand|consigliat|cylinder|zylinder|@", re.I),
     "water_temperature": re.compile(r"test|pr[uü]f|raum|umgebung|ambient|hei(?:ß|ss)|\bhot\b|chaude|calda|caliente|ausgabe|einstellbar|koch|boil|"
                                     r"suitable|lager|storage|cool|k[uü]hl|kalt|cold", re.I),
+    "weight": re.compile(r"trocken|nass|\bdry\b|\bwet\b|charg[eé]|gef[uü]llt|filled|betriebsgewicht|\bsec\b", re.I),
     "flow": re.compile(r"test|r[uü]cksp[uü]l|backwash|sp[uü]lung", re.I),
     "daily_output": re.compile(r"\b[2-9]\s+(?:[^\W\d]+[\s-]+){0,3}membran", re.I),
     "filter_fineness": re.compile(r"kartuschentyp|cartridge type|\|", re.I),
     "recovery": re.compile(r"test|condition", re.I),
 }
-PACKAGING = re.compile(r"verpackung|karton|brutto|gross|packag|packing|imball|embal|colis|carton|lord[oa]|bruto|versand", re.I)
+PACKAGING = re.compile(r"verpackung|karton|brutto|gross|packag|packing|imball|embal|colis|carton|lord[oa]|bruto|versand|shipping|\blbs?\.?\s*\(\s*kg", re.I)
 DIMENSION_WORD = re.compile(r"abmessung|ma(?:ß|ss)e\b|gr[oö](?:ß|ss)e\b|dimension|\bsize\b|\bmisure\b|medidas|afmeting|\b[HBT]\s*[x×]\s*[HBT]", re.I)
 DIMENSION = re.compile(rf"(?<![\d.,])({N})\s*(?:mm|cm)?\s*[x×*]\s*({N})\s*(?:mm|cm)?\s*[x×*]\s*({N})\s*(mm|cm)\b", re.I)
 CONNECTION_WORD = re.compile(r"anschl(?:u|ü)(?:ss|ß)\w*|connection|connector|raccord\w*|attacc\w*|conexi[oó]n\w*|aansluiting", re.I)
 CONNECTION = re.compile(r"(?<![\d/])((?:\d\s+)?\d{1,2}/\d{1,2}|1|2)\s*(?:\"|”|″|''|zoll\b|inch\b|pouces?\b|pollici\b|pulgadas?\b)|\bDN\s?\d{2,3}\b", re.I)
-VOLTAGE = re.compile(r"(?<!\d)(\d{2,3}(?:\s*[-–/]\s*\d{2,3})?)\s*V(?:\s*AC|~|\s*~)?(?![\w])", re.I)
+VOLTAGE = re.compile(r"(?<!\d)(\d{2,3}(?:\s*(?:[-–/]|à|bis|to)\s*\d{2,3})?)\s*V(?:\s*AC|~|\s*~)?(?![\w])", re.I)
 RATIO_WORD = re.compile(r"abwasser|reinwasser|waste|drain|rejet|scarico|rechazo|afvalwater|pure", re.I)
 RATIO = re.compile(r"(?<![\d:.,])(\d(?:[.,]\d+)?)\s*:\s*(\d(?:[.,]\d+)?)(?![\d:])")
 CHANGE_WORD = re.compile(r"wechsel|austausch|tausch|ersetz|replac|chang|remplac|sostitu|sustitu|vervang|lebensdauer|standzeit|"
@@ -358,7 +359,7 @@ INTERVAL = re.compile(rf"(?<![\d/])(?P<a>\d{{1,2}})(?:\s*(?:-|–|/|bis|to|à|a|
 STANDARD_CONTEXT = re.compile(r"zertifi|certifi|gepr[uü]ft|tested|test[eé]|pr[uü]fzeichen|konform|conform|approved|zugelassen|zulassung|"
                               r"attest|testat|homologad|omologat|gecertificeerd|goedgekeurd|nach|gem[aä][sß]", re.I)
 MEDIUM = re.compile(r"filtermedi(?:um|en)|filter media\b|materialnachweis|filtermaterial", re.I)
-MATERIAL = re.compile(r"filtermedi|\bmedi(?:um|a)\b|granulat|material|dichtung|seal\b|aktivkohle|activated carbon|\bAWWA\b|zulassungen|component|bauteil|nachweis|stecker|schlauch|\bhose\b|fitting|armatur", re.I)
+MATERIAL = re.compile(r"filtermedi|\bmedi(?:um|a)\b|granulat|material|dichtung|seal\b|aktivkohle|activated carbon|\bAWWA\b|zulassungen|\bGB/T|intern|component|bauteil|nachweis|stecker|schlauch|\bhose\b|fitting|armatur", re.I)
 STANDARDS = (
     ("NSF/ANSI {}", re.compile(r"NSF\s*/?\s*(?:ANSI)?(?:\s*/\s*CAN)?\s*(?:standards?\s*)?-?(\d{2,3}(?:\s*(?:,|&|/|\+|and|und|et|e)\s*\d{2,3})*)\b", re.I)),
     ("DVGW", re.compile(r"\bDVGW\b")), ("KTW", re.compile(r"\bKTW\b")), ("WRAS", re.compile(r"\bWRAS\b")),
@@ -405,9 +406,10 @@ def _more_values(line: str, end: int, following: str) -> bool:
 
 NEGATION = re.compile(r"\b(?:not|never|nicht|niemals|kein\w*|non|no|ne|pas|jamais|nunca|niet|geen)\b|darunter|dar[uü]ber|or (?:below|less|above|more)|"
                       r"ou (?:moins|plus|dessous)|o inferior", re.I)
-CHOICE = re.compile(r"option|opzional|opcional|wahlweise|gegen aufpreis|beispiel|\bz\.\s?b\.|\be\.g\.|\bexample|\bpar ex|\bad es\.|\bp\.\s?ej|\bif you\b", re.I)
+CHOICE = re.compile(r"option|opzional|opcional|wahlweise|gegen aufpreis|beispiel|\bz\.\s?b\.|\be\.g\.|\bexample|\bpar ex|\bad es\.|\bp\.\s?ej|\bif\b|\bwenn\b|\bfalls\b|lorsque|\bquando\b", re.I)
 CONVERSION = re.compile(rf"\s*\(\s*(?:ca\.?\s*)?{N}(?:\s*(?:-|–|to|bis)\s*{N})?\s*(?:psi|°\s*F|º\s*F|lbs?|gpm|gallons?|MPa|kPa)\s*\)", re.I)
 MAX_MIN = re.compile(rf"max\w*\.?\s*:?\s*({N})\s*(bars?|psi|MPa|[°º]\s*C)\s*[,;/–-]?\s*min\w*\.?\s*:?\s*({N})\s*(?:bars?|psi|MPa|[°º]\s*C)", re.I)
+MIN_MAX = re.compile(rf"({N})\s*(?:bars?|psi|MPa|[°º]\s*C)\s*min\w*\.?\s*[,;/–-]?\s*({N})\s*(bars?|psi|MPa|[°º]\s*C)\s*m[aá]x", re.I)
 BETWEEN = re.compile(rf"\b(?:between|zwischen|entre|compris\w* entre|tra|fra|tussen|from|von|de)\s+({N}\s*[^\W\d]{{0,4}}(?:\s*°?\s*C)?)\s+(?:and|und|et|e|y|en|to|bis|à|a)\s+(?={N})", re.I)
 
 
@@ -415,6 +417,7 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
     """field -> (value, quote); only fields for which the document states exactly one value."""
     lines = [BETWEEN.sub(r" \1 - ", line) for line in (_clean(line) for line in text.splitlines()) if line]
     # "1,4 bar (20 psi) bis Maximum 5,5 bar (80 psi)": the conversions in brackets hide the range
+    lines = [MIN_MAX.sub(r"\1 - \2 \3", line) for line in lines]
     lines = [MAX_MIN.sub(r"\3 - \1 \2", CONVERSION.sub("", re.sub(r"(?:\s?[._]){4,}", " ", line))) for line in lines]
     seen: dict[str, dict[str, str]] = {}
     unclear: set[str] = set()
@@ -433,7 +436,7 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
                 continue
             if field == "max_hardness" and not re.search(r"max|bis\b|up to|jusqu|<|≤", line, re.I):
                 continue
-            if field == "warranty" and re.search(r"legal|gesetzl|l[eé]gale|gew[aä]hrleistung", line, re.I):
+            if field == "warranty" and re.search(r"legal|gesetzl|wettelijk|condition|prolong|extended|verl[aä]nger|l[eé]gale|gew[aä]hrleistung", line, re.I):
                 continue
             if field == "tank_volume" and re.search(r"\bplein|\bfull\b|\bvoll|rempli", line, re.I):
                 continue
@@ -483,13 +486,13 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
                     else:
                         continue  # "at 25 °C", "bei 3 bar": a test condition, not the operating range
                 add(field, f"{value} {unit}".strip(), quote)
-        if DIMENSION_WORD.search(f"{lines[index - 1] if index else ''} {line}") and not PACKAGING.search(line):
+        if not re.search(r"bracket|halter|winkel|wandhalterung", line, re.I) and DIMENSION_WORD.search(f"{lines[index - 1] if index else ''} {line}") and not PACKAGING.search(line):
             for match in DIMENSION.finditer(line):
                 factor = 0.1 if match.group(4).casefold() == "mm" else 1
                 sizes = [round(_float(match.group(i)) * factor, 1) for i in (1, 2, 3)]
                 if all(1 <= size <= 300 for size in sizes):
                     add("dimensions", " × ".join(_text(s) for s in sizes) + " cm", line)
-        if CONNECTION_WORD.search(line) and not re.search(r"adapter|tub(?:e|ing)|schlauch|screw|schraub|ersatzteil", line, re.I):
+        if CONNECTION_WORD.search(line) and not re.search(r"adapter|tub(?:e|ing)|schlauch|hose|flexible|afvoer|drain|abfluss|vidange|scarico|screw|schraub|ersatzteil", line, re.I):
             for match in CONNECTION.finditer(line):
                 size = match.group(1)
                 add("connection", f"{_clean(size)}″" if size else _clean(match.group(0)).upper(), line)
@@ -500,12 +503,12 @@ def document_facts(text: str) -> dict[str, tuple[str, str]]:
                 unclear.add("voltage")  # "230/12V" is a transformer, "110V or 220" a choice
                 continue
             if re.search(r"spannung|strom|netz|volt|tension|alimenta|voeding|power|hz|adapter", line, re.I):
-                add("voltage", re.sub(r"\s*[-–/]\s*", "–", match.group(1)) + " V", line)
+                add("voltage", "–".join(str(v) for v in sorted(set(levels))) + " V", line)
         if RATIO_WORD.search(line):
             for match in RATIO.finditer(line):
                 add("waste_ratio", f"{match.group(1)}:{match.group(2)}", line)
         # "Membran" and "Filter" have their own intervals; a line that names both is unclear
-        if CHANGE_WORD.search(line) and not re.search(r"more often|h[aä]ufiger als|usually indicates|garantie|warrant", line, re.I):
+        if CHANGE_WORD.search(line) and not re.search(r"more often|more than|plus de|mehr als|[uü]ber\b|h[aä]ufiger als|usually indicates|garantie|warrant", line, re.I):
             membrane, cartridge = re.search(MEMBRANE, line, re.I), re.search(FILTER, line, re.I)
             intervals = list(INTERVAL.finditer(line))
             if len(intervals) == 1 and bool(membrane) != bool(cartridge):

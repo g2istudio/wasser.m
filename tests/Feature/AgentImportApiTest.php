@@ -465,7 +465,7 @@ class AgentImportApiTest extends TestCase
     {
         $this->send($this->card(), 'acme:ro-500:docs')->assertCreated();
         $product = Product::where('slug', 'acme-water-ro-500')->firstOrFail();
-        $product->update(['status' => Product::STATUS_PUBLISHED, 'specs' => ['weight_kg' => '9 kg']]);
+        $product->update(['specs' => ['weight_kg' => '9 kg']]);
 
         $this->artisan('wasser:documents')->assertSuccessful();
         $this->assertSame(0, \App\Models\CrawlJob::count());  // off until switched on
@@ -476,6 +476,9 @@ class AgentImportApiTest extends TestCase
         $this->assertCount(1, $jobs);  // one job at a time
         $targets = $this->send(['limit' => 5], 'dt1', path: '/api/agent/jobs/documents')->assertOk()->json('targets');
         $this->assertSame([$product->id], array_column($targets, 'id'));
+        $product->update(['status' => Product::STATUS_PUBLISHED]);
+        $this->assertSame([], $this->send([], 'dt0', path: '/api/agent/jobs/documents')->json('targets'));  // public: only by name
+        $this->assertCount(1, $this->send(['slug' => $product->slug], 'dt01', path: '/api/agent/jobs/documents')->json('targets'));
 
         $documents = [['url' => 'https://acme.example/files/ro-500-datenblatt.pdf', 'title' => 'Datenblatt RO 500 <b>', 'type' => 'datasheet',
             'language' => 'de', 'pages' => 2, 'facts' => [

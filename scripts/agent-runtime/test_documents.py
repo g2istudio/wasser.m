@@ -77,7 +77,9 @@ Zertifiziert nach NSF/ANSI 58""")
                      "Zertifizierungsstatus Filtermedium NSF/ANSI/CAN 61", "3/8 ″CONNECTION OPTION 2:",
                      "Gewährleistung von 2 Jahren. Garantie", "Stromanschluss über Schraub-Adapter 3/4\" Anschluss",
                      "Kartuschentyp: Keimfilter | Material: Membran (Porengröße 0,1 µm)",
-                     "Für einen guten Durchfluss sollte der Druck 2 - 3 bar betragen", "TÜV SÜD certifies",
+                     "Für einen guten Durchfluss sollte der Druck 2 - 3 bar betragen", "TÜV SÜD certifies", "Shipping Weight lb (kg) 95 (43)", "wettelijke garantie van 2 jaar",
+                     "Gewicht (trocken/nass) kg 0,9/1,5", "Pressure cartridge must be changed every 1-3 months if dirty",
+                     "Der Betriebsdruck des Boilers muss mindestens 4 bar betragen", "size of S bracket is 40x50x10 mm",
                      "2,000–8,000 GPD HF5 Membrane 6,000 GPD - 3 membranes", "Aktuelle Durchflussrate, z. B. 1.00 m³/h",
                      "1x GEKA Hahnstecker (DVGW) zugelassen", "soportar el peso de más de 300 kg/m2", "remplir un réservoir plein de 10 litres"):
             self.assertEqual(self.values(text), {}, text)
@@ -86,6 +88,10 @@ Zertifiziert nach NSF/ANSI 58""")
             "Arbeitsdruck Minimum 1,4 bar (20psi) bis Maximum 5,5 bar (80 psi)": {"pressure": "1,4–5,5 bar"},
             "Temperatur Minimum 4 °C (39 °F) bis Maximum 38 °C (100 °F)": {"water_temperature": "4–38 °C"},
             "Operating temperatures: Maximum 38 ºC (100.4 ºF) Minimum 5 ºC (41 ºF)": {"water_temperature": "5–38 °C"},
+            "The flow rate is usually .5 gpm": {"flow": "0,5 gpm"},
+            "Presión 3 bar min. – 5 bar máx.": {"pressure": "3–5 bar"},
+            "Tension 100 à 240 V": {"voltage": "100–240 V"},
+            "Spannung 230 – 110V": {"voltage": "110–230 V"},
             "Pression 2,7 bars mini": {"pressure": "min. 2,7 bar"},
             "Changer la membrane tous les 4/5 ans": {"membrane_change": "48–60 Monate"},
             "tested according to NSF/ANSI 42&58 for": {"standards": "NSF/ANSI 42, NSF/ANSI 58"},
