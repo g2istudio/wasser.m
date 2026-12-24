@@ -8,6 +8,7 @@ use App\Models\Brand;
 use App\Models\LinkCheck;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\LinkCompare\CatalogMatch;
 use App\Services\LinkCompare\LinkException;
 use App\Services\LinkCompare\PageExtractor;
 use App\Services\LinkCompare\PageReader;
@@ -129,6 +130,52 @@ class LinkCompareTest extends TestCase
         // the same address again: no second request to Claude
         $this->check(['url' => self::URL.'?utm_source=x'])->assertOk()->assertJsonPath('card.id', $p->slug);
         $this->assertCount(1, $this->sent);
+    }
+
+    public function test_a_model_of_the_catalogue_is_found_without_claude(): void
+    {
+        $this->claude();  // any request would fail
+        $make = fn (string $slug, string $name, array $specs = []) => Product::create(['slug' => $slug, 'brand_name' => 'AquaNova', 'name' => $name, 'status' => 'published', 'specs' => $specs]);
+        $pro = $make('pro-600', 'Pro 600');
+        $make('pro-600-max', 'Pro 600 Max', ['Artikelnummer' => 'AN-600M']);
+        $make('pearl', 'Pearl Auftisch', ['EAN' => '4006381333931']);
+        $page = fn (string $heading, array $markup = []) => $this->page('<title>x</title><h1>'.$heading.'</h1><p>'.str_repeat('Sauberes Wasser aus dem Hahn. ', 20).'</p>'
+            .($markup ? '<script type="application/ld+json">'.json_encode(['@type' => 'Product', 'name' => $heading] + $markup).'</script>' : ''));
+        foreach ([
+            ['AquaNova Pro 600 Umkehrosmoseanlage', [], 'pro-600'],
+            ['Umkehrosmoseanlage Pro 600', ['brand' => ['name' => 'Aquanova']], 'pro-600'],
+            ['Große Anlage', ['brand' => 'AquaNova', 'sku' => 'AN600M'], 'pro-600-max'],
+            ['Tischgerät weiß', ['offers' => ['gtin13' => '4006381333931']], 'pearl'],
+        ] as $i => [$heading, $markup, $slug]) {
+            $page($heading, $markup);
+            $d = $this->submit(['url' => 'https://shop.example-wasser.de/p/'.$i]);
+            $this->assertSame(['done', true, $slug], [$d['status'], $d['found'], $d['card']['id']]);
+        }
+        $this->assertSame([], $this->sent);
+        $this->assertSame(3, Product::count());
+        $this->assertSame(0, (int) LinkCheck::sum('input_tokens'));
+
+        // close is not the same: these are for Claude
+        foreach ([['AquaNova Pro 600 Plus', []], ['Ersatzfilter für AquaNova Pro 600', []], ['Pro 600', ['brand' => 'Andere']], ['Pro 600', []], ['Gerät', ['gtin' => '4006381333932']]] as [$heading, $markup]) {
+            $html = '<h1>'.$heading.'</h1><script type="application/ld+json">'.json_encode(['@type' => 'Product', 'name' => $heading] + $markup).'</script>';
+            $this->assertNull(CatalogMatch::find($html, 'shop.example'), $heading);
+        }
+        $make('pro-600-b', 'Pro 600 Umkehrosmoseanlage');  // two cards of one name
+        $this->assertNull(CatalogMatch::find('<h1>AquaNova Pro 600</h1>', 'shop.example'));
+        $pro->update(['status' => 'review']);
+        $this->assertSame('pro-600-b', CatalogMatch::find('<h1>AquaNova Pro 600</h1>', 'shop.example')->slug);
+    }
+
+    public function test_the_whole_text_is_read_when_the_trimmed_one_says_too_little(): void
+    {
+        $this->page(str_replace('</main>', '</main><div class="related">'.str_repeat('<p>Noch eine Anlage unter der Spüle</p><p>Und eine Karaffe</p>', 5).'</div>', self::PAGE));
+        $this->claude($this->answer(['model' => '']), $this->answer());
+        $this->assertSame('done', $this->submit()['status']);
+        $this->assertCount(2, $this->sent);
+        $this->assertStringNotContainsString('Karaffe', (string) $this->sent[0]['request']->getBody());
+        $this->assertStringContainsString('Karaffe', (string) $this->sent[1]['request']->getBody());
+        $this->assertSame('Pro 600', Product::sole()->name);
+        $this->assertSame(6000, LinkCheck::sole()->input_tokens);
     }
 
     public function test_dangerous_and_foreign_pages_change_nothing(): void
@@ -258,6 +305,8 @@ $this->assertSame('Pro 10″ img src=x onerror=alert(1)', PageExtractor::clean('
         $this->assertSame([true, 'aquanova-pro-600'], [$d['found'], $d['card']['id']]);
         $this->assertSame(1200.0, $known->refresh()->price);  // never changed from a link
 
+        // from here on the page's heading does not name the model, so Claude is asked
+        $this->page(str_replace('<h1>AquaNova Pro 600 Umkehrosmoseanlage</h1>', '<h1>Angebot der Woche</h1><p>AquaNova Pro 600 Umkehrosmoseanlage</p>', self::PAGE));
         $this->claude($this->answer(['model' => 'Pro 600 Umkehrosmoseanlage']));
         $d = $this->submit(['url' => self::URL.'-b']);
         $this->assertSame(['link-'.$d['token'], null], [$d['card']['id'], $d['card']['url']]);

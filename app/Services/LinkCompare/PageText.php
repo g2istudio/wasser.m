@@ -32,7 +32,8 @@ class PageText
 
     private const BLOCKS = ['p', 'div', 'li', 'tr', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'dt', 'dd', 'section', 'article', 'table', 'ul', 'ol', 'dl', 'option', 'summary'];
 
-    public static function fromHtml(string $html): string
+    /** @param bool $whole the visible text untrimmed, for a page whose trimmed text did not say enough */
+    public static function fromHtml(string $html, bool $whole = false): string
     {
         $doc = new \DOMDocument;
         $before = libxml_use_internal_errors(true);
@@ -87,7 +88,7 @@ class PageText
         $markup = self::limit(implode("\n", $markup), self::MAX_MARKUP);
         $text = self::condense($body ? self::tidy(self::visible($body)) : '');
 
-        return $markup."\n\n".(self::lostTooMuch($full, $text, $markup, $name) ? self::limit($full, self::MAX_PASTE) : $text);
+        return $markup."\n\n".($whole || self::lostTooMuch($full, $text, $markup, $name) ? self::limit($full, self::MAX_PASTE) : $text);
     }
 
     /** Safety net: name or price fell out, or hardly anything is left. Then the whole text is sent. */

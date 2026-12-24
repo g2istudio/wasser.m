@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\LinkCompare\CatalogMatch;
 use App\Services\LinkCompare\LinkException;
 use App\Services\LinkCompare\PageExtractor;
 use App\Services\LinkCompare\PageReader;
@@ -20,7 +21,10 @@ class CheckLinkCommand extends Command
         foreach ($this->argument('url') as $url) {
             $this->info($url);
             try {
-                $text = PageText::fromHtml($reader->read($url)['html']);
+                $html = $reader->read($url)['html'];
+                $text = PageText::fromHtml($html);
+                $found = CatalogMatch::find($html, (string) preg_replace('/^www\./', '', (string) parse_url($url, PHP_URL_HOST)));
+                $this->line('Im Katalog: '.($found ? $found->fullName().' (/products/'.$found->slug.')' : 'nicht sicher gefunden'));
                 $this->line($this->option('text') ? $text
                     : json_encode($extractor->extract($text, $url), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             } catch (LinkException $e) {
