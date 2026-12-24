@@ -277,12 +277,25 @@ const linkErrors={
 let linkCheckRun=0;
 function saveLinkCards(){const ids=Object.keys(linkCards);ids.filter(id=>!selected.includes(id)).slice(0,Math.max(0,ids.length-8)).forEach(id=>delete linkCards[id]);storageSet('wasserLinkCards',JSON.stringify(linkCards))}
 function linkStatus(text,type){const el=document.getElementById('linkCompareStatus');if(!el)return;el.textContent=text||'';el.className='link-compare-status'+(type?' is-'+type:'')}
+// counts down from 30 seconds while a new model is analysed; returns the function that ends it
+function startLinkTimer(){
+ const el=document.getElementById('linkCompareTimer');if(!el)return()=>{};
+ const end=Date.now()+30000;
+ const tick=()=>{
+  const left=Math.ceil((end-Date.now())/1000);
+  el.innerHTML=left>0?`<span>${left===1?tr('Noch 1 Sekunde','1 second left'):tr(`Noch ${left} Sekunden`,`${left} seconds left`)}</span><i style="width:${Math.round(left/30*100)}%"></i>`
+   :`<span>${tr('Die Analyse dauert etwas länger. Bitte warten Sie noch einen Moment …','The analysis takes a little longer. Please wait a moment …')}</span>`;
+ };
+ tick();el.hidden=false;
+ const timer=setInterval(tick,250);
+ return()=>{clearInterval(timer);el.hidden=true};
+}
 function refreshCompare(){save();if(typeof window.initCompareRefresh==='function')window.initCompareRefresh();renderCompareTable()}
 function setupLinkCompare(){
  const slots=document.querySelector('.compare-page');
  if(window.WM_LINKS&&slots&&!document.getElementById('linkCompare')){
   const form=document.createElement('form');form.id='linkCompare';form.className='link-compare';form.noValidate=true;
-  form.innerHTML=`<label for="linkCompareUrl"><b>${tr('Produkt aus einem anderen Shop vergleichen','Compare a product from another shop')}</b></label><div class="link-compare-row"><input type="url" id="linkCompareUrl" inputmode="url" autocomplete="off" maxlength="2000" placeholder="https://…"><input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn primary" type="submit">${tr('Mit anderen vergleichen','Compare with others')}</button></div><div class="link-compare-text" hidden><label for="linkCompareText">${tr('Öffnen Sie die Seite selbst, markieren Sie den ganzen Text (Strg+A), kopieren Sie ihn und fügen Sie ihn hier ein:','Open the page yourself, select all text (Ctrl+A), copy it and paste it here:')}</label><textarea id="linkCompareText" rows="5" maxlength="200000"></textarea></div><p class="link-compare-status" id="linkCompareStatus" role="status"></p><p class="link-compare-note">${tr('Die Seite wird automatisch mit KI (Claude) gelesen. Passende Produkte erscheinen danach auch in unserem Katalog.','The page is read automatically with AI (Claude). Suitable products then also appear in our catalogue.')}</p>`;
+  form.innerHTML=`<label for="linkCompareUrl"><b>${tr('Produkt aus einem anderen Shop vergleichen','Compare a product from another shop')}</b></label><div class="link-compare-row"><input type="url" id="linkCompareUrl" inputmode="url" autocomplete="off" maxlength="2000" placeholder="https://…"><input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn primary" type="submit">${tr('Mit anderen vergleichen','Compare with others')}</button></div><div class="link-compare-text" hidden><label for="linkCompareText">${tr('Öffnen Sie die Seite selbst, markieren Sie den ganzen Text (Strg+A), kopieren Sie ihn und fügen Sie ihn hier ein:','Open the page yourself, select all text (Ctrl+A), copy it and paste it here:')}</label><textarea id="linkCompareText" rows="5" maxlength="200000"></textarea></div><p class="link-compare-status" id="linkCompareStatus" role="status"></p><p class="link-compare-timer" id="linkCompareTimer" aria-hidden="true" hidden></p><p class="link-compare-note">${tr('Ist dieses Modell noch nicht in unserer Datenbank, warten Sie bitte 30 Sekunden. Wir analysieren es und fügen es dem Vergleich hinzu.','If this model is not in our database yet, please wait 30 seconds. We will analyse it and add it to the comparison.')}</p>`;
   slots.insertAdjacentElement('beforebegin',form);
   form.addEventListener('submit',e=>{e.preventDefault();const box=form.querySelector('.link-compare-text');startLinkCheck(form.querySelector('#linkCompareUrl').value.trim(),box.hidden?'':form.querySelector('#linkCompareText').value.trim())});
   form.querySelector('#linkCompareUrl').addEventListener('input',()=>{form.querySelector('.link-compare-text').hidden=true;linkStatus('')});
@@ -307,12 +320,14 @@ async function startLinkCheck(url,text){
  const fail=code=>{const m=linkErrors[code]||linkErrors.failed,paste=['blocked','unreachable','empty','too_large'].includes(code);box.hidden=!paste;linkStatus(tr(m[0],m[1])+(paste?' '+tr('Sie können den Text der Seite selbst einfügen.','You can paste the text of the page yourself.'):''),'error')};
  if(!url){fail('invalid_url');return}
  button.disabled=true;
+ let stopTimer=()=>{};
  const steps={queued:['Der Link wird geprüft …','Checking the link …'],reading:['Die Seite wird gelesen …','Reading the page …'],extracting:['Die Produktdaten werden ausgewertet …','Evaluating the product data …']};
  try{
   linkStatus(tr(...steps.queued),'busy');
   const body={url,website:form.website.value};if(text)body.text=text;
   let r=await fetch('/api/link-checks',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body)});
   let d=await r.json().catch(()=>({}));if(r.status===429&&!d.error)d.error='limit';
+  if(steps[d.status])stopTimer=startLinkTimer();
   const until=Date.now()+150000;
   while(steps[d.status]&&Date.now()<until){
    linkStatus(tr(...steps[d.status]),'busy');
@@ -323,7 +338,7 @@ async function startLinkCheck(url,text){
   if(run!==linkCheckRun)return;
   if(d.status!=='done'){fail(d.error);return}
   showLinkResult(d);
- }catch(e){fail('failed')}finally{button.disabled=false}
+ }catch(e){fail('failed')}finally{stopTimer();button.disabled=false}
 }
 function showLinkResult(d){
  const id=d.card.id,known=products.some(p=>p.id===id);

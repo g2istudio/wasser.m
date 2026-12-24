@@ -181,6 +181,9 @@
 .link-compare-status:empty{display:none}
 .link-compare-status.is-error{color:#b42318}
 .link-compare-status.is-ok{color:#0d6b47}
+.link-compare-timer{margin:8px 0 0;font-size:14px;font-variant-numeric:tabular-nums}
+.link-compare-timer[hidden]{display:none}
+.link-compare-timer i{display:block;height:6px;margin-top:6px;border-radius:3px;background:var(--wm-blue,#0b6fb8);transition:width .25s linear}
 .link-compare-note{margin:8px 0 0;color:var(--muted,#64748b);font-size:13px}
 .unverified-badge{align-self:flex-start;display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#854d0e;font-size:12px;font-style:normal;font-weight:700}
 .unverified-note{background:#fef3c7;color:#713f12;border-radius:10px;padding:10px 12px}
