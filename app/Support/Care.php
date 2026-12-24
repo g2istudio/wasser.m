@@ -62,7 +62,9 @@ class Care
         $value = preg_replace('/(?<=\d),(?=\d)/', '.', $value);
 
         return strtr($value, ['Jahre Ersatzteilgarantie' => 'years spare parts guarantee', 'Jahre Produktgarantie' => 'years product warranty', 'verlängerbar' => 'extendable',
-            'erweiterbar' => 'extendable', 'Ersatzteile' => 'spare parts', 'Monate' => 'months', 'Jahre' => 'years', 'Jahr' => 'year', 'bis zu' => 'up to', 'auf das Edelstahlgehäuse' => 'on the stainless steel housing', ' bis ' => ' up to ']);
+            'erweiterbar' => 'extendable', 'Ersatzteile' => 'spare parts', 'Monate' => 'months', 'Jahre' => 'years', 'Jahr' => 'year', 'bis zu' => 'up to', 'auf das Edelstahlgehäuse' => 'on the stainless steel housing', ' bis ' => ' up to ',
+            'auf das Gehäuse' => 'on the housing', 'bei Registrierung' => 'with registration', '(gesetzlich)' => '(statutory)', 'Ersatzkartuschen' => 'of replacement cartridges',
+            'Ventil' => 'valve', 'Harztank' => 'resin tank']);
     }
 
     private static function fact(Product $p, string $field): ?string
