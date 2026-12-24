@@ -164,10 +164,24 @@ class SpecLabels
             ? preg_replace('/ \((?:kg|l|l\/min|GPD|°C|ml|cm|mm|W|µm)\)$/u', '', self::label($key)) : self::label($key);
     }
 
-    /** English name of a machine key for the /en pages; null for labels written in German by hand. */
+    /** @return array{labels: array<string, string>, values: array<string, string>} */
+    private static function englishData(): array
+    {
+        static $data;
+
+        return $data ??= require resource_path('data/spec-english.php');
+    }
+
+    /** English form of a frequent German value ("Untertisch"); null when it is not listed. */
+    public static function englishValue(?string $text): ?string
+    {
+        return self::englishData()['values'][$text ?? ''] ?? null;
+    }
+
+    /** English name of a label for the /en pages; null for a German label that is not listed. */
     public static function english(string $key): ?string
     {
-        return preg_match('/^[a-z][a-z0-9_]*$/', $key) ? Str::ucfirst(str_replace('_', ' ', $key)) : null;
+        return self::englishData()['labels'][trim($key)] ?? (preg_match('/^[a-z][a-z0-9_]*$/', $key) ? Str::ucfirst(str_replace('_', ' ', $key)) : null);
     }
 
     /** Text of a value in German; null when the source left it open ("—"), so no empty row is shown. */

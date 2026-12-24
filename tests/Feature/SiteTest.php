@@ -300,6 +300,14 @@ class SiteTest extends TestCase
         $this->get('/brands/durlem')->assertSee('Belgien')->assertSee('1 Wasseraufbereitungs-System mit');
     }
 
+    public function test_english_pages_name_the_specs_in_english(): void
+    {
+        \App\Models\Product::create(['slug' => 'serie-e', 'brand_name' => 'Serie', 'name' => 'E', 'status' => 'published', 'specs' => ['Herkunftsland' => 'Italien', 'Einbaulage' => 'waagerecht', 'Sonderwort' => 'x', 'tankless' => true]]);
+        $this->get('/en/products/serie-e')->assertOk()->assertSee('>Country of origin</td>', false)->assertSee('>Italy</td>', false)
+            ->assertSee('>Installation position</td>', false)->assertSee('waagerecht')->assertSee('Sonderwort')->assertSee('>Tankless</td>', false)->assertSee('>Yes</td>', false);
+        $this->get('/products/serie-e')->assertOk()->assertSee('>Herkunftsland</td>', false)->assertSee('>Italien</td>', false);
+    }
+
     public function test_shop_prices_are_listed_by_size_without_a_common_price(): void
     {
         $p = \App\Models\Product::create(['slug' => 'serie-x', 'brand_name' => 'Serie', 'name' => 'X', 'status' => 'published', 'extra' => ['shop_prices' => [

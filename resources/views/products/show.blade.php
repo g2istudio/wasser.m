@@ -80,7 +80,7 @@
 @php($text = \App\Support\SpecLabels::value($value))
 @php($label = \App\Support\SpecLabels::labelFor((string) $key, $value))
 @php($en = \App\Support\SpecLabels::english($key))
-<tr><td @if ($en) data-de="{{ $label }}" data-en="{{ $en }}"@endif>{{ $label }}</td><td @if (is_string($value) && $text !== trim($value)) data-de="{{ $text }}" data-en="{{ $value }}"@endif>{{ $text }}</td></tr>
+<tr><td @if ($en) data-de="{{ $label }}" data-en="{{ $en }}"@endif>{{ $label }}</td><td @if ($enValue = \App\Support\SpecLabels::englishValue($text) ?? (is_string($value) && $text !== trim($value) ? $value : null)) data-de="{{ $text }}" data-en="{{ $enValue }}"@endif>{{ $text }}</td></tr>
 @endforeach
 </table>
 @endif
