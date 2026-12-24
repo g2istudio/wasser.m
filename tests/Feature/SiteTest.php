@@ -228,6 +228,10 @@ class SiteTest extends TestCase
         $this->get('/en/index.html')->assertRedirect('/en');
         
         // only comparisons with enough shared data are offered to search engines
+        $busy = \Illuminate\Support\Facades\Cache::lock('versus.indexable.first', 60);
+        $busy->get();
+        $this->assertCount(0, \App\Http\Controllers\VersusController::indexablePairs()); // another request is counting
+        $busy->release();
         $strong = \App\Http\Controllers\VersusController::indexablePairs();
         $weak = \App\Http\Controllers\VersusController::allPairs()->diff($strong)->first();
         $this->get('/vergleich/'.$weak)->assertOk()->assertSee('content="noindex,follow', false);

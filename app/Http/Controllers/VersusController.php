@@ -101,6 +101,11 @@ class VersusController extends Controller
      */
     public static function indexablePairs(): Collection
     {
+        // after an emptied cache one request counts, the others show no pairs for these seconds instead of blocking every worker
+        $first = \Illuminate\Support\Facades\Cache::has('versus.indexable') ? null : \Illuminate\Support\Facades\Cache::lock('versus.indexable.first', 60);
+        if ($first && ! $first->get()) {
+            return collect();
+        }
         $pairs = \Illuminate\Support\Facades\Cache::flexible('versus.indexable', [600, 604800], function () {
             $products = Product::confirmed()->whereNotNull('price')->whereNotNull('category_id')->with(['brand', 'category', 'replacementFilters'])->get()->keyBy('slug');
 
@@ -110,6 +115,7 @@ class VersusController extends Controller
                 return isset($products[$a], $products[$b]) && self::indexable($products[$a], $products[$b]);
             })->values()->all();
         });
+        $first?->release();
         $live = Product::confirmed()->pluck('id', 'slug');
 
         return collect($pairs)->filter(function ($pair) use ($live) {
