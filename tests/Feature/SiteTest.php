@@ -300,6 +300,19 @@ class SiteTest extends TestCase
         $this->get('/brands/durlem')->assertSee('Belgien')->assertSee('1 Wasseraufbereitungs-System mit');
     }
 
+    public function test_shop_prices_are_listed_by_size_without_a_common_price(): void
+    {
+        $p = \App\Models\Product::create(['slug' => 'serie-x', 'brand_name' => 'Serie', 'name' => 'X', 'status' => 'published', 'extra' => ['shop_prices' => [
+            ['shop' => 'shop.example', 'url' => 'https://shop.example/b', 'variant' => '1"', 'article' => '101835', 'price_eur' => 1149.67, 'checked_at' => '2026-12-24', 'note' => 'internal remark'],
+            ['shop' => 'shop.example', 'url' => 'https://shop.example/a', 'variant' => '3/4"', 'article' => '101830', 'price_eur' => 145.83],
+            ['shop' => 'bad.example', 'url' => 'javascript:alert(1)', 'variant' => '2"', 'price_eur' => 10],
+        ]]]);
+        $this->get('/products/serie-x')->assertOk()->assertSeeInOrder(['Preise nach Ausführung', '101830', '145,83 €', '101835', '1.149,67 €', '24.12.2026'])
+            ->assertDontSee('internal remark')->assertDontSee('javascript:alert')->assertSee('Preis auf Anfrage');
+        $p->update(['extra' => ['shop_prices' => 'x']]);
+        $this->get('/products/serie-x')->assertOk()->assertDontSee('shop-preise');
+    }
+
     public function test_prices_keep_their_currency(): void
     {
         $p = \App\Models\Product::create(['slug' => 'osmodyn-duo', 'brand_name' => 'Osmodyn', 'name' => 'Duo', 'status' => 'published', 'price' => 1062, 'currency' => 'CHF']);

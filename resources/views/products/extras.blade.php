@@ -24,6 +24,7 @@
 </form>
 </section>
 @endif
+@include('products.shop-prices')
 @include('products.care')
 @include('products.documents')
 @include('products.service')
