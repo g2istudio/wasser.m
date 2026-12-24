@@ -123,6 +123,9 @@ class LinkPublisher
         if ($own && $brand !== '' && ! self::overlap(self::key($own->name), $brand)) {
             $out[] = 'Marke unsicher, die Seite gehört zu '.$own->name;
         }
+        if (preg_match('/\b(?:gmbh|ag|kg|ohg|ug|e\. ?k\.|ltd|llc|inc|s\.?a\.?r\.?l|sas|s\.?r\.?l|b\.?v|sp\. z o\.o)\.?$/iu', $d['brand'])) {
+            $out[] = 'Als Marke steht ein Firmenname';
+        }
         if (count($d['facts']) + count($d['removes']) < 2) {
             $out[] = 'Zu wenige Angaben auf der Seite';
         }
@@ -150,6 +153,9 @@ class LinkPublisher
         foreach (Product::query()->get(['id', 'brand_name', 'name', 'status', 'needs_check', 'price', 'currency']) as $p) {
             $other = self::key($p->brand_name);
             if ($other !== $brand && ! self::overlap($other, $brand)) {  // "HO3" and "HO3 Filter" may be one brand
+                if (mb_strlen($model) >= 6 && str_contains(self::key($p->name), $model)) {
+                    $maybe ??= $p;  // the same model under another brand: a page often names the seller as brand
+                }
                 continue;
             }
             $name = self::key(self::withoutBrand($p->name, $p->brand_name));
@@ -157,12 +163,18 @@ class LinkPublisher
                 return [$p, true];
             }
             $samePrice = $d['price'] !== null && (float) $p->price === (float) $d['price'] && $p->currency === $d['currency'];  // one device under two names
-            if ($name === $model || $samePrice || self::overlap($name, $model)) {
+            if ($name === $model || $samePrice || self::overlap($name, $model) || self::hasWord($p->name, $d['model'])) {
                 $maybe ??= $p;
             }
         }
 
         return [$maybe, false];
+    }
+
+    /** Short model names: "K6" in "K6 Smart Umkehrosmose Wasserfilter". */
+    private static function hasWord(string $name, string $model): bool
+    {
+        return (bool) preg_match('/(?<![\p{L}\p{N}])'.preg_quote($model, '/').'(?![\p{L}\p{N}])/iu', $name);
     }
 
     private static function overlap(string $a, string $b): bool
