@@ -32,6 +32,9 @@ class EnglishText
     {
         $n = $b->products()->published()->count();
 
-        return $b->description_en ?: $b->name.': '.$n.' water treatment '.($n === 1 ? 'system' : 'systems').' with technical data, prices and comparisons from the WASSER.MARKET database.';
+        // many imported brands carry the German text in the English field
+        $en = preg_match('/[äöüß]|\b(?:und|für|mit|von|der|die|das)\b/iu', (string) $b->description_en) ? null : $b->description_en;
+
+        return $en ?: $b->name.': '.$n.' water treatment '.($n === 1 ? 'system' : 'systems').' with technical data, prices and comparisons from the WASSER.MARKET database.';
     }
 }

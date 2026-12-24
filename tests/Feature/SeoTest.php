@@ -97,4 +97,12 @@ class SeoTest extends TestCase
         $en = $this->get('/en/products/acme-four')->assertOk()->getContent();
         $this->assertStringNotContainsString('wm-description-en', $en);
     }
+
+    public function test_german_brand_text_is_not_used_as_english_description(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Acme', 'slug' => 'acme-b', 'description_en' => 'Anbieter von Filtern und Anlagen.']);
+        $this->assertStringContainsString('water treatment systems', \App\Support\EnglishText::brand($brand));
+        $brand->description_en = 'Maker of compact filters.';
+        $this->assertSame('Maker of compact filters.', \App\Support\EnglishText::brand($brand));
+    }
 }

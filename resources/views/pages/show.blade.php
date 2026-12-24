@@ -1,7 +1,7 @@
 @extends('layouts.site', [
     'locale' => $page->locale,
     'title' => $page->title,
-    'description' => $page->description,
+    'description' => $page->description ?: ($page->pageable instanceof \App\Models\Brand ? $page->pageable->name.': Wasserfilter und Anlagen mit technischen Daten, Preisen und Vergleichen auf WASSER.MARKET.' : null),
     'stylesheets' => $page->stylesheets ?: null,
     'headHtml' => $page->head_html,
     'bodyAttrs' => $page->body_attrs ?: 'class="wm-v2"',
