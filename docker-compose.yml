@@ -7,7 +7,7 @@
 name: wasser-market
 
 services:
-  app:
+  app: &app
     build:
       context: .
       # Host network for the build: on the Beget host the Docker bridge has no DNS.
@@ -37,6 +37,16 @@ services:
       resources:
         limits:
           memory: 512m
+
+  # Stand-in for deployments: serves the new version on its own port while "app" is recreated,
+  # so visitors and search engines never meet a stopped site. Started and stopped by the deploy script.
+  app-next:
+    <<: *app
+    container_name: wasser-market-app-next
+    profiles: ["switch"]
+    restart: "no"
+    ports:
+      - "127.0.0.1:${WASSER_NEXT_PORT:-8091}:8080"
 
   scheduler:
     image: wasser-market-app:latest
