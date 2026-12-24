@@ -13,6 +13,21 @@ class Product extends Model
     public const STATUS_PUBLISHED = 'published';
     public const STATUS_REVIEW = 'review';
 
+    // set in the brand portal
+    public const STATUS_DRAFT = 'draft';         // the brand is still working on it
+    public const STATUS_SUBMITTED = 'submitted'; // waits for the admin
+    public const STATUS_WITHDRAWN = 'withdrawn'; // was public, taken down by the brand
+
+    public const STATUS_LABELS = [
+        self::STATUS_PUBLISHED => 'Veröffentlicht',
+        self::STATUS_REVIEW => 'In Prüfung',
+        self::STATUS_SUBMITTED => 'Von der Marke eingereicht',
+        self::STATUS_DRAFT => 'Entwurf der Marke',
+        self::STATUS_WITHDRAWN => 'Von der Marke zurückgezogen',
+    ];
+
+    public const CURRENCIES = ['EUR', 'CHF', 'GBP', 'USD', 'PLN', 'CZK', 'SEK', 'DKK', 'NOK', 'HUF', 'RON', 'BGN'];
+
     protected $guarded = ['id'];
 
     protected function casts(): array
@@ -20,10 +35,79 @@ class Product extends Model
         return [
             'specs' => 'array',
             'extra' => 'array',
+            'brand_fields' => 'array',
+            'documents' => 'array',
+            'care' => 'array',
+            'documents_checked_at' => 'datetime',
+            'missing_fields' => 'array',
+            'missing_na' => 'array',
+            'sources_checked_at' => 'datetime',
             'featured' => 'boolean',
+            'needs_check' => 'boolean',
             'price' => 'float',
             'rating' => 'float',
         ];
+    }
+
+    /** Columns behind each field a brand can maintain (App\Services\BrandCatalog). */
+    private const BRAND_COLUMNS = ['category' => ['category_id', 'category_label'], 'price' => ['price', 'currency']];
+
+    /**
+     * Import data without the fields the brand maintains itself.
+     * Keys of `extra` that belong to the brand keep their current value.
+     */
+    public function withoutBrandFields(array $attributes): array
+    {
+        $fields = $this->brand_fields ?? [];
+        foreach ($fields as $field) {
+            foreach (self::BRAND_COLUMNS[$field] ?? [$field] as $column) {
+                unset($attributes[$column]);
+            }
+        }
+        if ($fields && isset($attributes['extra'])) {
+            foreach (['price_excl_vat', 'brand_certificates', 'created_by'] as $key) {
+                if (array_key_exists($key, $this->extra ?? []) && ($key !== 'price_excl_vat' || in_array('price', $fields, true))) {
+                    $attributes['extra'][$key] = $this->extra[$key];
+                }
+            }
+        }
+
+        return $attributes;
+    }
+
+    /** The brand rewrote what the migrated page shows as fixed text: render the page from the database instead. */
+    public function hasBrandContent(): bool
+    {
+        return (bool) array_intersect($this->brand_fields ?? [], ['name', 'summary', 'category', 'image', 'specs', 'source_url']);
+    }
+
+    /**
+     * The database knows more than the migrated page shows as fixed text: specs or a description were added or corrected
+     * after the migration. Values are compared as text, so a page that already shows everything stays as it is.
+     */
+    public function outgrewPage(string $html): bool
+    {
+        $plain = fn (string $t) => mb_strtolower(preg_replace('/[\s\x{00a0}]+/u', '', html_entity_decode(strip_tags($t), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        $page = $plain(preg_replace('#<(script|style)\b.*?</\1>#is', '', $html));
+        if ($this->summary && ! str_contains($page, $plain($this->summary)) && ! preg_match('/Herstellerdaten|Technikdaten des Herstellers/u', $this->summary)) {
+            return true;
+        }
+        // the button to the manufacturer was corrected or removed
+        if (preg_match_all('#<a class="btn[^"]*" href="(https?://[^"]+)"#', $html, $m)
+            && ! in_array((string) $this->source_url, array_map(fn ($u) => html_entity_decode($u, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $m[1]), true)) {
+            return true;
+        }
+        foreach ($this->specs ?? [] as $value) {
+            $text = \App\Support\SpecLabels::value($value);
+            if ($text === null || is_bool($value)) {
+                continue;  // "Ja" is on every page and proves nothing
+            }
+            if (! str_contains($page, $plain((string) $value)) && ! str_contains($page, $plain($text))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function brand(): BelongsTo
@@ -43,7 +127,20 @@ class Product extends Model
 
     public function replacementFilters(): HasMany
     {
-        return $this->hasMany(ReplacementFilter::class);
+        return $this->hasMany(ReplacementFilter::class)->where('kind', ReplacementFilter::KIND_FILTER)->where('visible', true)
+            ->orderBy('sort')->orderBy('id');
+    }
+
+    public function spareParts(): HasMany
+    {
+        return $this->hasMany(ReplacementFilter::class)->where('kind', ReplacementFilter::KIND_PART)->where('visible', true)
+            ->orderBy('sort')->orderBy('id');
+    }
+
+    /** Filters and parts, hidden rows included. */
+    public function careItems(): HasMany
+    {
+        return $this->hasMany(ReplacementFilter::class)->orderBy('sort')->orderBy('id');
     }
 
     public function priceHistory(): HasMany
@@ -56,9 +153,11 @@ class Product extends Model
         return $this->hasMany(ProductDraft::class);
     }
 
-    /** "1.062 CHF", "299 €": the amount in this product's own currency. */
-    public function money(float|int|string|null $amount, int $decimals = 0): string
+    /** "1.062 CHF", "299 €", "499,90 €": the amount in this product's own currency, cents only when there are any. */
+    public function money(float|int|string|null $amount, ?int $decimals = null): string
     {
+        $decimals ??= fmod(round((float) $amount, 2), 1) == 0 ? 0 : 2;
+
         return number_format((float) $amount, $decimals, ',', '.').' '.self::currencySymbol($this->currency);
     }
 
@@ -84,6 +183,12 @@ class Product extends Model
         return $q->where('status', self::STATUS_PUBLISHED);
     }
 
+    /** Published and not waiting for the admin: what we recommend, pair up and list for search engines. */
+    public function scopeConfirmed(Builder $q): Builder
+    {
+        return $q->published()->where('needs_check', false);
+    }
+
     public function fullName(): string
     {
         return str_starts_with(mb_strtolower($this->name), mb_strtolower($this->brand_name))
@@ -103,6 +208,11 @@ class Product extends Model
         foreach ($this->extra['certificates'] ?? [] as $c) {
             if (! empty($c['name'])) {
                 $out[] = ['name' => $c['name'], 'issuer' => $c['issuer'] ?? null, 'url' => $c['url'] ?? null, 'origin' => 'curated'];
+            }
+        }
+        foreach ($this->extra['brand_certificates'] ?? [] as $c) {
+            if (! empty($c['name'])) {
+                $out[] = ['name' => $c['name'], 'issuer' => $c['issuer'] ?? null, 'url' => $c['url'] ?? null, 'origin' => 'manufacturer'];
             }
         }
         foreach ($this->extra['agent_card']['certifications'] ?? [] as $c) {
@@ -164,7 +274,7 @@ class Product extends Model
     /** Same shape as the legacy data/products.json, which assets/app.js reads. */
     public function toLegacyArray(): array
     {
-        return array_filter(array_merge($this->extra ?? [], [
+        return array_filter(array_merge(\Illuminate\Support\Arr::except($this->extra ?? [], 'link_import'), [
             'id' => $this->legacy_id ?: $this->slug,
             'slug' => $this->slug,
             'brand' => $this->brand_name,
@@ -179,7 +289,8 @@ class Product extends Model
             'featured' => $this->featured ?: null,
             'summary' => $this->summary,
             'specs' => $this->specs,
-            'source' => $this->source_url,
+            'compare_card' => isset($this->extra['compare_card']) ? $this->baseCompareCard() : null,
+            'source' => $this->needs_check ? null : $this->source_url,
         ]), fn ($v) => $v !== null);
     }
 
@@ -192,6 +303,14 @@ class Product extends Model
         $card = $this->baseCompareCard();
         if ($tco = $this->tco()) {
             $card['tco'] = $tco;
+        }
+        if (isset($this->extra['link_import'])) {  // read from a shop page: its reduction claims fill the filtration rows
+            foreach (['pfas' => 'pfas', 'viruses' => 'viruses', 'bacteria' => 'bacteria', 'nitrate' => 'nitrates', 'lead' => 'lead', 'arsenic' => 'arsenic', 'microplastics' => 'micro'] as $key => $row) {
+                $card[$row] = $this->care['removes'][$key] ?? (in_array($key, $this->care['removes_named'] ?? [], true) ? '✓' : $card[$row]);
+            }
+        }
+        if ($this->needs_check) {
+            $card['unverified'] = true;
         }
 
         return $card;
@@ -209,13 +328,32 @@ class Product extends Model
                 $card['cat'] = $this->category->name_en;
                 $card['cat_de'] = $this->category->name_de;
             }
+            $spec = array_filter($this->specCard(), fn ($v) => $v !== '—');
+            // the card was written at migration: gaps are filled from the specs, a corrected technology replaces the old one
+            foreach ($spec as $key => $value) {
+                $old = (string) ($card[$key] ?? '');
+                if (\App\Support\SpecLabels::value($old) === null
+                    || $key === 'stages' && is_numeric($value)  // the page shows the same number
+                    || $key === 'flow' && ! preg_match('/\/|gpd|gpm|lpm|\bpro\b|\bper\b/i', $old)  // "bis 99 %", "1.900 Liter"
+                    || $key === 'membrane' && preg_match('/osmos|\bRO\b/iu', $old) && ! preg_match('/osmos|\bRO\b/iu', $value)) {
+                    $card[$key] = $value;
+                }
+            }
+            $card += $this->specCard();  // rows an old card lacks altogether
+            foreach ($card as $key => $value) {
+                if (is_string($value) && $value !== '' && \App\Support\SpecLabels::value($value) === null) {
+                    $card[$key] = '—';  // one sign for "no data" ("Not published")
+                }
+            }
+            if ($this->hasBrandContent()) {
+                $card = array_merge($card, ['name' => $this->name, 'image' => ltrim($this->photo(), '/')],
+                    in_array('specs', $this->brand_fields, true) ? $spec : []);
+            }
 
             return $card;
         }
-        $specs = $this->specs ?? [];
-        $pick = fn (array $keys) => collect($keys)->map(fn ($k) => $specs[$k] ?? null)->first(fn ($v) => $v !== null && $v !== '') ?? '—';
 
-        return [
+        return array_merge([
             'id' => $this->slug,
             'brand' => $this->brand_name,
             'name' => $this->name,
@@ -226,19 +364,39 @@ class Product extends Model
             'features' => [],
             'image' => preg_match('#^https?://#', $this->photo()) ? $this->photo() : ltrim($this->photo(), '/'),
             'url' => 'products/'.$this->slug,
-            'flow' => $pick(['rated_capacity_gpd', 'membrane_gpd', 'dispensing_flow_lpm', 'flow_l_min']),
-            'membrane' => $pick(['membrane_type', 'technology']),
-            'stages' => (string) $pick(['advertised_stage_count', 'filtration_stages']),
-            'installation' => $pick(['installation_type', 'installation']),
-            'dimensions' => $pick(['dimensions_cm', 'dimensions']),
-            'remin' => $pick(['remineralization']),
-            'tds' => $pick(['tds_reduction_percent']),
-            'noise' => $pick(['noise_db']),
-            'power' => $pick(['max_power_w', 'power_consumption_w']),
-            'warranty' => $pick(['warranty_years']),
             'country' => $this->brand?->country ?? '—',
             'maint' => '—', 'liter' => '—', 'pfas' => '—', 'viruses' => '—', 'bacteria' => '—',
             'nitrates' => '—', 'lead' => '—', 'arsenic' => '—', 'micro' => '—',
+        ], array_filter($this->specCard(), fn ($v, $k) => $k !== 'country' || ($v !== '—' && ! $this->brand?->country), ARRAY_FILTER_USE_BOTH));
+    }
+
+    /** Comparison values read from the specs; machine keys first, then the German labels of old cards and of the portal. */
+    private function specCard(): array
+    {
+        $specs = $this->specs ?? [];
+        $pick = fn (array $keys, string $not = '') => collect($keys)->map(fn ($k) => \App\Support\SpecLabels::value($specs[$k] ?? null))
+            ->first(fn ($v) => $v !== null && ($not === '' || ! preg_match($not, $v))) ?? '—';
+        $size = $pick(['dimensions_cm', 'dimensions', 'dimensions_raw', 'Abmessungen', 'Maße', 'Abmessungen (B × T × H)', 'Maße (B × T × H)']);
+        if ($size === '—') {
+            $sides = array_map(fn ($keys) => $pick($keys), [['width_mm', 'Breite'], ['depth_mm', 'Tiefe'], ['height_mm', 'Höhe']]);
+            $size = in_array('—', $sides, true) ? '—' : implode(' × ', array_map(fn ($v) => is_numeric($v) ? $v.' mm' : $v, $sides));
+        }
+
+        return [
+            // "Leistung" = "3 Filterstufen" on old cards is no flow
+            'flow' => $pick(['rated_capacity_gpd', 'membrane_gpd', 'dispensing_flow_lpm', 'flow_l_min', 'membrane_capacity_gpd', 'RO-Leistung', 'Nennleistung',
+                'Membranleistung', 'Durchfluss', 'Leistung'], '/stufe|\bk?W\b|watt|^\D*$/iu'),
+            'membrane' => $pick(['membrane_type', 'technology', 'Technologie', 'Membran', 'Filtration']),
+            'stages' => $pick(['advertised_stage_count', 'filtration_stages', 'Filterstufen', 'Stufen']),
+            'installation' => $pick(['installation_type', 'installation', 'Installation', 'Montage', 'Bauart']),
+            'dimensions' => $size,
+            'remin' => $pick(['remineralization', 'Remineralisierung', 'Mineralisierung']),
+            'tds' => $pick(['tds_reduction_percent', 'TDS-Reduktion']),
+            'noise' => $pick(['noise_db', 'Geräuschpegel', 'Lautstärke', 'Geräusch']),
+            'power' => $pick(['max_power_w', 'maximum_power_w', 'power_consumption_w', 'Max. Leistungsaufnahme', 'Stromverbrauch', 'Leistungsaufnahme',
+                ...(preg_match('/\bk?W\b|watt/i', (string) (is_scalar($specs['Leistung'] ?? null) ? $specs['Leistung'] : '')) ? ['Leistung'] : [])]),
+            'warranty' => $pick(['warranty_years', 'warranty', 'Garantie']),
+            'country' => $pick(['Herkunft', 'Herkunftsland']),
         ];
     }
 
@@ -246,9 +404,10 @@ class Product extends Model
     {
         static::saved(function (Product $p) {
             static::flushCatalogCache();
+            \App\Support\MissingData::refresh($p);
             // Price history: first known price and every change.
             if ($p->price !== null && ($p->wasRecentlyCreated || $p->wasChanged('price'))) {
-                $p->priceHistory()->create(['price' => $p->price, 'currency' => $p->currency ?: 'EUR', 'source' => app()->runningInConsole() ? 'import' : (request()->is('api/*') ? 'agent' : 'admin'), 'recorded_at' => now()]);
+                $p->priceHistory()->create(['price' => $p->price, 'currency' => $p->currency ?: 'EUR', 'source' => app()->runningInConsole() ? 'import' : (request()->is('api/*') ? 'agent' : (auth()->user()?->is_admin === false ? 'brand' : 'admin')), 'recorded_at' => now()]);
             }
         });
         static::deleted(function (Product $p) {

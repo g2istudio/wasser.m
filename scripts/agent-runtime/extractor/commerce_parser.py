@@ -201,6 +201,11 @@ def _product_node(documents: list[object], model: str) -> dict:
 
 def _specs(soup: BeautifulSoup) -> dict[str, tuple[str, str]]:
     result: dict[str, tuple[str, str]] = {}
+    review = re.compile(r"(?i)(^|[-_])(jdgm|reviews?|bewertungen|recensioni|testimonials?|comments?)([-_]|$)")
+
+    def in_review(node) -> bool:  # "Wendy: refund …", "5 Sterne: 18 (82%)" are not data of the device
+        return any(review.search(name) for parent in node.parents if parent.name not in {"body", "html", None}
+                   for name in (parent.get("class") or []))
 
     def store(label: object, value: object) -> None:
         raw_label, raw_value = _clean(label), _clean(value)
@@ -229,7 +234,7 @@ def _specs(soup: BeautifulSoup) -> dict[str, tuple[str, str]]:
             add(term.get_text(" ", strip=True), definition.get_text(" ", strip=True))
     for item in soup.select("li, p"):
         text = _clean(item.get_text(" ", strip=True))
-        if ":" in text:
+        if ":" in text and not in_review(item):
             label, value = text.split(":", 1)
             add(label, value)
     return result
@@ -767,6 +772,9 @@ def extract_commerce_product(url: str, brand: str, model: str,
         "flow rate",
         "durchfluss",
         "wasserleistung",
+        "prod acqua",
+        "produzione acqua",
+        "portata",
     )
     if flow and re.search(r"(?:l\s*/\s*(?:min|h)|liter.*(?:minute|hour|stunde)|litre.*(?:minute|hour))", flow[0], re.I):
         value = _number(flow[0])
@@ -823,7 +831,7 @@ def extract_commerce_product(url: str, brand: str, model: str,
     if dimensions:
         normalized_dimensions = re.sub(r"(?<=\d)\s*[^\w\s.,]\s*(?=\d)", " × ", dimensions[0])
         product.physical.dimensions_raw = _evidence(normalized_dimensions, dimensions[1], dimensions_source)
-    _set_weight(product.physical, _lookup(specs, "net weight", "weight", "gewicht netto", "gewicht"), source)
+    _set_weight(product.physical, _lookup(specs, "net weight", "weight", "gewicht netto", "gewicht", "peso netto", "peso", "poids"), source)
     _set_boolean(product.water_output, "remineralization", _lookup(specs, "remineralization", "remineralisierung"), source)
     if product.water_output.remineralization.value is None:
         remineralization_quote = _find_quote(
@@ -929,10 +937,10 @@ def extract_commerce_product(url: str, brand: str, model: str,
                 years, warranty[0].group(0), warranty[1], "years"
             )
 
-    voltage = _lookup(specs, "mains voltage", "voltage", "spannung")
+    voltage = _lookup(specs, "mains voltage", "voltage", "spannung", "alimentazione elettrica", "tensione", "tension")
     if voltage:
         product.electrical.voltage = _evidence(voltage[0], voltage[1], source)
-    power = _lookup(specs, "power watt", "rated power", "max power", "leistung")
+    power = _lookup(specs, "power watt", "rated power", "max power", "leistung", "massima potenza", "potenza", "puissance", "potencia")
     if power and not re.search(r"\b(?:W|Watt)\b", power[0], re.I):
         power = None
     page_power = _number(power[0]) if power else None
@@ -989,7 +997,7 @@ def extract_commerce_product(url: str, brand: str, model: str,
         "dimension", "abmess", "masse", "weight", "gewicht", "remineral",
         "hot water", "heisswasser", "cold water", "kaltwasser", "uv ", "display",
         "filter replacement", "filterstatus", "tds", "voltage", "spannung",
-        "power", "leistung", "price", "preis", "currency", "waehrung",
+        "power", "leistung", "peso", "poids", "potenza", "alimentazione elettrica", "price", "preis", "currency", "waehrung",
     )
     for label, (raw_value, evidence) in specs.items():
         if any(term in label for term in mapped_labels):

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Brand;
 use App\Models\Product;
+use App\Models\ReplacementFilter;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -15,16 +16,20 @@ use Illuminate\Support\Facades\Storage;
  */
 class LocalizeImages extends Command
 {
-    protected $signature = 'wasser:localize-images {--limit=0} {--max-width=900} {--dry-run}';
+    protected $signature = 'wasser:localize-images {--limit=0} {--max-width=900} {--only= : products, brands or filters} {--dry-run}';
 
-    protected $description = 'Store remote product/brand images locally as WebP';
+    protected $description = 'Store remote product, brand and filter images locally as WebP';
 
     public function handle(): int
     {
         $done = $failed = 0;
         $limit = (int) $this->option('limit');
+        $only = $this->option('only');
 
         foreach ([[Product::class, 'image', 'products'], [Brand::class, 'logo', 'brands']] as [$model, $field, $dir]) {
+            if ($only && $only !== $dir) {
+                continue;
+            }
             $query = $model::query()->where($field, 'like', 'http%');
             foreach ($query->get() as $record) {
                 if ($limit && $done + $failed >= $limit) {
@@ -53,9 +58,39 @@ class LocalizeImages extends Command
                 $done++;
             }
         }
+        [$filters, $lost] = $only && $only !== 'filters' ? [0, 0] : $this->filterPhotos($limit ? max(0, $limit - $done - $failed) : null);
+        $done += $filters;
+        $failed += $lost;
         $this->info("Localized: {$done}, failed: {$failed}");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Photos of replacement filters and spare parts. One filter fits many devices: every photo is loaded once.
+     *
+     * @return array{int, int} loaded, failed
+     */
+    private function filterPhotos(?int $limit): array
+    {
+        $done = $failed = 0;
+        $urls = ReplacementFilter::where('image', 'like', 'http%')->distinct()->pluck('image');
+        foreach ($limit === null ? $urls : $urls->take($limit) as $url) {
+            $this->line("filters: {$url}");
+            if ($this->option('dry-run')) {
+                continue;
+            }
+            $path = $this->store($url, 'media/filters/'.md5($url).'.webp', 480);
+            if (! $path) {
+                $failed++;
+
+                continue;
+            }
+            ReplacementFilter::where('image', $url)->toBase()->update(['image' => 'storage/'.$path, 'image_source' => $url]);
+            $done++;
+        }
+
+        return [$done, $failed];
     }
 
     /** Point imported legacy page markup (img src, og:image, JSON-LD) at the local copy. */
@@ -72,7 +107,7 @@ class LocalizeImages extends Command
         }
     }
 
-    private function store(string $url, string $path): ?string
+    private function store(string $url, string $path, ?int $max = null): ?string
     {
         try {
             $res = Http::timeout(30)->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; WasserMarketBot/1.0; +https://wasser.market)'])->get($url);
@@ -90,7 +125,7 @@ class LocalizeImages extends Command
             imagepalettetotruecolor($img);
             imagealphablending($img, true);
             imagesavealpha($img, true);
-            $max = (int) $this->option('max-width');
+            $max ??= (int) $this->option('max-width');
             if (imagesx($img) > $max) {
                 $img = imagescale($img, $max);
                 imagesavealpha($img, true);

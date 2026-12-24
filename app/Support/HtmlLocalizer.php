@@ -13,7 +13,7 @@ namespace App\Support;
 class HtmlLocalizer
 {
     /** Paths that stay language-neutral (never prefixed with /en). */
-    private const NEUTRAL = '#^/(?:assets|data|storage|api|admin|livewire|en(?:/|$)|sitemap\.xml|favicon|up$|preisalarm/)#';
+    private const NEUTRAL = '#^/(?:assets|data|storage|api|admin|brand-portal|livewire|en(?:/|$)|sitemap\.xml|favicon|up$|preisalarm/)#';
 
     private static ?array $dict = null;
 
@@ -86,6 +86,8 @@ class HtmlLocalizer
             }, $html);
         }
 
+        // English head texts for englishHead(), never shown to visitors
+        $html = preg_replace('#<meta name="wm-(?:title|description)-en" content="[^"]*">\s*#', '', $html);
         $html = self::alternates($html, $path, $locale);
         $html = preg_replace('#<html\b[^>]*>#', '<html lang="'.$locale.'">', $html, 1);
         $html = preg_match('#<body\b[^>]*data-page-lang=#', $html)
@@ -148,13 +150,19 @@ class HtmlLocalizer
     {
         $h1 = preg_match('#<h1\b[^>]*>(.*?)</h1>#s', $html, $m) ? trim(preg_replace('/\s+/', ' ', strip_tags($m[1]))) : null;
         $lead = preg_match('#<p class="lead"[^>]*>(.*?)</p>#s', $html, $m) ? trim(preg_replace('/\s+/', ' ', strip_tags($m[1]))) : null;
-        if ($h1) {
+        // texts written for the head win over the ones derived from the page
+        $given = fn (string $name) => preg_match('#<meta name="wm-'.$name.'-en" content="([^"]+)">#', $html, $m) ? html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5) : null;
+        $lead = $given('description') ?? $lead;
+        if ($full = $given('title')) {
+            $html = preg_replace_callback('#<title>.*?</title>#s', fn () => '<title>'.e($full).'</title>', $html, 1);
+            $html = preg_replace_callback('#(<meta property="og:title" content=")[^"]*(")#', fn ($m) => $m[1].e($full).$m[2], $html);
+        } elseif ($h1) {
             $title = e(html_entity_decode($h1, ENT_QUOTES | ENT_HTML5).' | WASSER.MARKET');
             $html = preg_replace('#<title>.*?</title>#s', '<title>'.$title.'</title>', $html, 1);
             $html = preg_replace('#(<meta property="og:title" content=")[^"]*(")#', '${1}'.$title.'${2}', $html);
         }
         if ($lead) {
-            $desc = e(mb_strimwidth(html_entity_decode($lead, ENT_QUOTES | ENT_HTML5), 0, 158, '…'));
+            $desc = str_replace(['\\', '$'], ['\\\\', '\\$'], e(mb_strimwidth(html_entity_decode($lead, ENT_QUOTES | ENT_HTML5), 0, 158, '…')));
             $html = preg_replace('#(<meta name="description" content=")[^"]*(")#', '${1}'.$desc.'${2}', $html);
             $html = preg_replace('#(<meta property="og:description" content=")[^"]*(")#', '${1}'.$desc.'${2}', $html);
         }

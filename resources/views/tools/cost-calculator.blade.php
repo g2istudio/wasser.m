@@ -16,7 +16,7 @@
 @push('head')
 <link rel="canonical" href="{{ $site }}/kostenrechner">
 <meta name="robots" content="index,follow">
-<script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'WebApplication', 'name' => 'Wasserfilter-Kostenrechner', 'url' => $site.'/kostenrechner', 'applicationCategory' => 'UtilitiesApplication', 'offers' => ['@type' => 'Offer', 'price' => 0, 'priceCurrency' => 'EUR']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
+<script type="application/ld+json">{!! json_encode(['@'.'context' => 'https://schema.org', '@type' => 'WebApplication', 'name' => 'Wasserfilter-Kostenrechner', 'url' => $site.'/kostenrechner', 'applicationCategory' => 'UtilitiesApplication', 'offers' => ['@type' => 'Offer', 'price' => 0, 'priceCurrency' => 'EUR']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
 @endpush
 
 @section('main')

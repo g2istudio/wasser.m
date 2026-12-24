@@ -21,7 +21,7 @@ from urllib.request import urlopen
 from sources.wasser_market_api import WasserMarketApiClient
 
 ROOT = Path(__file__).resolve().parent
-ALLOWED = {"discover", "discover-brands", "process", "process-url", "process-pending", "contacts", "vet-companies"}
+ALLOWED = {"discover", "discover-brands", "process", "process-url", "process-pending", "contacts", "vet-companies", "documents"}
 POLL_SECONDS = int(os.getenv("WASSER_WORKER_POLL", "60"))
 JOB_TIMEOUT = int(os.getenv("WASSER_WORKER_JOB_TIMEOUT", str(2 * 3600)))
 
@@ -68,6 +68,7 @@ def _refresh_catalog(client: WasserMarketApiClient) -> None:
 COMMAND_TIMEOUTS = {
     "contacts": int(os.getenv("WASSER_TIMEOUT_CONTACTS", "600")),
     "vet-companies": int(os.getenv("WASSER_TIMEOUT_VET", "900")),
+    "documents": int(os.getenv("WASSER_TIMEOUT_DOCUMENTS", "1500")),
     "discover-brands": int(os.getenv("WASSER_TIMEOUT_DISCOVER_BRANDS", "900")),
     "discover": int(os.getenv("WASSER_TIMEOUT_DISCOVER", "1500")),
     "process-pending": int(os.getenv("WASSER_TIMEOUT_PROCESS", "1500")),
@@ -123,6 +124,8 @@ def handle(client: WasserMarketApiClient, job: dict) -> None:
             stats["brands"] = first.get("brands", [])[:40]
             stats["query"] = first.get("query")
             stats["country"] = first.get("country")
+        if command[0] == "documents":
+            stats.update({key: first[key] for key in ("checked", "with_documents", "documents", "facts") if key in first})
         if command[0] == "contacts":
             stats["contacts"] = first.get("contacts", [])
             stats["pages"] = first.get("pages", [])

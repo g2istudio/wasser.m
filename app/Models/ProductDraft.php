@@ -19,9 +19,14 @@ class ProductDraft extends Model
         return $this->belongsTo(Product::class);
     }
 
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function apply(): void
     {
-        $this->product->fill($this->proposed)->save();
+        $this->product->fill($this->product->withoutBrandFields($this->proposed))->save();
         $this->update(['status' => 'applied', 'decided_at' => now()]);
     }
 

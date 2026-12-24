@@ -66,8 +66,10 @@ class CompanyDiscovery
         if ($open->contains(fn ($j) => in_array($j->command[0] ?? null, ['discover-brands', 'vet-companies'], true))) {
             return null;
         }
-        // Companies left unvetted (classifier was unreachable) are checked again first.
-        $unvetted = CompanyCandidate::where('status', 'unvetted')->where('updated_at', '<', now()->subHour())->orderBy('id')->limit(20)->pluck('domain');
+        // Companies left unvetted (classifier or homepage unreachable) are checked again once a day for a week. An hourly
+        // re-check never ended without the AI, and no new search was queued behind it.
+        $unvetted = CompanyCandidate::where('status', 'unvetted')->where('updated_at', '<', now()->subDay())
+            ->where('created_at', '>', now()->subWeek())->orderBy('id')->limit(20)->pluck('domain');
         if ($unvetted->isNotEmpty()) {
             CompanyCandidate::whereIn('domain', $unvetted)->update(['updated_at' => now()]);
             CrawlJob::create(['crawl_source_id' => null, 'status' => 'queued', 'command' => ['vet-companies', '--domains', $unvetted->implode(',')]]);
@@ -111,6 +113,11 @@ class CompanyDiscovery
         $knownNames = Brand::pluck('name')->map(fn ($n) => self::nameKey($n))->filter()
             ->merge(CompanyCandidate::whereNotIn('status', ['rejected', 'unvetted'])->pluck('name')->map(fn ($n) => self::nameKey($n))->filter())
             ->flip();
+        // the national site of a brand that is already here (ecowater.be / ecowater.it)
+        // and "ecowater-systems.it": the first word counts too, unless it is a word of the trade
+        $knownLabels = $known->keys()->map(fn ($h) => self::siteLabel($h))
+            ->flatMap(fn ($l) => [$l, explode('-', $l)[0]])
+            ->filter(fn ($l) => strlen($l) >= 6 && ! preg_match('/^(wasser\w*|water|filter|osmose\w*|osmosis|umkehrosmose\w*|aquatec|trinkwasser|adoucisseur\w*|depura\w*|tratamiento\w*|filtration)$/', $l))->flip();
         $minConfidence = config('wasser.discovery.min_confidence');
         $new = 0;
         foreach ($hits as $hit) {
@@ -132,6 +139,7 @@ class CompanyDiscovery
                 && (float) ($vet['confidence'] ?? 0) >= $minConfidence;
             $status = match (true) {
                 ! empty($hit['known']) || $known->has($domain) => 'existing',
+                $isBrand && $knownLabels->has(self::siteLabel($domain)) => 'existing',
                 $isBrand && ($nk = self::nameKey((string) ($vet['brand_name'] ?? ''))) && $knownNames->has($nk) => 'existing',
                 ! self::european($domain, (string) ($vet['country'] ?? '')) => 'rejected',
                 ! $vet || ($vet['kind'] ?? 'unknown') === 'unknown' => 'unvetted',
@@ -166,6 +174,17 @@ class CompanyDiscovery
         }
 
         return $new;
+    }
+
+    /** "ecowater" for www.ecowater.be and fr.ecowater.com. */
+    private static function siteLabel(string $host): string
+    {
+        $labels = explode('.', preg_replace('/^www\./', '', mb_strtolower($host)));
+        while (count($labels) > 2 && (strlen($labels[0]) === 2 || in_array($labels[0], ['shop', 'store'], true))) {
+            array_shift($labels);
+        }
+
+        return $labels[0];
     }
 
     /** Move a crawling batch forward: fill it, follow progress, mark it ready. */
@@ -217,7 +236,8 @@ class CompanyDiscovery
         return DB::transaction(function () use ($batch, $candidate) {
             $slug = Str::slug($candidate->name) ?: Str::slug($candidate->domain);
             $brand = Brand::where('slug', $slug)->orWhereRaw('LOWER(name) = ?', [mb_strtolower($candidate->name)])->first();
-            if ($brand && $brand->discovery_status === null && $brand->products()->published()->exists()) {
+            if ($brand && $brand->discovery_status === null
+                && ($brand->products()->published()->exists() || $brand->members()->approved()->exists())) {
                 $candidate->update(['status' => 'existing', 'brand_id' => $brand->id, 'reason' => 'Brand already on the site']);
 
                 return false;
@@ -315,7 +335,10 @@ class CompanyDiscovery
         if (! $company->brand_id) {
             return;
         }
-        $products = Product::where('brand_id', $company->brand_id)->pluck('id');
+        // only real systems count: a company with nothing but parts or installation reports must not fill a batch place
+        $gate = app(PublishGate::class);
+        $products = Product::where('brand_id', $company->brand_id)->get()
+            ->filter(fn (Product $p) => $p->status === Product::STATUS_PUBLISHED || $gate->passes($p))->pluck('id');
         $company->update([
             'products_count' => $products->count(),
             'filters_count' => \App\Models\ReplacementFilter::whereIn('product_id', $products)->count(),
@@ -451,8 +474,19 @@ class CompanyDiscovery
     {
         $n = 0;
         if ($company->brand_id) {
-            $n = Product::where('brand_id', $company->brand_id)->where('status', Product::STATUS_REVIEW)
-                ->update(['status' => Product::STATUS_PUBLISHED]);
+            // only cards that pass the gate go live; parts, section pages, duplicates … stay in review
+            $gate = app(PublishGate::class);
+            foreach (Product::where('brand_id', $company->brand_id)->where('status', Product::STATUS_REVIEW)->orderBy('id')->get() as $product) {
+                if ($gate->passes($product)) {
+                    $product->update(['status' => Product::STATUS_PUBLISHED]);  // one by one: a twin published just now is seen
+                    $n++;
+                }
+            }
+            if ($n === 0 && ! Product::where('brand_id', $company->brand_id)->published()->exists()) {
+                $company->update(['reason' => 'nothing to publish: every card is held by the publish gate']);
+
+                return 0; // the brand stays hidden
+            }
             Brand::whereKey($company->brand_id)->update(['discovery_status' => null]);
         }
         $company->update(['status' => 'approved']);

@@ -76,7 +76,8 @@ class ImportLegacy extends Command
 
         $known = ['slug', 'name', 'country', 'founded', 'website', 'group', 'description_de', 'description_en', 'rating', 'logo'];
         foreach ($brands as $b) {
-            $brand = Brand::updateOrCreate(['slug' => $b['slug']], [
+            $edited = Brand::where('slug', $b['slug'])->whereNotNull('portal_edited_at')->first();
+            $brand = $edited ?? Brand::updateOrCreate(['slug' => $b['slug']], [
                 'name' => $b['name'],
                 'country' => $b['country'] ?? null,
                 'founded' => is_numeric($b['founded'] ?? null) ? (int) $b['founded'] : null,
@@ -111,6 +112,9 @@ class ImportLegacy extends Command
                 ?? $this->brandIndex[Str::slug($p['brand'] ?? '')] ?? null;
 
             $current = Product::where('slug', $p['slug'])->first();
+            if ($current && ($current->brand_fields || $current->status === Product::STATUS_WITHDRAWN)) {
+                continue; // maintained in the brand portal
+            }
             Product::updateOrCreate(['slug' => $p['slug']], [
                 'legacy_id' => $p['id'] ?? null,
                 'brand_id' => $brandId,
@@ -120,8 +124,9 @@ class ImportLegacy extends Command
                 'summary' => $p['summary'] ?? null,
                 'price' => is_numeric($p['price'] ?? null) ? $p['price'] : null,
                 'currency' => $p['currency'] ?? 'EUR',
-                'rating' => is_numeric($p['rating'] ?? null) ? $p['rating'] : null,
-                'reviews_count' => (int) ($p['reviews'] ?? 0),
+                // the static site showed sample ratings: only reviews from the site itself count
+                'rating' => $current?->rating,
+                'reviews_count' => $current?->reviews_count ?? 0,
                 // Keep images already moved to our own storage (wasser:localize-images).
                 'image' => str_starts_with((string) $current?->image, 'storage/') ? $current->image : ($p['image'] ?? null),
                 'featured' => (bool) ($p['featured'] ?? false),

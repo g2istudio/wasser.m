@@ -5,7 +5,22 @@ return [
     'site_url' => rtrim(env('WASSER_SITE_URL', 'https://wasser.market'), '/'),
     'gtag_id' => env('WASSER_GTAG_ID', 'G-XYC4SQT8L5'),
     // Bump to bust browser caches of /assets/*.css and *.js.
-    'asset_version' => env('WASSER_ASSET_VERSION', '20261222-laravel6'),
+    'asset_version' => env('WASSER_ASSET_VERSION', '20261224-forms1'),
+
+    // Provider named in Impressum and Datenschutz. The repository is public: address, owner and register data that are not
+    // published elsewhere are set in the environment only; empty values are left out on the pages.
+    'company' => [
+        'name' => env('WASSER_COMPANY_NAME', 'Yoodo Marketplace Inc.'),
+        'owner' => env('WASSER_COMPANY_OWNER'),
+        'street' => env('WASSER_COMPANY_STREET'),
+        'city' => env('WASSER_COMPANY_CITY', 'Bacolor, Pampanga'),
+        'country_de' => env('WASSER_COMPANY_COUNTRY_DE', 'Philippinen'),
+        'country_en' => env('WASSER_COMPANY_COUNTRY_EN', 'Philippines'),
+        'email' => env('WASSER_COMPANY_EMAIL', 'support@yoodo.ph'),
+        'phone' => env('WASSER_COMPANY_PHONE'),
+        'register' => env('WASSER_COMPANY_REGISTER'),
+        'eu_representative' => env('WASSER_COMPANY_EU_REPRESENTATIVE'),  // Art. 27 GDPR
+    ],
 
     // Receives installer requests and new installer registrations.
     'admin_email' => env('WASSER_ADMIN_EMAIL'),
@@ -22,6 +37,26 @@ return [
     ],
 
     // HMAC credentials for the Python import agent (POST /api/imports/products).
+    // reading of manufacturers' PDFs (wasser:documents); switched on after a dry run on real pages
+    'documents_enabled' => (bool) env('WASSER_DOCUMENTS_ENABLED', false),
+
+    // Products from other shops on /compare (App\Services\LinkCompare). The web container needs only `enabled`;
+    // the key belongs to the `link-reader` container alone (.env.links).
+    'links' => [
+        'enabled' => (bool) env('WASSER_LINKS_ENABLED', false),
+        'api_key' => env('WASSER_LINKS_ANTHROPIC_KEY'),
+        'model' => env('WASSER_LINKS_MODEL', 'claude-haiku-5-5'),
+        'effort' => env('WASSER_LINKS_EFFORT', 'low'),
+        'cache_days' => 7,
+        // paid checks: per visitor and for the whole site
+        'per_hour' => (int) env('WASSER_LINKS_PER_HOUR', 5),
+        'per_day' => (int) env('WASSER_LINKS_PER_DAY', 15),
+        'site_per_day' => (int) env('WASSER_LINKS_SITE_PER_DAY', 200),
+        // new products that go live before the admin confirmed them
+        'publish_per_day' => (int) env('WASSER_LINKS_PUBLISH_PER_DAY', 20),
+        'publish_per_host' => (int) env('WASSER_LINKS_PUBLISH_PER_HOST', 8),
+    ],
+
     'import_api' => [
         'key' => env('WASSER_IMPORT_API_KEY'),
         'secret' => env('WASSER_IMPORT_API_SECRET'),

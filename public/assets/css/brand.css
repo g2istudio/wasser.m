@@ -383,12 +383,18 @@ body.wm-v2 .brand-hero-details .btn{width:100%;margin-top:auto}
 }
 
 /* Official white wordmarks need a dark field on the light directory cards. */
-.brand-logo-wrap img[src*="sprudelux."],
 .brand-logo-wrap img[src$="blanco.svg"],
-body.wm-v2 .brand-hero-logo img[src*="sprudelux."],
 body.wm-v2 .brand-hero-logo img[src$="blanco.svg"]{
   box-sizing:border-box;
   border-radius:12px;
   background:#143d57;
   padding:18px;
 }
+
+/* Uniform logo files (720x300, transparent): same visual size on every card */
+.brand-logo-wrap,
+body.wm-v2 .brand-hero-logo{background:#fff}
+body.wm-v2 .brand-hero-logo{padding:10px}
+.brand-logo-wrap img[src*="/brands/logos/"]{display:block;width:100%;max-width:264px;height:auto;max-height:none}
+body.wm-v2 .brand-hero-logo img[src*="/brands/logos/"]{max-width:240px;max-height:none;height:auto}
+.brand-logo-text{font-size:26px;font-weight:700;line-height:1.2;text-align:center;color:#143d57;overflow-wrap:anywhere}

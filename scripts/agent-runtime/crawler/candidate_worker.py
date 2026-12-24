@@ -89,6 +89,13 @@ SYSTEM_TITLE_WORDS = re.compile(r"(?i)trinkwasserfilter|wasserfilter|osmose|filt
                                 r"waterfilter|depuratore|addolcitore|osmosi|ósmosis|osmosis")
 
 
+# the same vocabulary as app/Services/PublishGate.php
+PART_FIRST = re.compile(r"\W*(?:electrovannes?|réservoirs?|corps|capots?|crépines?|plaques?|porte-?\s?filtres?|bagues?|filter ?(?:sediment|block)|"
+                        r"filtres?\W+(?:CTO|GAC|PP|TC|T33|UDF)|pompes?|connecteurs?|cartes?|vannes?|adapt[ae]teurs?|moteurs?|pistons?|recharges?|testeurs?|électrovannes?|clapets?|clips?|porta ?filtr[oi]|tubing|préfiltres?|flotteurs?|sacs?|clés?|écrans?|ecrans?|débitmètres?|transformateurs?|injecteurs?|by-?pass|renouvellement|charbon|tuyaux?|erneuerung|erneuerungsset|pumpe|platine|netzteil|schlauchanschluss|schlauchanschluss-set|pompa|valvola|elettrovalvola|scheda|bomba|válvula|electroválvula|pump|valve|bypass|mitigeurs?|rubinett[oi]|grifos?|faucets?|accessoires?|zubehör|accessori|accesorios|accessories|connettore)(?!\w)", re.I)
+REFILL_KIT = re.compile(r"\W*(?:kits?|set|sets|jeu|lot|pack)\W+(?:\w+\W+){0,2}?(?:filtres|filtern|filters|filtri|filtros|cartouches?|cartucce|"
+                        r"cartuchos|kartuschen|membranes?|joints|raccords|raccordement|rallonge|mécanique|condensateur|entretien|maintenance|wartung|remplacement|rechange|ricambio|recambio)(?!\w)", re.I)
+
+
 def _looks_like_accessory(snapshot) -> bool:
     text = f"{snapshot.title} {snapshot.url}".casefold().replace("-", " ")
     segments = [part for part in re.split(r"[/]", re.sub(r"https?://[^/]+", "", snapshot.url).casefold()) if part]
@@ -132,6 +139,9 @@ def _looks_like_accessory(snapshot) -> bool:
     if re.match(r"\s*(robinet|mitigeur|membraan|membrane|membrana|voorfilter|nafilter|zout|entrada|by-?pass|cabinet|portafiltro|porta filtro|porte-?filtre|wash ?ball|vaso|bombola|cartuccia|"
                 r"cartouche|valvola|vanne|tête de vanne|testata|resina|résine|resin|sale|sel|salt|tablet|pastiglie)\b",
                 title_now) and not SYSTEM_TITLE_WORDS.search(title_now.split(" ", 1)[-1] if " " in title_now else ""):
+        return True
+    # a part named first and what it is for ("Pompe pour osmoseur", "Carte électronique", "Erneuerungsset"), refill kits
+    if PART_FIRST.match(title_now) or REFILL_KIT.match(title_now):
         return True
     # a tap on its own is an accessory; "Umkehrosmose mit 3-Wege-Armatur" is a system
     if re.search(r"(wasserhahn|armatur|mischbatterie|faucet)", raw_title) and not SYSTEM_TITLE_WORDS.search(raw_title) \
@@ -193,12 +203,21 @@ def _looks_like_article(snapshot) -> bool:
     types = _jsonld_types(snapshot)
     if types & {"article", "blogposting", "newsarticle", "faqpage", "techarticle"} and "product" not in types:
         return True
+    # WordPress marks a blog post in the body class (acqualife: 234 posts about water, recipes and cities, some with
+    # the data sheet of a device that has its own page)
+    datasheet = any('"_source": "datasheet"' in raw for raw in snapshot.json_ld or [])
+    if ("product" not in types or datasheet) and re.search(r"<body\b[^>]*\bclass=[\"'][^\"']*\bsingle-post\b", snapshot.raw_content or "", re.I):
+        # topaqua.at writes its devices as posts directly below the domain: "TopAqua Diamond Trinkwasserfilter"
+        head = re.split(r"\s+[|–—-](?:\s+|$)", (snapshot.title or "").strip(), maxsplit=1)[0]
+        path = re.sub(r"https?://[^/]+", "", snapshot.url).strip("/")
+        return "/" in path or len(head.split()) > 4 or not DEVICE_WORD.search(head)
     # og:type=article alone is not enough: WordPress/Yoast sets it on ordinary product pages too.
     return bool(ARTICLE_PATH.search(re.sub(r"https?://[^/]+", "", snapshot.url))) and "product" not in types
 
 
 SERVICE_PAGE_SEGMENTS = {
     "assistenza", "azienda", "chi-siamo", "chisiamo", "contatti", "contatto", "carrello", "categorie", "categoria",
+    "grazie", "thank-you", "recensioni", "recensione", "opinioni", "offerta", "opportunita", "omaggio", "video",
     "newsletter", "newsletter-modulo", "installazioni", "condizioni", "spedizioni", "privacy", "index",
     "qui-sommes-nous", "contactez-nous", "over-ons", "klantenservice", "panier", "carrito", "contacto",
     "frequently", "work", "join", "technical-service", "trolley", "cart", "faq", "faqs",
@@ -330,7 +349,26 @@ def _model_code(snapshot) -> str | None:
     return None
 
 
+DEVICE_WORD = re.compile(r"(?i)filter|osmos|softener|enthärt|entkalk|adoucisseur|purificateur|filtre|waterontharder|"
+                         r"depuratore\b|addolcitore\b|erogatore\b|purificatore\b|descalcificador\b|purificador\b|dispenser|wasserspender")
+# pages every company has; checked on 270 pages of live devices, whose headlines contain none of these
+COMPANY_PAGE = re.compile(
+    r"(?i)\b(thank[ -]you|danke|merci|gracias|grazie|benvenut\w*|referen[zc]\w*|recension\w*|certificazion\w*|certificati|"
+    r"diritto|recesso|garanzia|termini|condizioni|lavora|karriere|stellenangebot\w*|carriere|consiglia\w*|presentaci|famiglia|"
+    r"progetto|notizie|recall|sms|calendario|eventi|fiere|offert[ae]|omaggio|opportunit[àa]|sessione|esito|buono|nel mondo|"
+    r"made in|domande|glossario|informazioni|vantaggi|consigli|ricett[ae]|cos[’']?è|cosa|perch[éè]|importanza|sicurezza|"
+    r"filiale|distributore dei|distributore di|contattaci|supervalutazione|gioco|giochi|missione|azienda|manutenzione|test acqua|"
+    r"potabile di|bere acqua|assumere|conosciamo|controllo|video|gocciolina|scuole)\b")
+
+
 def _official_page_system(snapshot) -> bool:
+    """A page without Product data that still describes one system. The wording ("osmosi inversa") is on every page of
+    a water company, so pages about the company, its offers and its advice are told apart by their headline and address."""
+    title = (snapshot.title or "").strip()
+    head = re.split(r"(?:^|\s+)[|–—-]\s+", title, maxsplit=1)[0]
+    slug = re.sub(r"https?://[^/]+", "", snapshot.url).split("?")[0].rstrip("/").rsplit("/", 1)[-1].replace("-", " ")
+    if title and not head or COMPANY_PAGE.search(head) or COMPANY_PAGE.search(slug):
+        return False
     text = f"{snapshot.title}\n{snapshot.visible_text[:12000]}".casefold()
     return any(term in text for term in OFFICIAL_PRODUCT_TERMS)
 
@@ -364,7 +402,7 @@ def _model_from_official_title(snapshot, brand: str | None, property_model: str 
         before_dash = re.sub(r"(?i)^((kit|pack|set|lot|bundle|combo|promo)\s+)+", "", before_dash).strip() or before_dash
         first = re.match(r"([A-Za-z0-9][A-Za-z0-9.+'’-]*[A-Za-z0-9]|[A-Za-z0-9])", before_dash)
         if first and first.group(1).casefold() not in {
-            "reverse", "umkehrosmose", "umkehrosmoseanlage", "osmoseanlage", "wasserfilter"
+            "reverse", "umkehrosmose", "umkehrosmoseanlage", "osmoseanlage", "wasserfilter", "erogatore", "purificatore", "impianto"
         }:
             return first.group(1)
         return property_model
@@ -399,6 +437,8 @@ GENERIC_MODEL_WORDS = {
     "wasseraufbereitung", "patronenentsalzung", "entsalzung", "schweiz", "österreich", "industrie", "pharma",
     "dienstleistung", "dienstleistungen", "service", "lösungen", "loesungen", "solutions",
     "adoucisseur", "adoucisseurs", "osmoseur", "purificateur", "eau", "d", "de", "du", "l", "la", "le",
+    "erogatore", "erogatori", "purificatore", "purificatori", "frigogasatore", "refrigeratore", "impianto", "impianti",
+    "domestico", "uso", "casa",
     "depuratore", "depuratori", "addolcitore", "addolcitori", "acqua", "filtro", "filtri", "osmosi", "inversa",
     "membrane", "membrana", "rechange", "ricambio", "waterfilter", "waterontharder",
     "filtre", "filtres", "fontaine", "fontaines", "carafe", "carafes", "purificateurs", "système", "systeme", "robinet",

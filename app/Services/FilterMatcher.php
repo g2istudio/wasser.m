@@ -41,7 +41,10 @@ class FilterMatcher
         $brand = $offer->brand;
         $linked = 0;
         $pending = [];
-        foreach (Product::where('brand_id', $offer->brand_id)->get(['id', 'name', 'brand_name', 'status']) as $product) {
+        foreach (Product::where('brand_id', $offer->brand_id)->get(['id', 'name', 'brand_name', 'status', 'brand_fields']) as $product) {
+            if (in_array('filters', $product->brand_fields ?? [], true)) {
+                continue; // the brand keeps its own filter list
+            }
             $model = trim(preg_replace('/^'.preg_quote((string) ($brand?->name ?? $product->brand_name), '/').'\s*/iu', '', (string) $product->name));
             $needle = self::norm($model);
             $strong = strlen($needle) >= 5 || (strlen($needle) >= 3 && preg_match('/\d/', $needle) && preg_match('/[a-z]/', $needle));
@@ -79,6 +82,9 @@ class FilterMatcher
     {
         $ids = (array) ($offer->pending_product_ids ?? []);
         foreach ($ids as $id) {
+            if (in_array('filters', Product::find($id)?->brand_fields ?? [], true)) {
+                continue;
+            }
             $this->link($offer, (int) $id);
         }
         $offer->update(['pending_product_ids' => null, 'matched_products' => $offer->matched_products + count($ids)]);

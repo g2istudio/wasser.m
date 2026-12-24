@@ -35,3 +35,4 @@ __pycache__/
 /database/*.sqlite
 .env.docker
 .env.agent
+.env.links

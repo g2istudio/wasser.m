@@ -6,7 +6,7 @@
     $imgAbs = $img && ! str_starts_with($img, 'http') ? $site.$img : ($img && str_starts_with($img, url('/')) ? $site.parse_url($img, PHP_URL_PATH) : $img);
     $category = $product->category?->name_de ?? $product->category_label;
     $summary = $product->summary ?: trim($name.' ist ein System aus der Kategorie '.$category.'.');
-    $price = $product->price ? number_format($product->price, 0, ',', '.').' '.($product->currency === 'EUR' ? '€' : $product->currency) : 'Preis auf Anfrage';
+    $price = $product->price ? $product->money($product->price) : 'Preis auf Anfrage';
     $ld = array_filter([
         '@context' => 'https://schema.org',
         '@type' => 'Product',
@@ -24,7 +24,8 @@
         ['@type' => 'ListItem', 'position' => 2, 'name' => 'Produkte', 'item' => $site.'/products'],
         ['@type' => 'ListItem', 'position' => 3, 'name' => $name, 'item' => $canonical],
     ]];
-    $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    $linkHost = $product->extra['link_import']['host'] ?? null;  // read from a shop page (/compare)
+    $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG;
 @endphp
 @extends('layouts.site', [
     'title' => $name.' – Daten & technische Angaben',
@@ -32,8 +33,9 @@
 ])
 
 @push('head')
+<meta name="wm-description-en" content="{{ \App\Support\EnglishText::product($product) }}">
 <link rel="canonical" href="{{ $canonical }}">
-<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="robots" content="{{ $product->needs_check ? 'noindex,nofollow' : 'index,follow,max-image-preview:large,max-snippet:-1' }}">
 <meta property="og:title" content="{{ $name }}">
 <meta property="og:description" content="{{ \Illuminate\Support\Str::limit($summary, 200) }}">
 <meta property="og:type" content="product">
@@ -42,7 +44,9 @@
 <meta property="og:image" content="{{ $imgAbs }}">
 <meta name="twitter:image" content="{{ $imgAbs }}">
 @endif
+@if (! $product->needs_check)
 <script type="application/ld+json">{!! json_encode($ld, $json) !!}</script>
+@endif
 <script type="application/ld+json">{!! json_encode($crumbs, $json) !!}</script>
 @endpush
 
@@ -53,30 +57,41 @@
 <section class="device-layout">
 <div class="device-photo">@if ($img)<img alt="{{ $name }}" src="{{ $img }}" loading="eager">@endif</div>
 <div class="device-info">
+@if ($product->brand && ($logo = \App\Support\BrandLogo::url($product->brand)))
+{!! \App\Support\BrandLogo::productLink($product->brand, $logo) !!}
+@endif
 @if ($category)<span class="badge">{{ $category }}</span>@endif
 <h1>{{ $name }}</h1>
 <p class="lead">{{ $summary }}</p>
 <div class="price">{{ $price }}</div>
-@if ($product->source_url)
-<p><a class="btn primary" href="{{ $product->source_url }}" target="_blank" rel="nofollow noopener">Offizielle Produktseite ↗</a></p>
+@if ($product->needs_check)
+<p class="unverified-note"><b data-de="Noch nicht geprüft." data-en="Not verified yet.">Noch nicht geprüft.</b> <span data-de="Die Angaben wurden automatisch von der Seite {{ $linkHost }} übernommen." data-en="The data was taken automatically from the page {{ $linkHost }}.">Die Angaben wurden automatisch von der Seite {{ $linkHost }} übernommen.</span></p>
+@elseif (preg_match("#^https?://#", (string) $product->source_url))
+<p><a class="btn primary" href="{{ $product->source_url }}" target="_blank" rel="nofollow noopener">@if ($linkHost)<span data-de="Zur Produktseite" data-en="Go to the product page">Zur Produktseite</span>@else{{ 'Offizielle Produktseite' }}@endif ↗</a></p>
 @endif
 </div>
 </section>
 <div class="content-grid">
 <section class="panel">
-@if (! empty($product->specs))
+@if ($specs = \App\Support\SpecLabels::visible($product->specs))
 <h2>Technische Daten</h2>
 <table class="spec-table">
-@foreach ($product->specs as $key => $value)
-@continue(is_array($value) || $value === null || $value === '')
-<tr><td>{{ \App\Support\SpecLabels::label($key) }}</td><td>{{ is_bool($value) ? ($value ? 'Ja' : 'Nein') : $value }}</td></tr>
+@foreach ($specs as $key => $value)
+@php($text = \App\Support\SpecLabels::value($value))
+@php($label = \App\Support\SpecLabels::labelFor((string) $key, $value))
+@php($en = \App\Support\SpecLabels::english($key))
+<tr><td @if ($en) data-de="{{ $label }}" data-en="{{ $en }}"@endif>{{ $label }}</td><td @if (is_string($value) && $text !== trim($value)) data-de="{{ $text }}" data-en="{{ $value }}"@endif>{{ $text }}</td></tr>
 @endforeach
 </table>
 @endif
 <h2>Beschreibung</h2>
 <p>{{ $summary }}</p>
 <h2>Datenhinweis</h2>
+@if ($linkHost)
+<p><span data-de="Technische Angaben stammen von der Produktseite auf {{ $linkHost }}. Varianten und Verfügbarkeit können sich ändern." data-en="Technical data comes from the product page on {{ $linkHost }}. Variants and availability may change.">Technische Angaben stammen von der Produktseite auf {{ $linkHost }}. Varianten und Verfügbarkeit können sich ändern.</span></p>
+@else
 <p>Technische Angaben stammen von der verlinkten offiziellen Herstellerquelle. Varianten und Verfügbarkeit können sich ändern.</p>
+@endif
 </section>
 <aside>
 <div class="panel">
@@ -89,6 +104,7 @@
 </div>
 </aside>
 </div>
+{!! $knowledgeLinks ?? '' !!}
 </div>
 @include('products.extras')
 </main>

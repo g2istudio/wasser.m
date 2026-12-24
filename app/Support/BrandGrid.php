@@ -50,6 +50,16 @@ class BrandGrid
      */
     public static function syncBrandPage(string $html, Brand $brand): string
     {
+        $html = BrandLogo::brandPage($html, $brand);
+        // cards of products hidden since the migration, and the model count of the profile box
+        $hidden = $brand->products()->where('status', '!=', \App\Models\Product::STATUS_PUBLISHED)->get(['slug', 'legacy_id'])
+            ->flatMap(fn ($p) => [$p->slug, $p->legacy_id])->filter()->flip();
+        $html = preg_replace_callback('#<div class="product-card" data-product-id="([^"]+)">.*?</button></div></div>#s',
+            fn ($m) => isset($hidden[$m[1]]) ? '' : $m[0], $html);
+        $html = preg_replace('#(<dt[^>]*>Modelle</dt><dd>)\d+(</dd>)#', '${1}'.$brand->products()->published()->count().'${2}', $html);
+        $claim = '<div class="container"><p class="meta"><a href="/brand-portal/register?brand='.e($brand->slug).'" rel="nofollow" data-de="Sie vertreten diese Marke? Profil und Produkte selbst pflegen" data-en="Do you represent this brand? Manage its profile and products">Sie vertreten diese Marke? Profil und Produkte selbst pflegen</a></p></div>';
+        $end = strripos($html, '</main>');
+        $html = $end === false ? $html.$claim : substr($html, 0, $end).$claim.substr($html, $end);
         $missing = $brand->products()->published()->with('category')->orderBy('name')->get()
             ->reject(fn ($p) => preg_match('#href="(?:https://wasser\.market)?(?:\.\./)*/?(?:en/)?products/'.preg_quote($p->slug, '#').'"#', $html));
         if ($missing->isEmpty()) {
@@ -64,13 +74,15 @@ class BrandGrid
 
     public static function sync(string $html): string
     {
-        $html = self::translateMeta($html);
+        $html = BrandLogo::cards(self::translateMeta($html));
+        // stored cards of brands without a published product (BLANCO after its only card was hidden)
+        // and of brands that maintain their profile themselves (added again below from the database)
+        $empty = Brand::whereDoesntHave('products', fn ($q) => $q->published())->orWhereNotNull('portal_edited_at')->pluck('slug')->flip();
+        $html = preg_replace_callback('#<a class="brand-directory-card" href="/brands/([^"]+)".*?</a>#s',
+            fn ($m) => isset($empty[$m[1]]) ? '' : $m[0], $html);
         $brands = Brand::public()->withCount(['products' => fn ($q) => $q->published()])->orderBy('name')->get()
             ->filter(fn (Brand $b) => $b->products_count > 0)
             ->reject(fn (Brand $b) => str_contains($html, 'href="/brands/'.$b->slug.'"'));
-        if ($brands->isEmpty()) {
-            return $html;
-        }
         $cards = $brands->map(function (Brand $b) {
             $code = strtoupper((string) $b->country);
             [$en, $de] = self::COUNTRIES[$code] ?? [mb_strtolower((string) $b->country), (string) $b->country];
@@ -79,7 +91,7 @@ class BrandGrid
             $metaEn = trim(ucwords($en).' · '.$b->products_count.' '.($one ? 'model' : 'models'), ' ·');
 
             return '<a class="brand-directory-card" href="/brands/'.e($b->slug).'" data-brand-name="'.e(mb_strtolower($b->name)).'" data-brand-country="'.e($en).'">'
-                .'<div class="brand-logo-wrap"><span class="brand-logo-text">'.e($b->name).'</span></div>'
+                .'<div class="brand-logo-wrap">'.BrandLogo::html($b).'</div>'
                 .'<div class="brand-card-body"><span class="badge" data-de="Wasseraufbereitung" data-en="Water treatment">Wasseraufbereitung</span>'
                 .'<h3>'.e($b->name).'</h3><p class="brand-meta" data-de="'.e($metaDe).'" data-en="'.e($metaEn).'">'.e($metaDe).'</p>'
                 .'<span class="brand-link" data-de="Marke ansehen →" data-en="View brand →">Marke ansehen →</span></div></a>';

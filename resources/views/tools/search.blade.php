@@ -11,6 +11,7 @@
 ])
 
 @push('head')
+<meta name="wm-description-en" content="Filter water filters and reverse osmosis systems by category, brand, price, remineralisation, tankless design, hot water and certificates.">
 <link rel="canonical" href="{{ $site }}/suche">
 <meta name="robots" content="{{ $filtered ? 'noindex,follow' : 'index,follow' }}">
 @endpush

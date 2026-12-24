@@ -36,7 +36,10 @@ class SiteTest extends TestCase
         $this->get('/products.html')->assertRedirect('/products')->assertStatus(301);
         $this->get('/index.html')->assertRedirect('/')->assertStatus(301);
         $this->get('/reviews')->assertRedirect('/community')->assertStatus(301);
-        $this->get('/does-not-exist')->assertRedirect('/')->assertStatus(301);
+        $this->get('/hydrogen-bottles')->assertRedirect('/kategorien/wasserstoffflaschen')->assertStatus(301);
+        $this->get('/community/reviews/blackwater-pearl-beispiel-a')->assertRedirect('/community')->assertStatus(301);
+        $this->get('/does-not-exist')->assertNotFound()->assertSee('Diese Seite gibt es nicht')->assertSee('noindex', false);
+        $this->get('/en/does-not-exist')->assertNotFound()->assertSee('This page does not exist');
     }
 
     public function test_feeds_and_sitemap(): void
@@ -57,6 +60,71 @@ class SiteTest extends TestCase
         $this->actingAs($admin)->get('/products/test-brand-x1')->assertOk()
             ->assertSee('Vorschau für Admins')->assertSee('Test Brand X1')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->actingAs(\App\Models\User::factory()->create(['is_admin' => false]))->get('/products/test-brand-x1')->assertStatus(302);
+    }
+
+    public function test_agent_specs_are_shown_in_german_without_empty_rows(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Speclabel', 'slug' => 'speclabel']);
+        Product::create(['brand_id' => $brand->id, 'brand_name' => 'Speclabel', 'name' => 'Speclabel One', 'slug' => 'speclabel-one',
+            'status' => 'published', 'specs' => ['technology' => 'Ion Exchange Water Softening', 'maximum_inlet_pressure' => '6 bar',
+                'dimensions_raw' => '-', 'Kaltwasser' => '—', 'Datenhinweis' => 'Interne Notiz', 'frequency_hz' => '50-60 Hz Hz', 'tankless' => true]]);
+        $this->get('/products/speclabel-one')->assertOk()
+            ->assertSee('Ionenaustausch (Enthärtung)')->assertSee('Max. Eingangsdruck')->assertSee('50-60 Hz')->assertDontSee('Hz Hz</td>', false)
+            ->assertDontSee('>Abmessungen</td>', false)->assertDontSee('>Kaltwasser</td>', false)->assertDontSee('Interne Notiz');
+        $this->get('/en/products/speclabel-one')->assertOk()->assertSee('Maximum inlet pressure')->assertSee('>Ion Exchange Water Softening</td>', false);
+    }
+
+    public function test_cards_list_what_the_manufacturer_has_to_be_asked_for(): void
+    {
+        \App\Support\Taxonomy::ensureCategories();
+        $id = fn (string $slug) => \App\Models\Category::where('slug', $slug)->value('id');
+        $p = Product::create(['slug' => 'ask-soft', 'brand_name' => 'Ask', 'name' => 'Soft 10', 'status' => 'published', 'category_id' => $id('water-softeners'),
+            'specs' => ['Gewicht' => '12 kg', 'maximum_inlet_pressure' => '6 bar', 'dimensions_raw' => '-', 'installation_type' => 'Hauseingang']]);
+        $missing = $p->fresh()->missing_fields;
+        foreach (['resin', 'capacity', 'dimensions', 'warranty', 'price', 'photo'] as $field) {
+            $this->assertContains($field, $missing);
+        }
+        foreach (['weight', 'pressure', 'installation', 'drain_ratio', 'noise', 'lab', 'filters'] as $field) {
+            $this->assertNotContains($field, $missing);
+        }
+        // new data shortens the list by itself, and the price history still sees the change
+        $p->update(['price' => 900, 'specs' => $p->specs + ['Harzmenge' => '10 l', 'Garantie' => '2 Jahre']]);
+        $this->assertSame([], array_intersect(['resin', 'warranty', 'price'], $p->fresh()->missing_fields));
+        $this->assertSame(1, $p->priceHistory()->count());
+        $this->artisan('wasser:missing-data ask-soft --na=documents --report')->assertSuccessful();
+        $this->assertNotContains('documents', $p->fresh()->missing_fields);
+        $this->assertNull($p->fresh()->sources_checked_at);
+        $this->artisan('wasser:missing-data ask-soft --na=nonsense')->assertFailed();
+        // the list is for the editors, not for visitors
+        $this->get('/products/ask-soft')->assertOk()->assertDontSee('Beim Hersteller anfragen');
+        $admin = \App\Models\User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->get('/admin/products')->assertOk()->assertSee('Beim Hersteller anfragen');
+        $this->actingAs($admin)->get("/admin/products/{$p->id}/edit")->assertOk()->assertSee('Harz', false)->assertSee('Trifft auf dieses Gerät nicht zu');
+    }
+
+    public function test_migrated_page_gives_way_to_newer_data(): void
+    {
+        $p = Product::create(['slug' => 'old-osmo', 'brand_name' => 'Old', 'name' => 'Osmo', 'status' => 'published', 'summary' => 'Alter Text.', 'source_url' => 'products/old-osmo',
+            'specs' => ['Durchfluss' => '2 l/min', 'technology' => 'Reverse Osmosis', 'Gewicht' => '—'],
+            'extra' => ['compare_card' => ['id' => 'old-osmo', 'brand' => 'Old', 'name' => 'Osmo', 'cat' => 'Countertop', 'membrane' => 'RO 800 GPD', 'dimensions' => 'Not published', 'flow' => 'bis 99 %', 'warranty' => '3 Jahre']]]);
+        $p->page()->create(['path' => 'products/old-osmo', 'type' => 'product', 'title' => 'Old Osmo', 'in_sitemap' => true,
+            'main_html' => '<main><p>Fester alter Aufbau. Alter Text.</p><table><tr><td>2 l/min</td><td>Reverse Osmosis</td></tr></table>'
+                .'<section class="product-seo-guide" aria-labelledby="g"><h2>Einsatz und Auswahl</h2></section></main>']);
+        $this->get('/products/old-osmo')->assertOk()->assertSee('Fester alter Aufbau');
+
+        $html = '<main><p>Alter Text. 2 l/min Reverse Osmosis</p><a class="btn primary" href="https://old.example/x?a=1&amp;b=2" target="_blank">Offizielle Produktseite ↗</a></main>';
+        $this->assertTrue($p->outgrewPage($html)); // the address was corrected or removed
+        $this->assertFalse($p->fill(['source_url' => 'https://old.example/x?a=1&b=2'])->outgrewPage($html));
+        $p->refresh();
+
+        $p->update(['specs' => ['Durchfluss' => '2 l/min', 'technology' => 'Ion Exchange Water Softening', 'weight_kg' => '350 g',
+            'Leistung' => '87 W', 'Herkunft' => 'Korea', 'Breite' => '220 mm', 'Tiefe' => '510 mm', 'Höhe' => '437 mm', 'Garantie' => '5 Jahre']]);
+        $this->get('/products/old-osmo')->assertOk()->assertDontSee('Fester alter Aufbau')->assertSee('Ionenaustausch (Enthärtung)')
+            ->assertSee('350 g')->assertDontSee('Offizielle Produktseite')->assertDontSee('Gewicht (kg)')->assertSee('Einsatz und Auswahl');
+        // the comparison: gaps filled, the corrected technology shown, a curated value kept
+        $card = $p->fresh()->compareCard();
+        $this->assertSame(['220 mm × 510 mm × 437 mm', 'Ionenaustausch (Enthärtung)', '3 Jahre', '2 l/min', '87 W', 'Korea', '—'], [$card['dimensions'], $card['membrane'], $card['warranty'], $card['flow'], $card['power'], $card['country'], $card['noise']]);
+        $this->assertSame($card['dimensions'], collect($this->get('/data/products.json')->json())->firstWhere('slug', 'old-osmo')['compare_card']['dimensions']);
     }
 
     public function test_reviews_are_moderated(): void
@@ -158,7 +226,20 @@ class SiteTest extends TestCase
         $this->get('/en/vergleich/'.$pair)->assertOk()->assertSee('<html lang="en">', false)->assertSee('Similar comparisons');
         $this->get('/en/finder')->assertOk()->assertSee('Which system is right for me?');
         $this->get('/en/index.html')->assertRedirect('/en');
-        $this->get('/sitemap.xml')->assertOk()->assertSee('/en/vergleich/'.$pair, false);
+        
+        // only comparisons with enough shared data are offered to search engines
+        $busy = \Illuminate\Support\Facades\Cache::lock('versus.indexable.first', 60);
+        $busy->get();
+        $this->assertCount(0, \App\Http\Controllers\VersusController::indexablePairs()); // another request is counting
+        $busy->release();
+        $strong = \App\Http\Controllers\VersusController::indexablePairs();
+        $weak = \App\Http\Controllers\VersusController::allPairs()->diff($strong)->first();
+        $this->get('/vergleich/'.$weak)->assertOk()->assertSee('content="noindex,follow', false);
+        $sitemap = $this->get('/sitemap.xml')->assertOk()->assertDontSee('/vergleich/'.$weak.'<', false);
+        foreach ($strong->take(1) as $pair) {
+            $this->get('/vergleich/'.$pair)->assertOk()->assertSee('content="index,follow', false);
+            $sitemap->assertSee('/en/vergleich/'.$pair, false);
+        }
     }
 
     public function test_outreach_drafts_need_approval_and_sending_is_off_by_default(): void
@@ -168,11 +249,15 @@ class SiteTest extends TestCase
         Product::create(['slug' => 'acme-ro', 'brand_id' => $brand->id, 'brand_name' => 'Acme Wasser', 'name' => 'RO 1', 'status' => 'published', 'price' => 400]);
 
         $this->artisan('wasser:outreach')->assertSuccessful();
+        $this->assertSame(0, \App\Models\OutreachMessage::count()); // the manufacturer's own page was not read yet
+        $this->artisan('wasser:missing-data acme-ro --checked --note="Gibt es das Gerät auch in Weiß?"')->assertSuccessful();
+        $this->artisan('wasser:outreach')->assertSuccessful();
         $msg = \App\Models\OutreachMessage::firstOrFail();
         $this->assertSame('draft', $msg->status);
         $this->assertSame('de', $msg->locale);
         $this->assertStringContainsString('Acme Wasser RO 1', $msg->body);
         $this->assertStringContainsString('Ersatzfilter', $msg->body);
+        $this->assertStringContainsString('auch in Weiß?', $msg->body);
         \Illuminate\Support\Facades\Mail::assertNothingSent();
 
         $msg->update(['status' => 'approved']);
@@ -215,6 +300,21 @@ class SiteTest extends TestCase
         $this->get('/brands/durlem')->assertSee('Belgien')->assertSee('1 Wasseraufbereitungs-System mit');
     }
 
+    public function test_shop_prices_are_listed_by_size_without_a_common_price(): void
+    {
+        $p = \App\Models\Product::create(['slug' => 'serie-x', 'brand_name' => 'Serie', 'name' => 'X', 'status' => 'published', 'extra' => ['shop_prices' => [
+            ['shop' => 'shop.example', 'url' => 'https://shop.example/b', 'variant' => '1"', 'article' => '101835', 'price_eur' => 1149.67, 'checked_at' => '2026-12-24', 'note' => 'internal remark'],
+            ['shop' => 'shop.example', 'url' => 'https://shop.example/a', 'variant' => '3/4"', 'article' => '101830', 'price_eur' => 145.83],
+            ['shop' => 'bad.example', 'url' => 'javascript:alert(1)', 'variant' => '2"', 'price_eur' => 10],
+        ]]]);
+        $this->get('/products/serie-x')->assertOk()->assertSeeInOrder(['Preise nach Ausführung', '101830', '145,83 €', '101835', '1.149,67 €', '24.12.2026'])
+            ->assertDontSee('internal remark')->assertDontSee('javascript:alert')->assertSee('Preis auf Anfrage');
+        $p->update(['extra' => ['shop_prices' => [['url' => 'https://shop.example/ch', 'variant' => 'DN 25', 'price' => 1199, 'currency' => 'CHF', 'vat' => 'unclear']]]]);
+        $this->get('/products/serie-x')->assertOk()->assertSee('1.199,00 CHF')->assertDontSee('Preise inkl. MwSt.');
+        $p->update(['extra' => ['shop_prices' => 'x']]);
+        $this->get('/products/serie-x')->assertOk()->assertDontSee('shop-preise');
+    }
+
     public function test_prices_keep_their_currency(): void
     {
         $p = \App\Models\Product::create(['slug' => 'osmodyn-duo', 'brand_name' => 'Osmodyn', 'name' => 'Duo', 'status' => 'published', 'price' => 1062, 'currency' => 'CHF']);
@@ -235,9 +335,9 @@ class SiteTest extends TestCase
         $this->get('/products/jx-judo-i-fill')->assertOk();
         $this->get('/products/jx-judo-i-fill-weiss')->assertRedirect('/products/jx-judo-i-fill')->assertStatus(301);
         $this->get('/products/jx-judo-old-part')->assertRedirect('/brands/judo-x')->assertStatus(302);
-        $this->get('/products/nothing-like-this')->assertRedirect('/products')->assertStatus(301);
-        $this->get('/brands/unknown-brand')->assertRedirect('/brands');
-        $this->get('/some/old/page')->assertRedirect('/');
+        $this->get('/products/nothing-like-this')->assertNotFound();
+        $this->get('/brands/unknown-brand')->assertNotFound();
+        $this->get('/some/old/page')->assertNotFound();
         $this->get('/assets/img/missing.jpg')->assertNotFound();
         $this->get('/vergleich/jx-judo-i-fill')->assertRedirect('/products/jx-judo-i-fill');
         $this->get('/professionals/anfrage')->assertRedirect('/professionals');
@@ -297,5 +397,29 @@ class SiteTest extends TestCase
         $this->from('/professionals/eintragen')->post('/professionals/eintragen', ['name' => 'Limit GmbH'])
             ->assertRedirect('/professionals/eintragen')->assertSessionHasInput('name', 'Limit GmbH')
             ->assertSessionHasErrors(['throttle' => 'Zu viele Versuche. Bitte versuchen Sie es in 10 Min. erneut.']);
+    }
+
+    public function test_hidden_products_leave_stored_brand_pages_directory_and_sitemap(): void
+    {
+        $brand = \App\Models\Brand::create(['name' => 'Blancox', 'slug' => 'blancox', 'website' => 'https://blancox.example']);
+        $card = fn ($id) => '<div class="product-card" data-product-id="'.$id.'"><h3>'.$id.'</h3><div class="price">1 €</div><div class="actions"><a class="btn small" href="../products/'.$id.'">Alle Daten</a><button class="btn small" data-compare="'.$id.'">+ Compare</button></div></div>';
+        foreach (['blancox-a', 'blancox-b'] as $slug) {
+            $p = \App\Models\Product::create(['slug' => $slug, 'brand_id' => $brand->id, 'brand_name' => 'Blancox', 'name' => $slug, 'status' => 'published']);
+            $p->page()->create(['path' => 'products/'.$slug, 'type' => 'product', 'title' => $slug, 'in_sitemap' => true, 'main_html' => '<main></main>']);
+        }
+        $page = \App\Models\Page::create(['path' => 'brands/blancox', 'type' => 'page', 'title' => 'Blancox', 'in_sitemap' => true,
+            'main_html' => '<main><dl><dt>Modelle</dt><dd>2</dd></dl>'.$card('blancox-a').$card('blancox-b').'</main>']);
+        \App\Models\Page::updateOrCreate(['path' => 'brands'], ['type' => 'page', 'title' => 'Marken', 'raw_html' => null,
+            'main_html' => '<main><a class="brand-directory-card" href="/brands/blancox">Blancox</a></main>']);
+
+        \App\Models\Product::where('slug', 'blancox-a')->update(['status' => 'review']);
+        $this->get('/brands/blancox')->assertOk()->assertDontSee('data-product-id="blancox-a"', false)
+            ->assertSee('data-product-id="blancox-b"', false)->assertSee('<dd>1</dd>', false);
+        $this->get('/sitemap.xml')->assertDontSee('products/blancox-a')->assertSee('products/blancox-b')->assertSee('brands/blancox');
+
+        \App\Models\Product::where('slug', 'blancox-b')->update(['status' => 'review']);
+        $this->get('/brands/blancox')->assertRedirect('/brands')->assertStatus(302);
+        $this->get('/brands')->assertOk()->assertDontSee('/brands/blancox"', false);
+        $this->get('/sitemap.xml')->assertDontSee('blancox');
     }
 }

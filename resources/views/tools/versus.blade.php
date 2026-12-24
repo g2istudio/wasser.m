@@ -8,7 +8,8 @@
 
 @push('head')
 <link rel="canonical" href="{{ $site }}/vergleich/{{ $a->slug }}-vs-{{ $b->slug }}">
-<script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'ItemList', 'name' => $an.' vs. '.$bn, 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'url' => $site.'/products/'.$a->slug, 'name' => $an], ['@type' => 'ListItem', 'position' => 2, 'url' => $site.'/products/'.$b->slug, 'name' => $bn]]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
+<meta name="robots" content="{{ $indexable ? 'index,follow' : 'noindex,follow' }}">
+<script type="application/ld+json">{!! json_encode(['@'.'context' => 'https://schema.org', '@type' => 'ItemList', 'name' => $an.' vs. '.$bn, 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'url' => $site.'/products/'.$a->slug, 'name' => $an], ['@type' => 'ListItem', 'position' => 2, 'url' => $site.'/products/'.$b->slug, 'name' => $bn]]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
 @endpush
 
 @section('main')
@@ -17,7 +18,7 @@
 <div class="breadcrumbs"><a href="/">Home</a> / <a href="/compare" data-de="Vergleichen" data-en="Compare">Vergleichen</a> / {{ $an }} vs. {{ $bn }}</div>
 <div class="page-head">
 <h1>{{ $an }} <span class="vs">vs.</span> {{ $bn }}</h1>
-<p class="lead" data-de="Die wichtigsten Unterschiede auf einen Blick, mit Gesamtkosten über fünf Jahre. Daten aus Herstellerangaben und unserer Datenbank." data-en="The key differences at a glance, including the total cost over five years. Data from manufacturer specifications and our database.">Die wichtigsten Unterschiede auf einen Blick, mit Gesamtkosten über fünf Jahre. Daten aus Herstellerangaben und unserer Datenbank.</p>
+<p class="lead" data-de="{{ $lead['de'] }}" data-en="{{ $lead['en'] }}">{{ $lead['de'] }}</p>
 </div>
 <section class="wm-panel versus">
 <table class="spec-table versus-table">
@@ -43,12 +44,7 @@
 @if ($related->isNotEmpty())
 <section class="wm-panel">
 <h2 data-de="Ähnliche Vergleiche" data-en="Similar comparisons">Ähnliche Vergleiche</h2>
-<ul class="versus-links">
-@foreach ($related as $pair)
-@php([$x, $y] = explode('-vs-', $pair))
-<li><a href="/vergleich/{{ $pair }}">{{ \App\Models\Product::where('slug', $x)->first()?->fullName() }} vs. {{ \App\Models\Product::where('slug', $y)->first()?->fullName() }}</a></li>
-@endforeach
-</ul>
+@include('tools.pair-links', ['pairs' => $related])
 </section>
 @endif
 </div>

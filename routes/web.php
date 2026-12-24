@@ -38,6 +38,11 @@ $pages = function () {
     Route::get('/professionals/anfrage', fn () => redirect('/professionals', 301));
     Route::get('/professionals/{slug}', [InstallerController::class, 'show'])->where('slug', '[a-z0-9-]+');
 
+    Route::view('/impressum', 'legal.impressum');
+    Route::view('/datenschutz', 'legal.datenschutz');
+    Route::get('/kategorien', [\App\Http\Controllers\CategoryController::class, 'index']);
+    Route::get('/kategorien/{key}', [\App\Http\Controllers\CategoryController::class, 'show'])->where('key', '[a-z0-9-]+');
+
     Route::get('/{path?}', [PageController::class, 'show'])->where('path', '.*');
 };
 

@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -12,7 +11,7 @@ use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password', 'is_admin'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements \Filament\Models\Contracts\FilamentUser
+class User extends Authenticatable implements \Filament\Models\Contracts\FilamentUser, \Illuminate\Contracts\Auth\MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -32,6 +31,18 @@ class User extends Authenticatable implements \Filament\Models\Contracts\Filamen
 
     public function canAccessPanel(\Filament\Panel $panel): bool
     {
-        return (bool) $this->is_admin;
+        // the brand portal is open to every account; its content depends on the approved brands
+        return $panel->getId() === 'brand' ? ! $this->is_admin : (bool) $this->is_admin;
+    }
+
+    public function brandMembers(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(BrandMember::class);
+    }
+
+    /** @return list<int> brands this account may manage */
+    public function brandIds(): array
+    {
+        return $this->brandMembers()->approved()->pluck('brand_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 }

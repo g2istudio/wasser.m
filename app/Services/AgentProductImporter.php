@@ -63,7 +63,7 @@ class AgentProductImporter
         ];
 
         if ($existing) {
-            $this->update($existing, array_filter($attributes, fn ($v) => $v !== null));
+            $this->update($existing, $existing->withoutBrandFields(array_filter($attributes, fn ($v) => $v !== null)));
             $this->syncFilters($existing, $card);
 
             return [$existing, false];
@@ -96,6 +96,9 @@ class AgentProductImporter
     /** Fields whose agent changes go live at once; everything else needs review on published products. */
     public const AUTO_APPLY = ['price', 'currency'];
 
+    /** A larger price change (up or down) waits as a draft. */
+    public const MAX_PRICE_JUMP = 1.4;
+
     /** @var \App\Models\ProductDraft|null draft created by the last update() */
     public ?\App\Models\ProductDraft $lastDraft = null;
 
@@ -121,12 +124,18 @@ class AgentProductImporter
 
         $auto = array_intersect_key($attributes, array_flip(self::AUTO_APPLY));
         $auto = array_filter($auto, fn ($v, $k) => isset($changes[$k]), ARRAY_FILTER_USE_BOTH);
+        // a misread price (1928.1 → 19281), a subscription price or another currency never goes live unseen
+        $jump = isset($auto['price']) && $product->price > 0
+            && ($auto['price'] > $product->price * self::MAX_PRICE_JUMP || $auto['price'] < $product->price / self::MAX_PRICE_JUMP);
+        if ($jump || (isset($auto['currency']) && $product->price > 0)) {
+            $auto = [];
+        }
         $extra = $attributes['extra'] ?? $product->extra;
         $product->fill($auto + ['extra' => array_merge($product->extra ?? [], ['agent_import' => $extra['agent_import'] ?? null])])->save();
 
         $review = array_diff_key($changes, $auto);
         if ($review) {
-            $product->drafts()->where('status', 'pending')->update(['status' => 'rejected', 'decided_at' => now()]);
+            $product->drafts()->where('status', 'pending')->where('source', 'agent')->update(['status' => 'rejected', 'decided_at' => now()]);
             $this->lastDraft = $product->drafts()->create([
                 'changes' => $review,
                 'proposed' => array_intersect_key($attributes, $review) + ['extra' => $extra],
@@ -139,12 +148,20 @@ class AgentProductImporter
     private function syncFilters(Product $product, array $card): void
     {
         $filters = array_filter((array) ($card['replacement_filters'] ?? []), fn ($f) => is_array($f) && ! empty($f['name']));
-        if (! $filters) {
+        if (! $filters || in_array('filters', $product->brand_fields ?? [], true)) {
             return;
         }
-        $product->replacementFilters()->where('origin', 'agent')->delete();
+        $product->careItems()->where('origin', 'agent')->delete();
+        // rows checked by hand stay; the agent must not list the same filter a second time
+        $curated = $product->careItems()->where('origin', 'curated')->get();
+        $norm = fn ($v) => preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower((string) $v));
         foreach ($filters as $f) {
+            if ($curated->contains(fn ($c) => ($norm($f['model_number'] ?? '') !== '' && $norm($c->model_number) === $norm($f['model_number']))
+                || $norm($c->name) === $norm($f['name']) || (! empty($f['source_url']) && $c->source_url === $f['source_url']))) {
+                continue;
+            }
             $product->replacementFilters()->create([
+                'counts' => ! $curated->contains(fn ($c) => $c->isCounted()),
                 'name' => mb_substr($f['name'], 0, 255),
                 'model_number' => $f['model_number'] ?? null,
                 'filter_type' => $f['filter_type'] ?? null,

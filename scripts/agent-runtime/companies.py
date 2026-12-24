@@ -107,6 +107,11 @@ MANUFACTURER_WORDS = ("hersteller", "manufacturer", "fabricant", "produttore", "
 SHOP_WORDS = ("unsere marken", "alle marken", "our brands", "all brands", "nos marques", "le nostre marche",
               "markenübersicht", "top marken", "marken entdecken", "shop by brand", "vergleich", "testsieger",
               "ratgeber", "bestenliste", "preisvergleich")
+# a local installer or service company: no products of its own, only jobs done for customers
+INSTALLER_WORDS = ("meisterbetrieb", "heizungsbau", "badsanierung", "rohrreinigung", "plombier", "plomberie", "chauffagiste", "devis gratuit",
+                   "idraulico", "termoidraulica", "sopralluogo", "preventivo gratuito", "i nostri lavori", "lavori eseguiti",
+                   "fontanero", "fontanería", "instaladores", "presupuesto sin compromiso", "empresa instaladora",
+                   "loodgieter", "installatiebedrijf", "plumber", "plumbing services", "local installers", "free home survey")
 WATER_WORDS = ("osmose", "osmosis", "wasserfilter", "water filter", "enthärtung", "softener", "adoucisseur",
                "depuratore", "addolcitore", "descalcificador", "ósmosis", "waterfilter", "trinkwasser", "filtre à eau")
 
@@ -117,6 +122,41 @@ def _jsonld_brands(html: str) -> list[str]:
         for match in re.finditer(r'"brand"\s*:\s*(?:\{[^}]*?"name"\s*:\s*"([^"]{2,60})"|"([^"]{2,60})")', raw):
             brands.append((match.group(1) or match.group(2)).strip())
     return brands
+
+
+# comparison, advice and lead sites say what they are in their own name (waterverzachter-info, adoucisseur-expert, prix-adoucisseur-…)
+ADVICE_DOMAIN = re.compile(r"(?i)kiezen\.|(^|-)(expert|gids|info|prix|preis|preise|kosten|vergleich|comparatif|comparateur|test|tests|ratgeber|devis|"
+                           r"guide|guida|prezzi|precios|proveedores|entreprise|vergelijk\w*|vergelijken)(-|\.)")
+
+
+LANGUAGE_HOSTS = {"www", "shop", "store", "de", "en", "fr", "it", "es", "nl", "pl", "pt", "cs", "sv", "da", "fi", "ru", "tr", "eu"}
+# exporters with a translated site (fr.chunkewatertreatment.com, inozner.com): not a European company
+FAR_EAST = re.compile(r"\b(?:china|chinese|shanghai|shenzhen|guangdong|guangzhou|zhejiang|hangzhou|ningbo|jiangsu|qingdao|shandong|xiamen|"
+                      r"beijing|foshan|dongguan|henan|zhengzhou|hebei|fujian|p\.?r\.? china)\b|\+\s?86[\s-]?\d|\b0086[\s-]?\d", re.I)
+
+
+def site_label(domain: str) -> str:
+    """The telling part of a host: "chunkewatertreatment" for fr.chunkewatertreatment.com."""
+    labels = domain.lower().split(".")
+    while len(labels) > 2 and labels[0] in LANGUAGE_HOSTS:
+        labels = labels[1:]
+    return labels[0]
+
+
+def product_evidence(html: str) -> list[str]:
+    """Signs of a product range on the homepage: Product markup, prices, a cart, links to product pages."""
+    signs = []
+    if re.search(r'"@type"\s*:\s*\[?\s*"(Product|ProductGroup)"|itemtype=["\']https?://schema\.org/Product["\']', html or "", re.I):
+        signs.append("Product markup")
+    text = visible_text(html, 60000)
+    if len(re.findall(r"(?:€|EUR|CHF|£)\s?\d|\d\s?(?:€|EUR|CHF|£|zł|Kč)", text)) >= 3:
+        signs.append("prices")
+    if re.search(r"(?i)in den warenkorb|add to cart|add to basket|ajouter au panier|aggiungi al carrello|añadir al carrito|in winkelwagen|do koszyka", text):
+        signs.append("cart")
+    links = set(re.findall(r'(?i)href=["\'][^"\'#?]*/(?:produkte?|products?|produits?|prodott[oi]|productos?|producten|produkty|produto|tuotteet|p)/([^"\'#?]{3,})', html or ""))
+    if len(links) >= 4:
+        signs.append(f"{len(links)} product links")
+    return signs
 
 
 def _fold(value: str) -> str:
@@ -130,7 +170,7 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
     text = visible_text(html, 30000).casefold() if html else ""
     if not text:
         return {"kind": "unknown", "confidence": 0.0, "reason": "homepage not reachable", "method": "rules"}
-    token = re.sub(r"[^a-z0-9]", "", _fold(domain.split(".")[0]))
+    token = re.sub(r"[^a-z0-9]", "", _fold(site_label(domain)))
     about = visible_text(extra_html, 30000).casefold() if extra_html else ""
     jsonld = [b for b in _jsonld_brands(html)]
     own = [b for b in jsonld if token and token[:5] in re.sub(r"[^a-z0-9]", "", b.casefold())]
@@ -140,20 +180,41 @@ def rule_vet(domain: str, title: str, description: str, html: str, known_brands:
     water = sum(1 for w in WATER_WORDS if w in text)
     maker = sum(1 for w in MANUFACTURER_WORDS if w in text)
     shop = sum(1 for w in SHOP_WORDS if w in text)
+    installer = sum(1 for w in INSTALLER_WORDS if w in text or w in about)
     snippet = f"{title} {description}".casefold()
     maker += sum(1 for w in MANUFACTURER_WORDS if w in snippet)
     maker += sum(1 for w in MANUFACTURER_WORDS if w in about and w not in text)
     # the brand name all over its own homepage (BWT, Grünbeck) and no other brands
     token_hits = len(re.findall(re.escape(token), re.sub(r"[^a-z0-9]", "", _fold(text)))) if len(token) >= 3 else 0
 
-    if water == 0:
+    evidence = product_evidence(html)
+    # a dealer names the maker over and over (Everpure, Kinetico): one foreign brand is enough then
+    from crawler.candidate_worker import FOREIGN_BRANDS
+    dealer = [b for b in FOREIGN_BRANDS if len(b) >= 5 and re.sub(r"[^a-z0-9]", "", _fold(b)) not in token
+              and len(re.findall(rf"\b{re.escape(b.casefold())}\b", text)) >= 4]
+    far_east = FAR_EAST.findall(visible_text(html, 60000) + " " + about)
+    if len(far_east) >= 2 or any("86" in hit for hit in far_east):
+        return {"kind": "other", "sells_own_water_treatment_systems": False, "brand_name": company_name(domain, title, html)[:80],
+                "country": "CN", "confidence": 0.7, "reason": f"company in China: {', '.join(dict.fromkeys(far_east))}"[:240], "method": "rules"}
+    if ADVICE_DOMAIN.search(domain.removeprefix("www.")) and not own:
+        kind, conf, reason = "media", 0.7, "comparison, advice or lead site by its name"
+    elif water == 0:
         kind, conf, reason = "other", 0.7, "no water treatment wording on the homepage"
-    elif len(others) >= 3 or len(foreign_markup) >= 3 or shop >= 2:
-        kind, conf, reason = "retailer", 0.7, f"other brands on the homepage: {', '.join(sorted(set(others))[:5]) or len(foreign_markup)}"
-    elif own or maker >= 2 or (token_hits >= 5 and not others):
+    elif len(others) >= 3 or len(foreign_markup) >= 3 or (dealer and not own) or (shop >= 2 and not own and maker < 2):
+        names = sorted(set(others) | set(dealer) | foreign_markup)[:5]
+        kind, conf, reason = "retailer", 0.7, f"other brands on the homepage: {', '.join(names)}" if names else f"shop or comparison wording: {shop}"
+    elif shop >= 2 and not own:
+        kind, conf, reason = "unknown", 0.3, "both manufacturer and shop wording: check by hand"
+    elif installer >= 2 and installer > maker and not own and not evidence:
+        kind, conf, reason = "installer", 0.7, f"installer or service wording: {installer}, no own brand in product markup"
+    # "fabricant" alone proves little (Calceo: an installer, Aquasonic: advertising pages): without a range a person looks
+    elif maker >= 2 and not own and not evidence:
+        kind, conf, reason = "unknown", 0.3, f"manufacturer wording ({maker}) but no products on the homepage: check by hand"
+    # a site repeats its own name whatever it does (Depurtecnica 23x: an installer): the name counts only next to a range
+    elif own or maker >= 2 or (token_hits >= 5 and not others and evidence):
         kind = "manufacturer" if maker >= 2 else "brand"
         conf = min(0.85, 0.6 + 0.05 * maker + (0.1 if own else 0) + (0.05 if token_hits >= 5 else 0))
-        reason = f"own brand in markup: {bool(own)}, manufacturer wording: {maker}, brand name on page: {token_hits}x"
+        reason = f"own brand in markup: {bool(own)}, manufacturer wording: {maker}, brand name on page: {token_hits}x, range: {', '.join(evidence) or 'none seen'}"
     else:
         kind, conf, reason = "unknown", 0.3, "not enough signals"
     name = own[0] if own else company_name(domain, title, html)
@@ -187,7 +248,7 @@ def company_name(domain: str, title: str = "", html: str = "") -> str:
     head = re.split(r"\s+[|–—:-]\s+", title or "")[0].strip()
     if head and len(head.split()) <= 3 and not _generic_title(head):
         return head
-    label = domain.lower().removeprefix("www.").split(".")[0]
+    label = site_label(domain)
     return " ".join(part.capitalize() for part in label.split("-") if part) or domain
 
 
@@ -229,7 +290,9 @@ def vet_company(domain: str, title: str, description: str, gemini=None, known_br
         # e.g. "User location is not supported": fall back to rules instead of leaving the company unvetted
         if any(m in str(error).lower() for m in ("location is not supported", "403", "402", "depleted", "quota", "billing")):
             _AI_BLOCKED = True  # do not try again for every company of this run
-        result = rule_vet(domain, title, description, html, known_brands)
+        # installer wording often stands on the about page only
+        about = fetch(urljoin(root, "about-us")) if html else None
+        result = rule_vet(domain, title, description, html, known_brands, about.text[:200000] if about is not None else "")
         result["reason"] = (result.get("reason", "") + f" (AI unavailable: {str(error)[:80]})")[:240]
     result["reachable"] = response is not None
     return result

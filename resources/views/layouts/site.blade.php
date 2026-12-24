@@ -2,16 +2,6 @@
 <!DOCTYPE html>
 <html lang="{{ $locale ?? 'de' }}">
 <head>
-@if ($gtag = config('wasser.gtag_id'))
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id={{ $gtag }}"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', '{{ $gtag }}');
-</script>
-@endif
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ $title }}</title>
@@ -45,6 +35,7 @@ document.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='
 <script defer src="/data/catalog.js?v={{ $v }}-{{ \App\Support\CatalogVersion::get() }}"></script>
 <script defer src="/assets/i18n.js?v={{ $v }}"></script>
 <script defer src="/assets/app.js?v={{ $v }}"></script>
+<script defer src="/assets/consent.js?v={{ $v }}" data-gtag="{{ config('wasser.gtag_id') }}"></script>
 {!! $tailHtml ?? '' !!}
 @stack('scripts')
 </body>

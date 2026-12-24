@@ -111,7 +111,11 @@ def classify_technology(
     # Pages with real product structured data (articles are already rejected) may name the
     # technology only in the body text; "Wasserfilter" in the title must not hide "Umkehrosmose" there.
     if keyword_text:
-        quote = find_quote(keyword_text, *ro_terms[:-2], "reverse osmosis")
+        # "Do I need reverse osmosis?", "im Gegensatz zur Umkehrosmose": a comparison, not this device's technology
+        # (PJURE sells a carbon filter and explains the difference in its FAQ); one such sentence is enough, because the
+        # answer below the question names reverse osmosis again without any comparing word
+        compared = any(RO_COMPARISON.search(sentence) for sentence in re.split(r"(?<=[.!?])\s+", keyword_text))
+        quote = "" if compared else find_quote(keyword_text, *ro_terms[:-2], "reverse osmosis")
         if quote:
             return "Reverse Osmosis", quote
     for value, terms in generic:
@@ -124,6 +128,12 @@ def classify_technology(
             if quote:
                 return value, quote
     return None
+
+
+RO_COMPARISON = re.compile(
+    r"(?is)(?=.*osmos)(?:.*\?|.*\b(?:vs\.?|versus|gegensatz|anders als|vergleich\w*|unlike|instead of|compared|rather than|"
+    r"a differenza|contrairement|a diferencia)(?!\w)|"
+    r".*\b(?:keine?|ohne|nicht|statt|anstelle|without|not|no|senza|non|sans|pas|sin)\s+(?:\w+\s+){0,2}\S*osmos)")
 
 
 KEYWORD_TECHNOLOGIES = (
@@ -152,7 +162,8 @@ def classify_installation(
     manual_quote: ManualQuote,
 ) -> tuple[str, str, str] | None:
     explicit = lookup(specs, "installation type", "installation", "installationsart", "montageart")
-    if explicit:
+    # "Installation: in 1-2-3" from a review or a guide is no installation type
+    if explicit and len(explicit[0]) <= 80 and re.search(r"[^\W\d_]{4,}", explicit[0]):
         return explicit[0], explicit[1], source_url
     for terms, normalized in (
         (("countertop", "auftisch", "tischgeraet", "tischgerät", "tischwasserspender"), "Tabletop"),
