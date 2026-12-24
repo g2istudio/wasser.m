@@ -308,6 +308,22 @@ class SiteTest extends TestCase
         $this->get('/products/serie-e')->assertOk()->assertSee('>Herkunftsland</td>', false)->assertSee('>Italien</td>', false);
     }
 
+    public function test_descriptions_are_translated_and_never_outdated(): void
+    {
+        $p = \App\Models\Product::create(['slug' => 'serie-t', 'brand_name' => 'Serie', 'name' => 'T', 'status' => 'published', 'summary' => 'Der Filter liefert 1,5 l/min und kostet 1.200 Euro.']);
+        $file = tempnam(sys_get_temp_dir(), 'tr');
+        file_put_contents($file, json_encode(['serie-t' => 'The filter delivers 1.8 l/min and costs 1,200 euros.', 'none' => 'x']));
+        $this->artisan('wasser:translations', ['file' => $file])->expectsOutputToContain('0 imported, 2 refused')->assertSuccessful();
+        file_put_contents($file, json_encode(['serie-t' => 'The filter delivers 1.5 l/min and costs 1,200 euros.']));
+        $this->artisan('wasser:translations', ['file' => $file])->expectsOutputToContain('1 imported, 0 refused')->assertSuccessful();
+        unlink($file);
+        $this->get('/en/products/serie-t')->assertOk()->assertSee('The filter delivers 1.5 l/min')->assertDontSee('>Der Filter liefert', false);
+        $this->get('/products/serie-t')->assertOk()->assertSee('>Der Filter liefert', false);
+        $p->update(['summary' => 'Der Filter liefert jetzt 2 l/min.']);
+        $this->get('/en/products/serie-t')->assertOk()->assertSee('liefert jetzt 2 l/min')->assertDontSee('The filter delivers');
+        $this->artisan('wasser:translations', ['--missing' => 5000])->expectsOutputToContain('serie-t')->assertSuccessful();
+    }
+
     public function test_shop_prices_are_listed_by_size_without_a_common_price(): void
     {
         $p = \App\Models\Product::create(['slug' => 'serie-x', 'brand_name' => 'Serie', 'name' => 'X', 'status' => 'published', 'extra' => ['shop_prices' => [

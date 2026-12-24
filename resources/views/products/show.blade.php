@@ -6,6 +6,7 @@
     $imgAbs = $img && ! str_starts_with($img, 'http') ? $site.$img : ($img && str_starts_with($img, url('/')) ? $site.parse_url($img, PHP_URL_PATH) : $img);
     $category = $product->category?->name_de ?? $product->category_label;
     $summary = $product->summary ?: trim($name.' ist ein System aus der Kategorie '.$category.'.');
+    $summaryEn = $product->summary ? $product->englishSummary() : trim($name.' is a system in the category '.($product->category?->name_en ?? $product->category_label).'.');
     $price = $product->price ? (($product->extra['link_import']['price_from'] ?? false) ? 'ab ' : '').$product->money($product->price) : 'Preis auf Anfrage';
     $ld = array_filter([
         '@context' => 'https://schema.org',
@@ -62,7 +63,7 @@
 @endif
 @if ($category)<span class="badge">{{ $category }}</span>@endif
 <h1>{{ $name }}</h1>
-<p class="lead">{{ $summary }}</p>
+<p class="lead" @if ($summaryEn) data-de="{{ $summary }}" data-en="{{ $summaryEn }}"@endif>{{ $summary }}</p>
 <div class="price">{{ $price }}</div>
 @if ($product->needs_check)
 <p class="unverified-note"><b data-de="Noch nicht geprüft." data-en="Not verified yet.">Noch nicht geprüft.</b> <span data-de="Die Angaben wurden automatisch von der Seite {{ $linkHost }} übernommen." data-en="The data was taken automatically from the page {{ $linkHost }}.">Die Angaben wurden automatisch von der Seite {{ $linkHost }} übernommen.</span></p>
@@ -85,7 +86,7 @@
 </table>
 @endif
 <h2>Beschreibung</h2>
-<p>{{ $summary }}</p>
+<p @if ($summaryEn) data-de="{{ $summary }}" data-en="{{ $summaryEn }}"@endif>{{ $summary }}</p>
 <h2>Datenhinweis</h2>
 @if ($linkHost)
 <p><span data-de="Technische Angaben stammen von der Produktseite auf {{ $linkHost }}. Varianten und Verfügbarkeit können sich ändern." data-en="Technical data comes from the product page on {{ $linkHost }}. Variants and availability may change.">Technische Angaben stammen von der Produktseite auf {{ $linkHost }}. Varianten und Verfügbarkeit können sich ändern.</span></p>

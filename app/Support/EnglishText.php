@@ -5,11 +5,14 @@ namespace App\Support;
 use App\Models\Brand;
 use App\Models\Product;
 
-/** Search result descriptions for the English pages, written from the data (summaries are stored in German only). */
+/** Search result descriptions for the English pages, written from the data unless the summary is translated. */
 class EnglishText
 {
     public static function product(Product $p): string
     {
+        if ($p->englishSummary()) {
+            return \Illuminate\Support\Str::limit($p->englishSummary(), 300);
+        }
         $card = $p->compareCard();
         $facts = [];
         if ($p->price) {

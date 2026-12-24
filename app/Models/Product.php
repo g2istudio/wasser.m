@@ -30,6 +30,12 @@ class Product extends Model
 
     protected $guarded = ['id'];
 
+    /** English description, unless the German one has changed since it was translated. */
+    public function englishSummary(): ?string
+    {
+        return $this->summary_en && $this->summary_en_of === md5((string) $this->summary) ? $this->summary_en : null;
+    }
+
     protected function casts(): array
     {
         return [
