@@ -279,6 +279,7 @@ class BrandCatalog
         $disk->delete($upload);
         abort_unless((bool) $img, 422);
         imagepalettetotruecolor($img);
+        imagecolortransparent($img, -1); // left over from a palette PNG, imagescale() would turn it black
         imagealphablending($img, true);
         imagesavealpha($img, true);
         $scale = min(1, $max / max(imagesx($img), imagesy($img)));

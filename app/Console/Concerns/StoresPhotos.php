@@ -49,6 +49,7 @@ trait StoresPhotos
             $img = imagecrop($img, array_combine(['x', 'y', 'width', 'height'], $crop));
         }
         imagepalettetotruecolor($img);
+        imagecolortransparent($img, -1); // left over from a palette PNG, imagescale() would turn it black
         imagealphablending($img, true);
         imagesavealpha($img, true);
         if (imagesx($img) > $max) {

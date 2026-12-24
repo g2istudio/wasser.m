@@ -96,4 +96,25 @@ class ProductPhotosTest extends TestCase
         $this->import($entries);
         $this->assertSame($sent, $tries, 'a second run loads nothing');
     }
+
+    public function test_transparent_palette_photos_stay_transparent_and_only_named_products_are_loaded(): void
+    {
+        Storage::fake('public');
+        $img = imagecreate(1200, 600);
+        imagecolortransparent($img, imagecolorallocate($img, 0, 0, 0));
+        ob_start();
+        imagepng($img);
+        Http::fake(['*' => Http::response((string) ob_get_clean())]);
+        $this->product('stored', ['image' => 'storage/media/products/stored.webp', 'extra' => ['image_source' => self::GOOD]]);
+        $this->product('remote', ['image' => self::GOOD]);
+        $this->product('other', ['image' => self::GOOD]);
+
+        $this->artisan('wasser:localize-images', ['--slug' => ['stored', 'remote']])->assertSuccessful();
+
+        $this->assertSame('storage/media/products/remote.webp', Product::where('slug', 'remote')->value('image'));
+        $this->assertSame(self::GOOD, Product::where('slug', 'other')->value('image'));
+        $webp = imagecreatefromstring(Storage::disk('public')->get('media/products/stored.webp'));
+        $this->assertSame(900, imagesx($webp));
+        $this->assertGreaterThan(120, imagecolorsforindex($webp, imagecolorat($webp, 1, 1))['alpha']);
+    }
 }

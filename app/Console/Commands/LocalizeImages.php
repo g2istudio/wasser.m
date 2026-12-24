@@ -17,7 +17,8 @@ class LocalizeImages extends Command
 {
     use StoresPhotos;
 
-    protected $signature = 'wasser:localize-images {--limit=0} {--max-width=900} {--only= : products, brands or filters} {--dry-run}';
+    protected $signature = 'wasser:localize-images {--limit=0} {--max-width=900} {--only= : products, brands or filters}
+        {--slug=* : only these products, stored photos are loaded again from their source} {--dry-run}';
 
     protected $description = 'Store remote product, brand and filter images locally as WebP';
 
@@ -26,6 +27,9 @@ class LocalizeImages extends Command
         $done = $failed = 0;
         $limit = (int) $this->option('limit');
         $only = $this->option('only');
+        if ($slugs = $this->option('slug')) {
+            return $this->products($slugs);
+        }
 
         foreach ([[Product::class, 'image', 'products'], [Brand::class, 'logo', 'brands']] as [$model, $field, $dir]) {
             if ($only && $only !== $dir) {
@@ -62,6 +66,41 @@ class LocalizeImages extends Command
         [$filters, $lost] = $only && $only !== 'filters' ? [0, 0] : $this->filterPhotos($limit ? max(0, $limit - $done - $failed) : null);
         $done += $filters;
         $failed += $lost;
+        $this->info("Localized: {$done}, failed: {$failed}");
+
+        return self::SUCCESS;
+    }
+
+    /** @param list<string> $slugs */
+    private function products(array $slugs): int
+    {
+        $done = $failed = 0;
+        foreach ($slugs as $slug) {
+            $product = Product::where('slug', $slug)->first();
+            $old = (string) $product?->image;
+            $url = str_starts_with($old, 'http') ? $old : ($product?->extra['image_source'] ?? '');
+            $this->line("products/{$slug}: ".($url ?: 'no source'));
+            if ($this->option('dry-run')) {
+                continue;
+            }
+            $path = str_starts_with($url, 'http') ? $this->store($url, "media/products/{$slug}.webp", (int) $this->option('max-width')) : null;
+            if (! $path) {
+                $failed++;
+
+                continue;
+            }
+            $extra = array_merge($product->extra ?? [], ['image_source' => $url]);
+            if (isset($extra['compare_card'])) {
+                $extra['compare_card']['image'] = 'storage/'.$path;
+            }
+            $product->extra = $extra;
+            $product->image = 'storage/'.$path;
+            $product->save();
+            if ($old === $url) {
+                $this->rewritePages($url, 'storage/'.$path);
+            }
+            $done++;
+        }
         $this->info("Localized: {$done}, failed: {$failed}");
 
         return self::SUCCESS;
