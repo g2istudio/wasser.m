@@ -330,6 +330,20 @@ $this->assertSame('Pro 10″ img src=x onerror=alert(1)', PageExtractor::clean('
             LinkCheck::query()->update(['ip_hash' => null]);
         }
 
+        // the seller as brand of a model we have, and a very short model name
+        $known->update(['price' => 1, 'name' => 'K6 Smart Wasserfilter']);
+        $other = Product::create(['slug' => 'juman', 'name' => 'JUMAN SUPREME – Osmose', 'brand_name' => 'Sprudelux', 'status' => 'published']);
+        $this->page(str_replace('<h1>AquaNova Pro 600 Umkehrosmoseanlage</h1>', '<h1>Angebot</h1><p>Neues Wasser GmbH, AquaNova K6, Juman Supreme</p>', self::PAGE));
+        foreach ([[['brand' => 'Neues Wasser GmbH', 'model' => 'Juman Supreme'], ['Vielleicht schon im Katalog: Sprudelux', 'Firmenname']], [['model' => 'K6'], ['Vielleicht schon im Katalog: AquaNova K6']]] as $i => [$over, $reasons]) {
+            $this->claude($this->answer($over));
+            $this->submit(['url' => self::URL.'-s'.$i]);
+            foreach ($reasons as $reason) {
+                $this->assertStringContainsString($reason, implode('|', LinkCheck::latest('id')->first()->hold_reasons ?? []));
+            }
+            LinkCheck::query()->update(['ip_hash' => null]);
+        }
+        $other->delete();
+
         // pasted text is compared but never published, and not reused for other visitors
         $known->delete();
         $this->claude($this->answer(), $this->answer());
