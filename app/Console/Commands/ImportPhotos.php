@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Console\Concerns\StoresPhotos;
+use App\Models\Page;
 use App\Models\Product;
 use Illuminate\Console\Command;
 
@@ -28,11 +29,15 @@ class ImportPhotos extends Command
 
             return self::FAILURE;
         }
+        $pages = 0;
         $n = ['new photo' => 0, 'placeholder' => 0, 'unchanged' => 0, 'failed' => 0, 'not in the catalogue' => 0];
         foreach ($data as $slug => $entry) {
             $product = Product::where('slug', $slug)->first();
             $result = $product ? $this->apply($product, $entry) : 'not in the catalogue';
             $n[$result]++;
+            if ($product && ! $this->option('dry-run')) {
+                $pages += (int) $this->showOnStoredPage($product);
+            }
             if ($result !== 'unchanged') {
                 $this->line("{$slug}: {$result}");
             }
@@ -42,7 +47,7 @@ class ImportPhotos extends Command
         } elseif ($n['new photo'] + $n['placeholder']) {
             Product::flushCatalogCache();
         }
-        foreach ($n as $what => $count) {
+        foreach ($n + ['stored pages updated' => $pages] as $what => $count) {
             $this->line("{$what}: {$count}");
         }
 
@@ -93,5 +98,25 @@ class ImportPhotos extends Command
         }
 
         return $result;
+    }
+
+    /** Imported legacy pages keep their own markup: a placeholder or a brand logo in the photo's place is swapped there too. */
+    private function showOnStoredPage(Product $product): bool
+    {
+        $photo = $product->photo();
+        $page = Page::where('path', 'products/'.$product->slug)->first();
+        if (! $page || $photo === Product::PHOTO_PLACEHOLDER) {
+            return false;
+        }
+        $photo = str_starts_with($photo, 'http') ? $photo : '/'.ltrim($photo, '/');
+        $full = str_starts_with($photo, 'http') ? $photo : config('wasser.site_url').$photo;
+        $standIn = '[^"]*(?:assets\\\\?/brands\\\\?/|photo-coming\.svg)[^"]*';
+        $meta = '#((?:property="og:image"|name="twitter:image") content="|"(?:image|primaryImageOfPage)":\s*")'.$standIn.'"#';
+        foreach (['main_html', 'head_html'] as $field) {
+            $html = preg_replace_callback($meta, fn ($m) => $m[1].$full.'"', (string) $page->$field);
+            $page->$field = preg_replace_callback('#(<div class="device-photo">\s*<img [^>]*?src=")'.$standIn.'"#', fn ($m) => $m[1].e($photo).'"', $html);
+        }
+
+        return $page->isDirty() && $page->save();
     }
 }

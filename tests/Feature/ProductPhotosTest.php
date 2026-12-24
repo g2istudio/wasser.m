@@ -126,4 +126,21 @@ class ProductPhotosTest extends TestCase
         $this->assertSame(900, imagesx($webp));
         $this->assertGreaterThan(120, imagecolorsforindex($webp, imagecolorat($webp, 1, 1))['alpha']);
     }
+
+    public function test_a_stored_page_shows_the_photo_instead_of_the_brand_logo(): void
+    {
+        $photo = 'storage/media/products/old.webp';
+        $this->product('old', ['image' => $photo]);
+        $logo = 'https://wasser.market/assets/brands/acme.png';
+        $page = \App\Models\Page::create(['path' => 'products/old', 'type' => 'product',
+            'main_html' => '<div class="device-photo"><img alt="Old" src="/assets/img/photo-coming.svg"></div><img src="/assets/brands/acme.png">',
+            'head_html' => '<meta property="og:image" content="'.$logo.'">{"image":"'.$logo.'","brand":{"logo":"'.$logo.'"},"primaryImageOfPage":"'.$logo.'"}']);
+
+        $this->import(['old' => ['image' => self::GOOD, 'source_url' => 'https://maker.example/p', 'was' => null]]);
+
+        $page->refresh();
+        $full = config('wasser.site_url').'/'.$photo;
+        $this->assertSame('<div class="device-photo"><img alt="Old" src="/'.$photo.'"></div><img src="/assets/brands/acme.png">', $page->main_html);
+        $this->assertSame('<meta property="og:image" content="'.$full.'">{"image":"'.$full.'","brand":{"logo":"'.$logo.'"},"primaryImageOfPage":"'.$full.'"}', $page->head_html);
+    }
 }
