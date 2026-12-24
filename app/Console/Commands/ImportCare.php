@@ -105,6 +105,12 @@ class ImportCare extends Command
             if ($twice->isNotEmpty()) {
                 $out[] = "{$p->slug}: counted twice ".$twice->implode(', ');
             }
+            // the price of a pack taken for one filter multiplies the yearly cost
+            foreach ($counted as $f) {
+                if ($f->price !== null && (int) $f->pack_size < 2 && preg_match('/\b(?:[2-9]|1[0-9])\s*(?:er[\s-]*(?:pack|set|box)|stück|filter\b|x\s*\d+er)/iu', $f->name)) {
+                    $out[] = "{$p->slug}: pack counted as one filter: {$f->name}";
+                }
+            }
             // rows of the old site next to checked ones of the same device
             if ($counted->contains('origin', 'curated') && $counted->contains('origin', 'manual')) {
                 $out[] = "{$p->slug}: unchecked next to checked: ".$counted->where('origin', 'manual')->pluck('name')->implode(' | ');
