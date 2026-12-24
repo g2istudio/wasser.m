@@ -93,10 +93,15 @@ class VersusController extends Controller
         return collect(array_keys(self::ROWS))->filter(fn ($k) => self::filled($cards[0][$k] ?? null) && self::filled($cards[1][$k] ?? null))->count() >= self::MIN_ROWS;
     }
 
-    /** Comparison pages for the sitemap and for links on category pages. @return Collection<int,string> */
+    /**
+     * Comparison pages for the sitemap and for links on the home and category pages. Counting them takes seconds and products
+     * change all day: visitors get the last list, a new one is counted after the response. Hidden products drop out at once.
+     *
+     * @return Collection<int,string>
+     */
     public static function indexablePairs(): Collection
     {
-        return collect(\Illuminate\Support\Facades\Cache::remember('versus.indexable.'.\App\Support\CatalogVersion::get(), 86400, function () {
+        $pairs = \Illuminate\Support\Facades\Cache::flexible('versus.indexable', [600, 604800], function () {
             $products = Product::confirmed()->whereNotNull('price')->whereNotNull('category_id')->with(['brand', 'category', 'replacementFilters'])->get()->keyBy('slug');
 
             return self::allPairs()->filter(function ($pair) use ($products) {
@@ -104,7 +109,14 @@ class VersusController extends Controller
 
                 return isset($products[$a], $products[$b]) && self::indexable($products[$a], $products[$b]);
             })->values()->all();
-        }));
+        });
+        $live = Product::confirmed()->pluck('id', 'slug');
+
+        return collect($pairs)->filter(function ($pair) use ($live) {
+            [$a, $b] = explode('-vs-', $pair);
+
+            return isset($live[$a], $live[$b]);
+        })->values();
     }
 
     /** One sentence with the real difference, in both languages. @return array{de: string, en: string} */
