@@ -32,6 +32,7 @@
 ])
 
 @push('head')
+<meta name="wm-description-en" content="{{ \App\Support\EnglishText::product($product) }}">
 <link rel="canonical" href="{{ $canonical }}">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <meta property="og:title" content="{{ $name }}">

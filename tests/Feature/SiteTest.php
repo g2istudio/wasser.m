@@ -36,7 +36,10 @@ class SiteTest extends TestCase
         $this->get('/products.html')->assertRedirect('/products')->assertStatus(301);
         $this->get('/index.html')->assertRedirect('/')->assertStatus(301);
         $this->get('/reviews')->assertRedirect('/community')->assertStatus(301);
-        $this->get('/does-not-exist')->assertRedirect('/')->assertStatus(301);
+        $this->get('/hydrogen-bottles')->assertRedirect('/kategorien/wasserstoffflaschen')->assertStatus(301);
+        $this->get('/community/reviews/blackwater-pearl-beispiel-a')->assertRedirect('/community')->assertStatus(301);
+        $this->get('/does-not-exist')->assertNotFound()->assertSee('Diese Seite gibt es nicht')->assertSee('noindex', false);
+        $this->get('/en/does-not-exist')->assertNotFound()->assertSee('This page does not exist');
     }
 
     public function test_feeds_and_sitemap(): void
@@ -223,7 +226,16 @@ class SiteTest extends TestCase
         $this->get('/en/vergleich/'.$pair)->assertOk()->assertSee('<html lang="en">', false)->assertSee('Similar comparisons');
         $this->get('/en/finder')->assertOk()->assertSee('Which system is right for me?');
         $this->get('/en/index.html')->assertRedirect('/en');
-        $this->get('/sitemap.xml')->assertOk()->assertSee('/en/vergleich/'.$pair, false);
+        
+        // only comparisons with enough shared data are offered to search engines
+        $strong = \App\Http\Controllers\VersusController::indexablePairs();
+        $weak = \App\Http\Controllers\VersusController::allPairs()->diff($strong)->first();
+        $this->get('/vergleich/'.$weak)->assertOk()->assertSee('content="noindex,follow', false);
+        $sitemap = $this->get('/sitemap.xml')->assertOk()->assertDontSee('/vergleich/'.$weak.'<', false);
+        foreach ($strong->take(1) as $pair) {
+            $this->get('/vergleich/'.$pair)->assertOk()->assertSee('content="index,follow', false);
+            $sitemap->assertSee('/en/vergleich/'.$pair, false);
+        }
     }
 
     public function test_outreach_drafts_need_approval_and_sending_is_off_by_default(): void
@@ -304,9 +316,9 @@ class SiteTest extends TestCase
         $this->get('/products/jx-judo-i-fill')->assertOk();
         $this->get('/products/jx-judo-i-fill-weiss')->assertRedirect('/products/jx-judo-i-fill')->assertStatus(301);
         $this->get('/products/jx-judo-old-part')->assertRedirect('/brands/judo-x')->assertStatus(302);
-        $this->get('/products/nothing-like-this')->assertRedirect('/products')->assertStatus(301);
-        $this->get('/brands/unknown-brand')->assertRedirect('/brands');
-        $this->get('/some/old/page')->assertRedirect('/');
+        $this->get('/products/nothing-like-this')->assertNotFound();
+        $this->get('/brands/unknown-brand')->assertNotFound();
+        $this->get('/some/old/page')->assertNotFound();
         $this->get('/assets/img/missing.jpg')->assertNotFound();
         $this->get('/vergleich/jx-judo-i-fill')->assertRedirect('/products/jx-judo-i-fill');
         $this->get('/professionals/anfrage')->assertRedirect('/professionals');

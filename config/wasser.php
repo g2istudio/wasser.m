@@ -5,7 +5,22 @@ return [
     'site_url' => rtrim(env('WASSER_SITE_URL', 'https://wasser.market'), '/'),
     'gtag_id' => env('WASSER_GTAG_ID', 'G-XYC4SQT8L5'),
     // Bump to bust browser caches of /assets/*.css and *.js.
-    'asset_version' => env('WASSER_ASSET_VERSION', '20261223-care1'),
+    'asset_version' => env('WASSER_ASSET_VERSION', '20261224-seo1'),
+
+    // Provider named in Impressum and Datenschutz. The repository is public: address, owner and register data that are not
+    // published elsewhere are set in the environment only; empty values are left out on the pages.
+    'company' => [
+        'name' => env('WASSER_COMPANY_NAME', 'Yoodo Marketplace Inc.'),
+        'owner' => env('WASSER_COMPANY_OWNER'),
+        'street' => env('WASSER_COMPANY_STREET'),
+        'city' => env('WASSER_COMPANY_CITY', 'Bacolor, Pampanga'),
+        'country_de' => env('WASSER_COMPANY_COUNTRY_DE', 'Philippinen'),
+        'country_en' => env('WASSER_COMPANY_COUNTRY_EN', 'Philippines'),
+        'email' => env('WASSER_COMPANY_EMAIL', 'support@yoodo.ph'),
+        'phone' => env('WASSER_COMPANY_PHONE'),
+        'register' => env('WASSER_COMPANY_REGISTER'),
+        'eu_representative' => env('WASSER_COMPANY_EU_REPRESENTATIVE'),  // Art. 27 GDPR
+    ],
 
     // Receives installer requests and new installer registrations.
     'admin_email' => env('WASSER_ADMIN_EMAIL'),

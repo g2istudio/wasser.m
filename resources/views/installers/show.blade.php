@@ -8,7 +8,7 @@
 @push('head')
 <link rel="canonical" href="{{ $site }}/professionals/{{ $installer->slug }}">
 <meta name="robots" content="{{ $installer->sample ? 'noindex,follow' : 'index,follow' }}">
-<script type="application/ld+json">{!! json_encode(array_filter(['@context' => 'https://schema.org', '@type' => 'HomeAndConstructionBusiness', 'name' => $installer->name, 'address' => ['@type' => 'PostalAddress', 'addressLocality' => $installer->city, 'addressRegion' => $installer->region, 'addressCountry' => 'DE'], 'telephone' => $installer->sample ? null : $installer->phone, 'url' => $installer->website, 'areaServed' => $installer->area]), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
+<script type="application/ld+json">{!! json_encode(array_filter(['@'.'context' => 'https://schema.org', '@type' => 'HomeAndConstructionBusiness', 'name' => $installer->name, 'address' => ['@type' => 'PostalAddress', 'addressLocality' => $installer->city, 'addressRegion' => $installer->region, 'addressCountry' => 'DE'], 'telephone' => $installer->sample ? null : $installer->phone, 'url' => $installer->website, 'areaServed' => $installer->area]), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
 @endpush
 
 @section('main')
@@ -20,7 +20,7 @@
 <div>
 <span class="professional-type">{{ $installer->type }}</span>
 <h1>{{ $installer->name }}</h1>
-@if ($installer->rating)<div class="professional-rating professional-profile-rating">★ {{ number_format($installer->rating, 1, ',', '') }} <span>{{ $installer->reviews_count }} {{ $installer->sample ? 'Musterbewertung' : 'Bewertungen' }}</span></div>@endif
+@if ($installer->rating && ! $installer->sample)<div class="professional-rating professional-profile-rating">★ {{ number_format($installer->rating, 1, ',', '') }} <span>{{ $installer->reviews_count }} Bewertungen</span></div>@endif
 @if ($installer->about)<p class="lead">{{ $installer->about }}</p>@endif
 <div class="professional-location">📍 {{ $installer->city }}@if ($installer->region), {{ $installer->region }}@endif @if ($installer->area) · <span data-de="Einsatzgebiet" data-en="Service area">Einsatzgebiet</span>: {{ $installer->area }}@endif @if ($installer->radius_km) · bis {{ $installer->radius_km }} km @endif</div>
 <div class="directory-specialties">@foreach ($installer->specialties ?? [] as $s)<span>{{ $s }}</span>@endforeach</div>

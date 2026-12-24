@@ -29,7 +29,7 @@ class LocalizeHtml
         }
 
         $type = (string) $response->headers->get('Content-Type');
-        if ($response->getStatusCode() < 300 && str_contains($type, 'text/html') && is_string($content = $response->getContent()) && $content !== '') {
+        if (($response->getStatusCode() < 300 || $response->getStatusCode() === 404) && str_contains($type, 'text/html') && is_string($content = $response->getContent()) && $content !== '') {
             $response->setContent(HtmlLocalizer::localize($content, $locale, $path));
             $response->headers->set('Content-Language', $locale);
         }

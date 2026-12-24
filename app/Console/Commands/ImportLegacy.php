@@ -124,8 +124,9 @@ class ImportLegacy extends Command
                 'summary' => $p['summary'] ?? null,
                 'price' => is_numeric($p['price'] ?? null) ? $p['price'] : null,
                 'currency' => $p['currency'] ?? 'EUR',
-                'rating' => is_numeric($p['rating'] ?? null) ? $p['rating'] : null,
-                'reviews_count' => (int) ($p['reviews'] ?? 0),
+                // the static site showed sample ratings: only reviews from the site itself count
+                'rating' => $current?->rating,
+                'reviews_count' => $current?->reviews_count ?? 0,
                 // Keep images already moved to our own storage (wasser:localize-images).
                 'image' => str_starts_with((string) $current?->image, 'storage/') ? $current->image : ($p['image'] ?? null),
                 'featured' => (bool) ($p['featured'] ?? false),

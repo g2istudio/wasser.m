@@ -9,3 +9,12 @@
     'mainHtml' => $page->main_html,
     'tailHtml' => $page->tail_html,
 ])
+
+
+@push('head')
+@if ($page->pageable instanceof \App\Models\Product)
+<meta name="wm-description-en" content="{{ \App\Support\EnglishText::product($page->pageable) }}">
+@elseif ($page->pageable instanceof \App\Models\Brand)
+<meta name="wm-description-en" content="{{ \App\Support\EnglishText::brand($page->pageable) }}">
+@endif
+@endpush

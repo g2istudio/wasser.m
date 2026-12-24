@@ -37,6 +37,20 @@ class PageController extends Controller
             return redirect('/'.$collapsed, 301);
         }
 
+        // Home and community are templates with live numbers. The migrated pages held sample reviews and invented figures.
+        if ($path === '') {
+            return self::home();
+        }
+        if ($path === 'community') {
+            return response()->view('community', ['reviews' => self::latestReviews(10), 'total' => \App\Models\Review::approved()->whereNotNull('body')->count()]);
+        }
+        if (str_starts_with($path, 'community/')) {
+            return redirect('/community', 301);
+        }
+        if ($path === 'hydrogen-bottles') {
+            return redirect(\App\Support\CategoryPages::url('wasserstoffflaschen'), 301);
+        }
+
         $page = null;
         if (app()->getLocale() === 'en') {
             // Articles with a separate English page ("articles/x-en").
@@ -58,7 +72,7 @@ class PageController extends Controller
         $preview = null;
         if ($page && $page->pageable instanceof Product && $page->pageable->status !== Product::STATUS_PUBLISHED) {
             if (! self::canPreview($page->pageable)) {
-                return self::fallback($path) ?? abort(404);
+                return self::fallback($path) ?? self::notFound();
             }
             $preview = $page->pageable;
         }
@@ -83,7 +97,7 @@ class PageController extends Controller
         }
         if ($page) {
             if ($page->raw_html !== null) {
-                return new Response($page->raw_html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+                return new Response(preg_replace('#<script\b[^>]*googletagmanager[^>]*></script>\s*(?:<script>.*?</script>)?#s', '', $page->raw_html), 200, ['Content-Type' => 'text/html; charset=UTF-8']);
             }
 
             if ($page->pageable instanceof Product) {
@@ -107,6 +121,10 @@ class PageController extends Controller
                 $page->main_html = \App\Support\BrandLogo::productPage($page->main_html, $page->pageable->brand);
                 [$page->main_html, $page->head_html] = \App\Support\LivePrices::productPage($page->pageable, $page->main_html, $page->head_html);
             }
+            [$page->main_html, $page->head_html] = \App\Support\SampleContent::strip((string) $page->main_html, (string) $page->head_html);
+            if (preg_match('#^articles/(.+?)(-en)?$#', $page->path, $am)) {
+                $page->main_html = self::injectBeforeMainEnd($page->main_html, \App\Support\CategoryPages::articleBlock($am[1]));
+            }
             $page->main_html = \App\Support\LivePrices::cards($page->main_html);
             // stored legacy links "products/x" break on "/products/" (-> /products/products/x): make them absolute
             $page->main_html = preg_replace('#\b(href|src)="(?!/|https?:|mailto:|tel:|\#|data:)(products|brands|articles|assets|compare|knowledge|technologies|finder|community|professionals)\b#', '$1="/$2', $page->main_html);
@@ -119,7 +137,7 @@ class PageController extends Controller
         if (preg_match('#^products/([a-z0-9-]+)$#', $path, $m)) {
             $product = Product::with('brand')->where('slug', $m[1])->first();
             if (! $product || ($product->status !== Product::STATUS_PUBLISHED && ! self::canPreview($product))) {
-                return self::fallback($path) ?? abort(404);
+                return self::fallback($path) ?? self::notFound();
             }
 
             return self::markPreview(response()->view('products.show', ['product' => $product]),
@@ -130,28 +148,51 @@ class PageController extends Controller
         if (preg_match('#^brands/([a-z0-9-]+)$#', $path, $m)) {
             $brand = \App\Models\Brand::public()->where('slug', $m[1])->first();
             if (! $brand || ! $brand->products()->published()->exists()) {
-                return self::fallback($path) ?? abort(404);
+                return self::fallback($path) ?? self::notFound();
             }
 
             return self::brandPage($brand);
         }
 
-        return self::fallback($path) ?? abort(404);
+        return self::fallback($path) ?? self::notFound();
+    }
+
+    private static function home()
+    {
+        $products = Product::published();
+
+        return response()->view('home', [
+            'productCount' => (clone $products)->count(),
+            'brandCount' => \App\Models\Brand::public()->whereHas('products', fn ($q) => $q->published())->count(),
+            'pricedCount' => (clone $products)->whereNotNull('price')->count(),
+            'counts' => $counts = \App\Support\CategoryPages::counts(),
+            'featured' => collect(['umkehrosmoseanlagen', 'trinkwasserfilter', 'wasserenthaerter', 'wasserspender'])
+                ->filter(fn ($key) => isset($counts[$key]))->map(fn ($key) => \App\Support\CategoryPages::products($key)->first())->filter()->unique('id')->values(),
+            'pairs' => VersusController::indexablePairs()->take(6),
+            'reviews' => self::latestReviews(3),
+        ]);
+    }
+
+    private static function latestReviews(int $limit)
+    {
+        return \App\Models\Review::approved()->whereNotNull('body')->whereHas('product', fn ($q) => $q->published())
+            ->with('product.brand')->latest()->limit($limit)->get();
+    }
+
+    /** Page with search and categories, status 404: search engines drop addresses that never had a page. */
+    public static function notFound(): Response
+    {
+        return new Response(view('errors.404')->render(), 404, ['Content-Type' => 'text/html; charset=UTF-8']);
     }
 
     /**
-     * Old, hidden or mistyped addresses (Search Console 404s): a permanent redirect to the closest live page.
+     * Old, hidden or mistyped addresses with a clear successor redirect to it.
      * A hidden product goes to its brand or the catalogue with 302, because it may be published later.
-     * Files (".jpg", ".pdf") stay 404.
+     * Everything else is null: 404.
      */
     private static function fallback(string $path): ?\Illuminate\Http\RedirectResponse
     {
-        if ($path === '' || preg_match('#\.[a-z0-9]{2,5}$#i', $path) || preg_match('#^(admin|brand-portal|api|livewire|filament|storage|data)(/|$)#', $path)) {
-            return null;
-        }
-        $live = fn (string $p) => Page::where('path', $p)->whereNull('pageable_id')->exists();
-
-        if (preg_match('#^products/([a-z0-9-]+)#', $path, $m)) {
+        if (preg_match('#^products/([a-z0-9-]+)$#', $path, $m)) {
             $slug = $m[1];
             $hidden = Product::where('slug', $slug)->first();
             if ($hidden) {
@@ -170,32 +211,19 @@ class PageController extends Controller
                     [$best, $bestLen] = [$candidate, $len];
                 }
             }
-            if ($best && $bestLen >= max(8, (int) (strlen($slug) * 0.6))) {
-                return redirect('/products/'.$best, 301);
-            }
 
-            return redirect('/products', 301);
+            return $best && $bestLen >= max(8, (int) (strlen($slug) * 0.6)) ? redirect('/products/'.$best, 301) : null;
         }
         // "/vergleich/one-product" (no "-vs-"): the product itself
         if (preg_match('#^vergleich/([a-z0-9-]+)$#', $path, $m)) {
-            return redirect(Product::published()->where('slug', $m[1])->exists() ? '/products/'.$m[1] : '/compare', 301);
+            return Product::published()->where('slug', $m[1])->exists() ? redirect('/products/'.$m[1], 301) : null;
         }
-        if (str_starts_with($path, 'brands/')) {
-            return redirect('/brands', 301);
-        }
-        if (str_starts_with($path, 'articles/')) {
-            return redirect('/knowledge', 301);
-        }
-        // closest live parent ("/technologies/x/y" -> "/technologies"), else the home page
-        $parts = explode('/', $path);
-        while (count($parts) > 1) {
-            array_pop($parts);
-            if ($live(implode('/', $parts))) {
-                return redirect('/'.implode('/', $parts), 301);
-            }
+        // a known brand without public products
+        if (preg_match('#^brands/([a-z0-9-]+)$#', $path, $m) && \App\Models\Brand::where('slug', $m[1])->exists()) {
+            return redirect('/brands', 302);
         }
 
-        return redirect('/', 301);
+        return in_array($path, ['articles', 'ratgeber'], true) ? redirect('/knowledge', 301) : null;
     }
 
     private static function brandPage(\App\Models\Brand $brand)

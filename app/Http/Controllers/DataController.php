@@ -77,6 +77,8 @@ class DataController extends Controller
         $emptyBrands = \App\Models\Brand::whereDoesntHave('products', fn ($q) => $q->published())->pluck('slug')->flip();
         $pages = $pages->reject(fn ($p) => ($p->pageable instanceof Product && $p->pageable->status !== Product::STATUS_PUBLISHED)
             || (preg_match('#^brands/(.+?)(-en)?$#', $p->path, $m) && isset($emptyBrands[$m[1]])))->values();
+        // sample reviews and the old bottle list redirect
+        $pages = $pages->reject(fn ($p) => str_starts_with($p->path, 'community/') || $p->path === 'hydrogen-bottles')->values();
         $paths = $pages->pluck('path')->flip();
         $extra = Product::published()->with('brand')->get()->reject(fn ($p) => isset($paths['products/'.$p->slug]));
         $brands = \App\Models\Brand::public()->whereHas('products', fn ($q) => $q->published())->get()

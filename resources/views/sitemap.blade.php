@@ -6,14 +6,15 @@
 @php($deLoc = $isTwin ? null : $site.'/'.$page->path)
 @php($enLoc = $site.'/en'.($isTwin ? '/'.substr($page->path, 0, -3) : ($page->path === '' ? '' : '/'.$page->path)))
 @foreach (array_filter([$deLoc, ($isTwin || ! $pages->contains('path', $page->path.'-en')) ? $enLoc : null]) as $loc)
-<url><loc>{{ $loc }}</loc>@if ($page->lastmod)<lastmod>{{ $page->lastmod->toDateString() }}</lastmod>@endif @if ($img)<image:image><image:loc>{{ str_starts_with($img, 'http') && ! str_starts_with($img, url('/')) ? $img : $site.'/'.ltrim(parse_url($img, PHP_URL_PATH), '/') }}</image:loc><image:title>{{ $page->pageable->fullName() }}</image:title></image:image>@endif</url>
+<url><loc>{{ $loc }}</loc>@if ($lastmod = $page->path === '' ? \Illuminate\Support\Carbon::parse(\App\Models\Product::published()->max('updated_at')) : $page->lastmod)<lastmod>{{ $lastmod->toDateString() }}</lastmod>@endif @if ($img)<image:image><image:loc>{{ str_starts_with($img, 'http') && ! str_starts_with($img, url('/')) ? $img : $site.'/'.ltrim(parse_url($img, PHP_URL_PATH), '/') }}</image:loc><image:title>{{ $page->pageable->fullName() }}</image:title></image:image>@endif</url>
 @endforeach
 @endforeach
-@foreach (\App\Http\Controllers\VersusController::allPairs() as $pair)
+@foreach (\App\Http\Controllers\VersusController::indexablePairs() as $pair)
 <url><loc>{{ $site }}/vergleich/{{ $pair }}</loc></url>
 <url><loc>{{ $site }}/en/vergleich/{{ $pair }}</loc></url>
 @endforeach
-@foreach (['finder', 'suche', 'kostenrechner', 'wasserqualitaet', 'professionals'] as $tool)
+@foreach (array_merge(['kategorien'], array_map(fn ($k) => 'kategorien/'.$k, array_keys(\App\Support\CategoryPages::counts())), ['finder', 'suche', 'kostenrechner', 'wasserqualitaet'],
+    \App\Models\Installer::published()->where('sample', false)->exists() ? ['professionals'] : []) as $tool)
 <url><loc>{{ $site }}/{{ $tool }}</loc></url>
 <url><loc>{{ $site }}/en/{{ $tool }}</loc></url>
 @endforeach
@@ -22,8 +23,10 @@
 @endforeach
 @foreach ($brands ?? [] as $brand)
 <url><loc>{{ $site }}/brands/{{ $brand->slug }}</loc></url>
+<url><loc>{{ $site }}/en/brands/{{ $brand->slug }}</loc></url>
 @endforeach
 @foreach ($extra as $product)
 <url><loc>{{ $site }}/products/{{ $product->slug }}</loc><lastmod>{{ $product->updated_at->toDateString() }}</lastmod></url>
+<url><loc>{{ $site }}/en/products/{{ $product->slug }}</loc><lastmod>{{ $product->updated_at->toDateString() }}</lastmod></url>
 @endforeach
 </urlset>

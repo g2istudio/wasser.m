@@ -5,6 +5,7 @@
 </a>
 <nav aria-label="Hauptnavigation" class="desktop-nav">
 <a data-de="Produkte" data-en="Products" href="/products">Produkte</a>
+<a data-de="Kategorien" data-en="Categories" href="/kategorien">Kategorien</a>
 <a data-de="Marken" data-en="Brands" href="/brands">Marken</a>
 <a data-de="Vergleichen" data-en="Compare" href="/compare">Vergleichen</a>
 <a data-de="Anlage finden" data-en="Find a system" href="/finder">Anlage finden</a>
@@ -32,7 +33,7 @@
 </div>
 <div aria-hidden="true" class="mobile-nav-panel">
 <div class="container mobile-nav-inner">
-<a href="/products">Produkte</a><a href="/brands">Marken</a><a href="/compare">Vergleichen</a><a href="/finder">Anlage finden</a><a href="/kostenrechner">Kostenrechner</a><a href="/wasserqualitaet">Wasserqualität</a><a href="/community">Community</a><a href="/knowledge">Wasserwissen</a><a href="/technologies">Technologien</a>
+<a href="/products">Produkte</a><a href="/kategorien" data-de="Kategorien" data-en="Categories">Kategorien</a><a href="/brands">Marken</a><a href="/compare">Vergleichen</a><a href="/finder">Anlage finden</a><a href="/kostenrechner">Kostenrechner</a><a href="/wasserqualitaet">Wasserqualität</a><a href="/community">Community</a><a href="/knowledge">Wasserwissen</a><a href="/technologies">Technologien</a>
 </div>
 </div>
 </header>

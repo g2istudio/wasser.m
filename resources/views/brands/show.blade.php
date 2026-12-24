@@ -19,6 +19,7 @@
 ])
 
 @push('head')
+<meta name="wm-description-en" content="{{ \App\Support\EnglishText::brand($brand) }}">
 <link rel="canonical" href="{{ $canonical }}">
 <meta name="robots" content="index,follow">
 <meta property="og:title" content="{{ $brand->name }}">
