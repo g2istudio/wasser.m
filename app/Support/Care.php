@@ -64,7 +64,7 @@ class Care
         return strtr($value, ['Jahre Ersatzteilgarantie' => 'years spare parts guarantee', 'Jahre Produktgarantie' => 'years product warranty', 'verlängerbar' => 'extendable',
             'erweiterbar' => 'extendable', 'Ersatzteile' => 'spare parts', 'Monate' => 'months', 'Jahre' => 'years', 'Jahr' => 'year', 'bis zu' => 'up to', 'auf das Edelstahlgehäuse' => 'on the stainless steel housing', ' bis ' => ' up to ',
             'auf das Gehäuse' => 'on the housing', 'bei Registrierung' => 'with registration', '(gesetzlich)' => '(statutory)', 'Ersatzkartuschen' => 'of replacement cartridges',
-            'Ventil' => 'valve', 'Harztank' => 'resin tank']);
+            'Ventil' => 'valve', 'Harztank' => 'resin tank', 'bei jährlicher Wartung' => 'with annual service']);
     }
 
     private static function fact(Product $p, string $field): ?string
