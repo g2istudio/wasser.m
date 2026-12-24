@@ -110,6 +110,25 @@ class ProductCareTest extends TestCase
         $this->assertSame(['Neuer Filter'], $p->careItems()->where('origin', 'agent')->where('visible', true)->pluck('name')->all());
     }
 
+    public function test_a_product_with_its_own_check_date_updates_rows_read_that_day(): void
+    {
+        $p = $this->product('acme-new', 'countertop-ro');
+        $sameDay = $p->replacementFilters()->create(['name' => 'PCB', 'lifetime_months' => 6, 'origin' => 'agent', 'checked_at' => '2026-12-24']);
+        $later = $p->replacementFilters()->create(['name' => 'RO', 'price' => 80, 'currency' => 'EUR', 'origin' => 'agent', 'checked_at' => '2026-12-28']);
+        $entry = ['slug' => 'acme-new', 'checked' => '2026-12-24', 'items' => [
+            ['kind' => 'filter', 'name' => 'PCB-Filter', 'months' => 12, 'price' => 58, 'currency' => 'EUR', 'url' => 'https://acme.test/pcb', 'was' => ['PCB']],
+            ['kind' => 'filter', 'name' => 'RO', 'price' => 99, 'currency' => 'EUR', 'url' => 'https://acme.test/ro'],
+        ]];
+        $this->import([$entry]);
+        $this->assertSame(['PCB-Filter', 12.0, 58.0, 'curated'], [$sameDay->fresh()->name, $sameDay->fresh()->lifetime_months, $sameDay->fresh()->price, $sameDay->fresh()->origin]);
+        $this->assertSame(80.0, $later->fresh()->price);
+
+        // once taken over, a price changed on that day stays
+        $sameDay->fresh()->update(['price' => 61]);
+        $this->import([$entry]);
+        $this->assertSame(61.0, $sameDay->fresh()->price);
+    }
+
     public function test_filters_kept_by_the_brand_are_left_alone(): void
     {
         $p = $this->product('acme-own', 'countertop-ro', ['brand_fields' => ['filters']]);

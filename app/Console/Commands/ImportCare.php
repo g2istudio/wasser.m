@@ -57,7 +57,7 @@ class ImportCare extends Command
             if (in_array('filters', $product->brand_fields ?? [], true)) {
                 $n['brand keeps its list']++;
             } else {
-                $this->items($product, $entry, $data['checked'], $n);
+                $this->items($product, $entry, $entry['checked'] ?? $data['checked'], $n);
             }
         }
         foreach ($data['brands'] ?? [] as $name => $service) {
@@ -180,7 +180,9 @@ class ImportCare extends Command
     {
         $byHand = $row->exists && $this->byHand($row);
         // a price that was read later (agent, admin) is not set back by a second run
-        $newer = $row->exists && ! $byHand && ($this->option('refresh') || ! $row->checked_at || $row->checked_at->toDateString() < $checked);
+        $read = $row->checked_at?->toDateString();
+        // a row the agent read on the same day has not been compared with the file yet
+        $newer = $row->exists && ! $byHand && ($this->option('refresh') || ! $read || $read < $checked || ($read === $checked && $row->origin !== 'curated'));
         $set = function (string $field, mixed $value, bool $overwrite) use ($row) {
             if ($value !== null && ($overwrite || $row->{$field} === null || $row->{$field} === '')) {
                 $row->{$field} = $value;
