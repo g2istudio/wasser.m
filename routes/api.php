@@ -24,6 +24,10 @@ Route::get('/reviews', [ReviewController::class, 'index'])->middleware('throttle
 Route::post('/reviews', [ReviewController::class, 'store'])->middleware('throttle:5,10');
 Route::post('/reviews/{review}/helpful', [ReviewController::class, 'helpful'])->middleware('throttle:30,1');
 
+// Compare a product from another shop (/compare); limits per visitor and day are in the controller.
+Route::post('/link-checks', [\App\Http\Controllers\Api\LinkCheckController::class, 'store'])->middleware('throttle:20,1');
+Route::get('/link-checks/{token}', [\App\Http\Controllers\Api\LinkCheckController::class, 'show'])->where('token', '[A-Za-z0-9]{24}')->middleware('throttle:120,1');
+
 // System finder (quiz) recommendations.
 Route::get('/finder', FinderController::class)->middleware('throttle:60,1');
 

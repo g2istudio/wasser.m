@@ -63,6 +63,10 @@ class DataController extends Controller
             return 'window.WM_PRODUCTS='.json_encode($cards, self::FLAGS | JSON_HEX_TAG).';';
         });
 
+        if (config('wasser.links.enabled')) {
+            $js .= 'window.WM_LINKS=true;';  // the form for links of other shops on /compare
+        }
+
         return response($js, 200, [
             'Content-Type' => 'application/javascript; charset=UTF-8',
             'Cache-Control' => 'public, max-age=300',
@@ -78,7 +82,7 @@ class DataController extends Controller
         $pages = $pages->reject(fn ($p) => ($p->pageable instanceof Product && $p->pageable->status !== Product::STATUS_PUBLISHED)
             || (preg_match('#^brands/(.+?)(-en)?$#', $p->path, $m) && isset($emptyBrands[$m[1]])))->values();
         $paths = $pages->pluck('path')->flip();
-        $extra = Product::published()->with('brand')->get()->reject(fn ($p) => isset($paths['products/'.$p->slug]));
+        $extra = Product::confirmed()->with('brand')->get()->reject(fn ($p) => isset($paths['products/'.$p->slug]));
         $brands = \App\Models\Brand::public()->whereHas('products', fn ($q) => $q->published())->get()
             ->reject(fn ($b) => isset($paths['brands/'.$b->slug]));
 

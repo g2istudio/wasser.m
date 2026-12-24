@@ -24,6 +24,7 @@
         ['@type' => 'ListItem', 'position' => 2, 'name' => 'Produkte', 'item' => $site.'/products'],
         ['@type' => 'ListItem', 'position' => 3, 'name' => $name, 'item' => $canonical],
     ]];
+    $linkHost = $product->extra['link_import']['host'] ?? null;  // read from a shop page (/compare)
     $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG;
 @endphp
 @extends('layouts.site', [
@@ -33,7 +34,7 @@
 
 @push('head')
 <link rel="canonical" href="{{ $canonical }}">
-<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="robots" content="{{ $product->needs_check ? 'noindex,nofollow' : 'index,follow,max-image-preview:large,max-snippet:-1' }}">
 <meta property="og:title" content="{{ $name }}">
 <meta property="og:description" content="{{ \Illuminate\Support\Str::limit($summary, 200) }}">
 <meta property="og:type" content="product">
@@ -42,7 +43,9 @@
 <meta property="og:image" content="{{ $imgAbs }}">
 <meta name="twitter:image" content="{{ $imgAbs }}">
 @endif
+@if (! $product->needs_check)
 <script type="application/ld+json">{!! json_encode($ld, $json) !!}</script>
+@endif
 <script type="application/ld+json">{!! json_encode($crumbs, $json) !!}</script>
 @endpush
 
@@ -60,8 +63,10 @@
 <h1>{{ $name }}</h1>
 <p class="lead">{{ $summary }}</p>
 <div class="price">{{ $price }}</div>
-@if (preg_match("#^https?://#", (string) $product->source_url))
-<p><a class="btn primary" href="{{ $product->source_url }}" target="_blank" rel="nofollow noopener">Offizielle Produktseite ↗</a></p>
+@if ($product->needs_check)
+<p class="unverified-note"><b data-de="Noch nicht geprüft." data-en="Not verified yet.">Noch nicht geprüft.</b> <span data-de="Die Angaben wurden automatisch von der Seite {{ $linkHost }} übernommen." data-en="The data was taken automatically from the page {{ $linkHost }}.">Die Angaben wurden automatisch von der Seite {{ $linkHost }} übernommen.</span></p>
+@elseif (preg_match("#^https?://#", (string) $product->source_url))
+<p><a class="btn primary" href="{{ $product->source_url }}" target="_blank" rel="nofollow noopener">@if ($linkHost)<span data-de="Zur Produktseite" data-en="Go to the product page">Zur Produktseite</span>@else{{ 'Offizielle Produktseite' }}@endif ↗</a></p>
 @endif
 </div>
 </section>
@@ -81,7 +86,11 @@
 <h2>Beschreibung</h2>
 <p>{{ $summary }}</p>
 <h2>Datenhinweis</h2>
+@if ($linkHost)
+<p><span data-de="Technische Angaben stammen von der Produktseite auf {{ $linkHost }}. Varianten und Verfügbarkeit können sich ändern." data-en="Technical data comes from the product page on {{ $linkHost }}. Variants and availability may change.">Technische Angaben stammen von der Produktseite auf {{ $linkHost }}. Varianten und Verfügbarkeit können sich ändern.</span></p>
+@else
 <p>Technische Angaben stammen von der verlinkten offiziellen Herstellerquelle. Varianten und Verfügbarkeit können sich ändern.</p>
+@endif
 </section>
 <aside>
 <div class="panel">

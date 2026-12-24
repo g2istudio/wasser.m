@@ -21,6 +21,7 @@ class ProductsTable
     {
         return $table
             ->defaultSort('updated_at', 'desc')
+            ->recordClasses(fn (Product $r) => $r->needs_check ? 'wm-needs-check' : null)
             ->columns([
                 ImageColumn::make('image')->getStateUsing(fn (Product $r) => $r->imageUrl())->square(),
                 TextColumn::make('name')->searchable()->sortable()->description(fn (Product $r) => $r->slug),
@@ -29,6 +30,8 @@ class ProductsTable
                 TextColumn::make('price')->money(fn (Product $r) => $r->currency)->sortable(),
                 TextColumn::make('status')->badge()->colors(['success' => Product::STATUS_PUBLISHED, 'warning' => Product::STATUS_REVIEW, 'info' => Product::STATUS_SUBMITTED])
                     ->formatStateUsing(fn (string $state) => Product::STATUS_LABELS[$state] ?? $state),
+                TextColumn::make('needs_check')->label('Aus Besucher-Link')->badge()->color('warning')->toggleable()
+                    ->state(fn (Product $r) => $r->needs_check ? 'Neu, bitte prüfen' : null),
                 TextColumn::make('gate')->label('Zurückgehalten')->wrap()->toggleable()
                     ->state(fn (Product $r) => $r->status === Product::STATUS_PUBLISHED ? null : (implode(', ', app(\App\Services\PublishGate::class)->reasons($r)) ?: 'bereit')),
                 TextColumn::make('missing')->label('Beim Hersteller anfragen')->toggleable()->badge()->color('warning')
@@ -39,6 +42,7 @@ class ProductsTable
             ])
             ->filters([
                 SelectFilter::make('status')->options(Product::STATUS_LABELS),
+                \Filament\Tables\Filters\Filter::make('needs_check')->label('Nur ungeprüfte aus Links')->toggle()->query(fn ($query) => $query->where('needs_check', true)),
                 SelectFilter::make('brand')->relationship('brand', 'name')->searchable(),
                 SelectFilter::make('missing')->label('Fehlende Angabe')->options(\App\Support\MissingData::options())
                     ->query(fn ($query, array $data) => ($data['value'] ?? null) ? $query->whereJsonContains('missing_fields', $data['value']) : $query),
@@ -54,6 +58,7 @@ class ProductsTable
                     ->visible(fn (Product $r) => $r->status === Product::STATUS_SUBMITTED)
                     ->schema([\Filament\Forms\Components\Textarea::make('note')->label('Was soll die Marke korrigieren?')->required()->maxLength(1000)])
                     ->action(fn (Product $r, array $data) => $r->update(['status' => Product::STATUS_DRAFT, 'review_note' => $data['note']])),
+                ...\App\Filament\Resources\Products\LinkProductActions::make(),
                 EditAction::make(),
             ])
             ->toolbarActions([

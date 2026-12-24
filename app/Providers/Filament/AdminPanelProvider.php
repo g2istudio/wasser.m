@@ -33,6 +33,9 @@ class AdminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Blue,
             ])
+            // products from visitors' links that wait for a decision
+            ->renderHook(\Filament\View\PanelsRenderHook::HEAD_END, fn () => new \Illuminate\Support\HtmlString(
+                '<style>.wm-needs-check,.wm-needs-check:hover{background-color:#fef3c7!important}.dark .wm-needs-check,.dark .wm-needs-check:hover{background-color:#78350f66!important}</style>'))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([

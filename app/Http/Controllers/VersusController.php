@@ -35,7 +35,7 @@ class VersusController extends Controller
     {
         $parts = explode('-vs-', $pair);
         abort_unless(count($parts) === 2, 404);
-        $products = Product::published()->with(['brand', 'category', 'replacementFilters'])->whereIn('slug', $parts)->get()->keyBy('slug');
+        $products = Product::confirmed()->with(['brand', 'category', 'replacementFilters'])->whereIn('slug', $parts)->get()->keyBy('slug');
         abort_unless($products->count() === 2, 404);
         $sorted = collect($parts)->sort()->values()->all();
         if ($sorted !== $parts) {
@@ -70,7 +70,10 @@ class VersusController extends Controller
     /** Comparable products: same category, closest price. @return Collection<int,string> pair slugs */
     public static function pairsFor(Product $p, int $limit = 3, ?Collection $pool = null): Collection
     {
-        $pool ??= Product::published()->where('category_id', $p->category_id)->whereKeyNot($p->id)->get(['id', 'slug', 'price', 'category_id']);
+        if ($p->needs_check) {
+            return collect();
+        }
+        $pool ??= Product::confirmed()->where('category_id', $p->category_id)->whereKeyNot($p->id)->get(['id', 'slug', 'price', 'category_id']);
 
         return $pool->where('category_id', $p->category_id)->where('id', '!=', $p->id)
             ->sortBy(fn ($o) => abs(($o->price ?? 1e6) - ($p->price ?? 1e6)))->take($limit)
@@ -80,7 +83,7 @@ class VersusController extends Controller
     /** Every comparison page linked from the site (for the sitemap). */
     public static function allPairs(): Collection
     {
-        $pool = Product::published()->whereNotNull('category_id')->get(['id', 'slug', 'price', 'category_id']);
+        $pool = Product::confirmed()->whereNotNull('category_id')->get(['id', 'slug', 'price', 'category_id']);
 
         return $pool->flatMap(fn ($p) => self::pairsFor($p, 3, $pool))->unique()->values();
     }

@@ -122,8 +122,12 @@ class PageController extends Controller
                 return self::fallback($path) ?? abort(404);
             }
 
-            return self::markPreview(response()->view('products.show', ['product' => $product]),
-                $product->status !== Product::STATUS_PUBLISHED ? $product : null);
+            $response = response()->view('products.show', ['product' => $product]);
+            if ($product->needs_check) {
+                $response->header('X-Robots-Tag', 'noindex');
+            }
+
+            return self::markPreview($response, $product->status !== Product::STATUS_PUBLISHED ? $product : null);
         }
 
         // Brands added by the discovery batches have no legacy page: rendered from the template
