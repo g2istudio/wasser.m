@@ -7,7 +7,13 @@ function storageSet(key,value){try{localStorage.setItem(key,value)}catch(e){}}
 let selected=[];
 try{selected=JSON.parse(storageGet('wasserCompare','[]'))||[]}catch(e){selected=[]}
 try{const sharedIds=new URLSearchParams(location.search).get('ids');if(sharedIds&&/(^|\/)compare(?:\.html)?\/?$/.test(location.pathname))selected=sharedIds.split(',').map(x=>x.trim()).filter(Boolean)}catch(e){}
-selected=selected.filter((id,i,a)=>products.some(product=>product.id===id)&&a.indexOf(id)===i).slice(0,MAX_COMPARE);
+// Products read from a link of another shop (/compare): {id:{token,card}}. "link-<token>" also works in shared addresses.
+let linkCards={};
+try{linkCards=JSON.parse(storageGet('wasserLinkCards','{}'))||{}}catch(e){linkCards={}}
+const LINK_ID=/^link-([A-Za-z0-9]{24})$/;
+function findProduct(id){return products.find(p=>p.id===id)||(Object.hasOwn(linkCards,id)?linkCards[id].card:undefined)}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+selected=selected.filter((id,i,a)=>typeof id==='string'&&(findProduct(id)||LINK_ID.test(id))&&a.indexOf(id)===i).slice(0,MAX_COMPARE);
 storageSet('wasserCompare',JSON.stringify(selected));
 const isComparePage=/(^|\/)compare(?:\.html)?\/?$/.test(location.pathname);
 let compareDockActivated=isComparePage;
@@ -23,7 +29,7 @@ function ensureCompareDock(){
  let dock=document.querySelector('.compare-dock');if(!dock){dock=document.createElement('div');dock.className='compare-dock';document.body.appendChild(dock)}dock.setAttribute('aria-live','polite');
  dock.innerHTML=`<button class="compare-dock-close" type="button" data-compare-close aria-label="${tr('Vergleichsleiste schließen','Close comparison bar')}">×</button><div class="compare-dock-summary"><strong>${tr('Vergleich','Compare')} <span class="count">0/${MAX_COMPARE}</span></strong><div class="compare-items"></div></div><button class="btn primary small compare-dock-action" type="button" data-go-compare>${tr('Jetzt vergleichen','Compare now')}</button>`;
 }
-function renderDock(){ensureCompareDock();const dock=document.querySelector('.compare-dock');if(!dock)return;document.querySelectorAll('[data-compare]').forEach(button=>{const active=selected.includes(button.dataset.compare);button.classList.toggle('is-selected',active);button.setAttribute('aria-pressed',String(active))});if(!selected.length||!compareDockActivated||compareDockDismissed){dock.classList.remove('show');return}dock.classList.add('show');dock.querySelector('.compare-items').innerHTML=selected.map(id=>{const p=products.find(x=>x.id===id);return p?`<div class="compare-mini"><span>${p.brand} ${p.name}</span><button type="button" data-compare-remove="${p.id}" aria-label="${tr('Aus Vergleich entfernen','Remove from comparison')}">×</button></div>`:''}).join('');dock.querySelector('.count').textContent=`${selected.length}/${MAX_COMPARE}`}
+function renderDock(){ensureCompareDock();const dock=document.querySelector('.compare-dock');if(!dock)return;document.querySelectorAll('[data-compare]').forEach(button=>{const active=selected.includes(button.dataset.compare);button.classList.toggle('is-selected',active);button.setAttribute('aria-pressed',String(active))});if(!selected.length||!compareDockActivated||compareDockDismissed){dock.classList.remove('show');return}dock.classList.add('show');dock.querySelector('.compare-items').innerHTML=selected.map(id=>{const p=findProduct(id);return p?`<div class="compare-mini"><span>${esc(p.brand)} ${esc(p.name)}</span><button type="button" data-compare-remove="${esc(p.id)}" aria-label="${tr('Aus Vergleich entfernen','Remove from comparison')}">×</button></div>`:''}).join('');dock.querySelector('.count').textContent=`${selected.length}/${MAX_COMPARE}`}
 function goCompare(){location.href=basePrefix()+'compare'+(selected.length?'?ids='+selected.map(encodeURIComponent).join(','):'')}
 
 function ensureMobileNavigation(){
@@ -43,7 +49,7 @@ function linkProductCardImages(root=document){
  });
 }
 function productMatches(q){q=(q||'').trim().toLowerCase();if(!q)return products;return products.filter(p=>`${p.brand} ${p.name} ${p.cat}`.toLowerCase().includes(q)).slice(0,8)}
-function suggestionHTML(p){return `<div class="autocomplete-item" role="option" tabindex="0" data-id="${p.id}"><img src="${catalogImageSrc(p.image)}" alt=""><div><b>${p.brand} ${p.name}</b><span>${p.cat} · ${p.price}</span></div></div>`}
+function suggestionHTML(p){return `<div class="autocomplete-item" role="option" tabindex="0" data-id="${esc(p.id)}"><img src="${esc(catalogImageSrc(p.image))}" alt=""><div><b>${esc(p.brand)} ${esc(p.name)}</b><span>${esc(p.cat)} · ${esc(p.price)}</span></div></div>`}
 function navigateToProduct(p){if(p) location.href=basePrefix()+p.url}
 
 function setupGeneralAutocomplete(){
@@ -127,7 +133,7 @@ function initComparePage(){
 
   const refreshSlotValues=()=>{
     slots.forEach((slot,index)=>{
-      const product=products.find(p=>p.id===selected[index]);
+      const product=findProduct(selected[index]);
       slot.value=product?`${product.brand} ${product.name}`:'';
       syncClearButton(slot);
     });
@@ -135,11 +141,17 @@ function initComparePage(){
 
   slots.forEach((input,i)=>{
     const box=input.parentElement.querySelector('.autocomplete-results');
-    const current=products.find(p=>p.id===selected[i]);
+    const current=findProduct(selected[i]);
     if(current)input.value=`${current.brand} ${current.name}`;
     syncClearButton(input);
 
     function draw(){
+      if(window.WM_LINKS&&/^https?:\/\/\S+$/i.test(input.value.trim())){
+        box.innerHTML=`<div class="autocomplete-item" role="option" tabindex="0"><div><b>${tr('Produkt von dieser Seite vergleichen','Compare the product on this page')}</b><span>${esc(input.value.trim().slice(0,90))}</span></div></div>`;
+        box.classList.add('show');
+        box.firstElementChild.onclick=()=>{const url=input.value.trim();box.classList.remove('show');refreshSlotValues();startLinkCheck(url)};
+        return;
+      }
       const matches=productMatches(input.value);
       box.innerHTML=matches.length?matches.map(suggestionHTML).join(''):`<div class="search-no-results">${tr('Keine passenden Produkte gefunden','No matching products found')}</div>`;
       box.classList.add('show');
@@ -179,6 +191,7 @@ function initComparePage(){
   window.initCompareRefresh=refreshSlotValues;
   refreshSlotValues();
   renderCompareTable();
+  setupLinkCompare();
 }
 function ensureCompareSlots(){
  const first=document.querySelector('.compare-slot');if(!first)return;
@@ -213,8 +226,8 @@ function compareNumber(product,key){
 const compareBetter={price:'min',flow:'max',noise:'min',power:'min',warranty:'max',liter:'min',maint:'min',tco5:'min'};
 function renderCompareTable(){
  const table=document.getElementById('comparison');if(!table)return;
- const ps=selected.map(id=>products.find(p=>p.id===id)).filter(Boolean);
- if(/(^|\/)compare(?:\.html)?\/?$/.test(location.pathname)){const q=ps.length?'?ids='+ps.map(p=>encodeURIComponent(p.id)).join(','):'';if(location.search!==q)history.replaceState(null,'',location.pathname+q)}
+ const ps=selected.map(findProduct).filter(Boolean);
+ if(/(^|\/)compare(?:\.html)?\/?$/.test(location.pathname)){const q=selected.length?'?ids='+selected.map(encodeURIComponent).join(','):'';if(location.search!==q)history.replaceState(null,'',location.pathname+q)}
  if(ps.length<2){table.innerHTML=`<div style="padding:25px">${tr('Fügen Sie mindestens zwei Geräte zum Vergleich hinzu.','Add at least two products to compare.')}</div>`;return}
  const rows=[
   [tr('Allgemein','General'),null],[tr('Kategorie','Category'),'cat'],[tr('Preis','Price'),'price'],[tr('Markenland','Brand country'),'country'],
@@ -240,9 +253,90 @@ function renderCompareTable(){
  const cleaned=visibleRows.filter((r,i)=>r[1]||(visibleRows[i+1]&&visibleRows[i+1][1]));
  const note=document.getElementById('compareHiddenNote');if(note)note.textContent=hidden?`${hidden} ${tr('Zeilen ausgeblendet','rows hidden')}`:'';
  const best=key=>{const dir=compareBetter[key];if(!dir)return null;const nums=ps.map(p=>key==='tco5'?(p.tco?p.tco.total5y:null):compareNumber(p,key));const valid=nums.filter(n=>typeof n==='number'&&!isNaN(n));if(valid.length<2)return null;const target=dir==='min'?Math.min(...valid):Math.max(...valid);if(valid.every(n=>n===target))return null;return nums.map(n=>n===target)};
- const img=p=>p.image?`<img class="compare-thumb" src="${/^https?:/.test(p.image)?p.image:basePrefix()+p.image}" alt="" loading="lazy">`:'';
- table.innerHTML=`<table class="compare-table compare-cols-${ps.length}"><thead><tr><th>${tr('Parameter','Parameter')}</th>${ps.map(p=>`<th><a href="${basePrefix()+p.url}" class="compare-head-link">${img(p)}<span>${p.brand}</span><strong>${p.name}</strong></a><button type="button" class="compare-remove-col" data-remove-col="${p.id}" aria-label="${tr('Entfernen','Remove')}">×</button></th>`).join('')}</tr></thead><tbody>${cleaned.map(r=>{if(!r[1])return `<tr class="group-row"><td colspan="${ps.length+1}">${r[0]}</td></tr>`;const b=best(r[1]);return `<tr><td>${r[0]}</td>${ps.map((p,i)=>`<td${b&&b[i]?' class="is-best" title="'+tr('Bester Wert','Best value')+'"':''}>${value(p,r[1])}</td>`).join('')}</tr>`}).join('')}</tbody></table>`;
+ const img=p=>p.image?`<img class="compare-thumb" src="${esc(/^https?:/.test(p.image)?p.image:basePrefix()+p.image)}" alt="" loading="lazy">`:'';
+ const head=p=>{const inner=`${img(p)}<span>${esc(p.brand)}</span><strong>${esc(p.name)}</strong>${p.unverified?`<em class="unverified-badge">${tr('Nicht geprüft','Not verified')}</em>`:''}`;return p.url?`<a href="${esc(basePrefix()+p.url)}" class="compare-head-link">${inner}</a>`:`<div class="compare-head-link">${inner}</div>`};
+ table.innerHTML=`<table class="compare-table compare-cols-${ps.length}"><thead><tr><th>${tr('Parameter','Parameter')}</th>${ps.map(p=>`<th>${head(p)}<button type="button" class="compare-remove-col" data-remove-col="${esc(p.id)}" aria-label="${tr('Entfernen','Remove')}">×</button></th>`).join('')}</tr></thead><tbody>${cleaned.map(r=>{if(!r[1])return `<tr class="group-row"><td colspan="${ps.length+1}">${r[0]}</td></tr>`;const b=best(r[1]);return `<tr><td>${r[0]}</td>${ps.map((p,i)=>`<td${b&&b[i]?' class="is-best" title="'+tr('Bester Wert','Best value')+'"':''}>${esc(value(p,r[1]))}</td>`).join('')}</tr>`}).join('')}</tbody></table>`;
  table.querySelectorAll('[data-remove-col]').forEach(btn=>btn.addEventListener('click',()=>{selected=selected.filter(id=>id!==btn.dataset.removeCol);save();if(typeof initCompareRefresh==='function')initCompareRefresh();renderCompareTable()}));
+}
+// Compare a product from another shop: the server reads the page with Claude, this form waits for the result.
+const linkErrors={
+ invalid_url:['Bitte fügen Sie die vollständige Adresse einer Produktseite ein, zum Beispiel https://shop.de/produkt.','Please paste the full address of a product page, for example https://shop.com/product.'],
+ unsafe:['Diese Seite können wir aus Sicherheitsgründen nicht prüfen.','We cannot check this page for security reasons.'],
+ off_topic:['Auf dieser Seite haben wir kein Produkt zur Wasseraufbereitung gefunden.','We found no water treatment product on this page.'],
+ no_product:['Bitte verlinken Sie die Seite eines einzelnen Produkts, keine Startseite, Liste oder Suche.','Please link to the page of a single product, not a home page, list or search.'],
+ not_found:['Diese Seite gibt es nicht mehr.','This page no longer exists.'],
+ not_a_page:['Der Link führt zu einer Datei, nicht zu einer Produktseite.','The link leads to a file, not to a product page.'],
+ blocked:['Dieser Shop lässt keine automatischen Besucher zu.','This shop does not allow automated visitors.'],
+ unreachable:['Die Seite ist gerade nicht erreichbar.','The page cannot be reached right now.'],
+ empty:['Auf der Seite steht zu wenig lesbarer Text.','The page has too little readable text.'],
+ too_large:['Die Seite ist zu groß.','The page is too large.'],
+ limit:['Sie haben das Limit für neue Links erreicht. Bitte versuchen Sie es später noch einmal.','You have reached the limit for new links. Please try again later.'],
+ busy:['Gerade werden zu viele Links geprüft. Bitte versuchen Sie es später noch einmal.','Too many links are being checked right now. Please try again later.'],
+ failed:['Das hat leider nicht geklappt. Bitte versuchen Sie es später noch einmal.','That did not work. Please try again later.']
+};
+let linkCheckRun=0;
+function saveLinkCards(){const ids=Object.keys(linkCards);ids.filter(id=>!selected.includes(id)).slice(0,Math.max(0,ids.length-8)).forEach(id=>delete linkCards[id]);storageSet('wasserLinkCards',JSON.stringify(linkCards))}
+function linkStatus(text,type){const el=document.getElementById('linkCompareStatus');if(!el)return;el.textContent=text||'';el.className='link-compare-status'+(type?' is-'+type:'')}
+function refreshCompare(){save();if(typeof window.initCompareRefresh==='function')window.initCompareRefresh();renderCompareTable()}
+function setupLinkCompare(){
+ const slots=document.querySelector('.compare-page');
+ if(window.WM_LINKS&&slots&&!document.getElementById('linkCompare')){
+  const form=document.createElement('form');form.id='linkCompare';form.className='link-compare';form.noValidate=true;
+  form.innerHTML=`<label for="linkCompareUrl"><b>${tr('Produkt aus einem anderen Shop vergleichen','Compare a product from another shop')}</b></label><div class="link-compare-row"><input type="url" id="linkCompareUrl" inputmode="url" autocomplete="off" maxlength="2000" placeholder="https://…"><input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn primary" type="submit">${tr('Mit anderen vergleichen','Compare with others')}</button></div><div class="link-compare-text" hidden><label for="linkCompareText">${tr('Öffnen Sie die Seite selbst, markieren Sie den ganzen Text (Strg+A), kopieren Sie ihn und fügen Sie ihn hier ein:','Open the page yourself, select all text (Ctrl+A), copy it and paste it here:')}</label><textarea id="linkCompareText" rows="5" maxlength="200000"></textarea></div><p class="link-compare-status" id="linkCompareStatus" role="status"></p><p class="link-compare-note">${tr('Die Seite wird automatisch mit KI (Claude) gelesen. Passende Produkte erscheinen danach auch in unserem Katalog.','The page is read automatically with AI (Claude). Suitable products then also appear in our catalogue.')}</p>`;
+  slots.insertAdjacentElement('beforebegin',form);
+  form.addEventListener('submit',e=>{e.preventDefault();const box=form.querySelector('.link-compare-text');startLinkCheck(form.querySelector('#linkCompareUrl').value.trim(),box.hidden?'':form.querySelector('#linkCompareText').value.trim())});
+  form.querySelector('#linkCompareUrl').addEventListener('input',()=>{form.querySelector('.link-compare-text').hidden=true;linkStatus('')});
+ }
+ // cards from links are not in the catalogue file: ask for their current state (published, corrected or taken down)
+ selected.filter(id=>!products.some(p=>p.id===id)).forEach(id=>{
+  const token=linkCards[id]?.token||(id.match(LINK_ID)||[])[1];
+  const drop=()=>{delete linkCards[id];selected=selected.filter(x=>x!==id);saveLinkCards();refreshCompare()};
+  if(!token){drop();return}
+  fetch('/api/link-checks/'+token,{headers:{Accept:'application/json'}}).then(r=>r.ok||r.status===404?r.json():null).then(d=>{
+   if(!d)return;
+   if(d.status!=='done'){drop();return}
+   delete linkCards[id];linkCards[d.card.id]={token,card:d.card};
+   selected=selected.map(x=>x===id?d.card.id:x).filter((x,i,a)=>a.indexOf(x)===i);saveLinkCards();refreshCompare();
+  }).catch(()=>{});
+ });
+}
+async function startLinkCheck(url,text){
+ const form=document.getElementById('linkCompare');if(!form)return;
+ const run=++linkCheckRun,button=form.querySelector('button[type="submit"]'),box=form.querySelector('.link-compare-text');
+ form.querySelector('#linkCompareUrl').value=url;
+ const fail=code=>{const m=linkErrors[code]||linkErrors.failed,paste=['blocked','unreachable','empty','too_large'].includes(code);box.hidden=!paste;linkStatus(tr(m[0],m[1])+(paste?' '+tr('Sie können den Text der Seite selbst einfügen.','You can paste the text of the page yourself.'):''),'error')};
+ if(!url){fail('invalid_url');return}
+ button.disabled=true;
+ const steps={queued:['Der Link wird geprüft …','Checking the link …'],reading:['Die Seite wird gelesen …','Reading the page …'],extracting:['Die Produktdaten werden ausgewertet …','Evaluating the product data …']};
+ try{
+  linkStatus(tr(...steps.queued),'busy');
+  const body={url,website:form.website.value};if(text)body.text=text;
+  let r=await fetch('/api/link-checks',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body)});
+  let d=await r.json().catch(()=>({}));if(r.status===429&&!d.error)d.error='limit';
+  const until=Date.now()+150000;
+  while(steps[d.status]&&Date.now()<until){
+   linkStatus(tr(...steps[d.status]),'busy');
+   await new Promise(ok=>setTimeout(ok,1500));
+   r=await fetch('/api/link-checks/'+d.token,{headers:{Accept:'application/json'}});
+   if(r.ok)d=await r.json();
+  }
+  if(run!==linkCheckRun)return;
+  if(d.status!=='done'){fail(d.error);return}
+  showLinkResult(d);
+ }catch(e){fail('failed')}finally{button.disabled=false}
+}
+function showLinkResult(d){
+ const id=d.card.id,known=products.some(p=>p.id===id);
+ if(!known)linkCards[id]={token:d.token||linkCards[id]?.token,card:d.card};
+ if(!selected.includes(id)){
+  if(selected.length>=MAX_COMPARE){saveLinkCards();linkStatus(tr(`Es sind schon ${MAX_COMPARE} Produkte im Vergleich. Entfernen Sie eines und klicken Sie noch einmal.`,`There are already ${MAX_COMPARE} products in the comparison. Remove one and click again.`),'error');return}
+  selected.push(id);
+ }
+ let text=d.found?tr('Dieses Produkt ist schon in unserem Katalog.','This product is already in our catalogue.'):tr('Fertig. Die Angaben wurden automatisch gelesen und sind noch nicht geprüft.','Done. The data was read automatically and is not verified yet.');
+ if(selected.length===1&&(d.similar||[]).length){selected.push(...d.similar.filter(x=>findProduct(x)&&x!==id).slice(0,2));if(selected.length>1)text+=' '+tr('Zum Vergleich haben wir ähnliche Produkte aus dem Katalog ergänzt.','We added similar products from the catalogue for comparison.')}
+ document.getElementById('linkCompare').querySelector('.link-compare-text').hidden=true;
+ saveLinkCards();refreshCompare();linkStatus(text,'ok');
+ document.getElementById('comparison')?.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 function setupSearchClearButtons(){
   const inputs=[...document.querySelectorAll('.product-search, input[placeholder="Search manufacturer"], input[placeholder="Hersteller suchen"], input[type="search"]')];
@@ -385,8 +479,8 @@ function setupHydrogenProductLayout(){
  details.insertAdjacentElement('beforebegin',grid);
  grid.appendChild(details);
  const aside=document.createElement('aside');
- const brandValue=brandLink?`<a href="${brandLink.getAttribute('href')}">${product.brand}</a>`:product.brand;
- aside.innerHTML=`<div class="panel"><h3 style="margin-top:0">${tr('Einordnung','Classification')}</h3><table class="spec-table"><tr><td>${tr('Marke','Brand')}</td><td>${brandValue}</td></tr><tr><td>${tr('Kategorie','Category')}</td><td>Hydrogen Bottle</td></tr><tr><td>${tr('Preisstatus','Price status')}</td><td>${product.price}</td></tr></table></div><div class="panel" style="margin-top:14px"><h3 style="margin-top:0">${tr('Hinweis','Note')}</h3><p>${tr('Hydrogenflaschen dienen der Anreicherung von Wasser mit molekularem Wasserstoff und ersetzen keine Trinkwasserfiltration.','Hydrogen bottles enrich water with molecular hydrogen and do not replace drinking-water filtration.')}</p></div>`;
+ const brandValue=brandLink?`<a href="${brandLink.getAttribute('href')}">${esc(product.brand)}</a>`:esc(product.brand);
+ aside.innerHTML=`<div class="panel"><h3 style="margin-top:0">${tr('Einordnung','Classification')}</h3><table class="spec-table"><tr><td>${tr('Marke','Brand')}</td><td>${brandValue}</td></tr><tr><td>${tr('Kategorie','Category')}</td><td>Hydrogen Bottle</td></tr><tr><td>${tr('Preisstatus','Price status')}</td><td>${esc(product.price)}</td></tr></table></div><div class="panel" style="margin-top:14px"><h3 style="margin-top:0">${tr('Hinweis','Note')}</h3><p>${tr('Hydrogenflaschen dienen der Anreicherung von Wasser mit molekularem Wasserstoff und ersetzen keine Trinkwasserfiltration.','Hydrogen bottles enrich water with molecular hydrogen and do not replace drinking-water filtration.')}</p></div>`;
  grid.appendChild(aside);
 }
 function setupWaterTestBanner(){
@@ -514,7 +608,7 @@ function setupProductsLiveFilters(){
     const q = brandInput.value.trim().toLowerCase();
     const matches = brands.filter(b=>!q || b.toLowerCase().includes(q));
     brandSuggestions.innerHTML = matches.length
-      ? matches.map(b=>`<button type="button" class="brand-suggestion" role="option">${b}</button>`).join('')
+      ? matches.map(b=>`<button type="button" class="brand-suggestion" role="option">${esc(b)}</button>`).join('')
       : `<div class="brand-suggestion-empty">${tr('Keine Marke gefunden','No brand found')}</div>`;
     brandSuggestions.classList.add('show');
     brandSuggestions.querySelectorAll('.brand-suggestion').forEach(btn=>{
@@ -666,11 +760,11 @@ function injectHydrogenCatalogCards(){
  const grid=document.querySelector('.filters-layout .product-grid');
  if(!grid)return;
  products.filter(product=>product.cat==='Hydrogen Bottles').forEach(product=>{
-  if(grid.querySelector(`[data-product-id="${product.id}"]`))return;
+  if(grid.querySelector(`[data-product-id="${CSS.escape(product.id)}"]`))return;
   const card=document.createElement('div');
   card.className='product-card';card.dataset.productId=product.id;
   const brandUrl=hydrogenBrandPage(product.brand);
-  card.innerHTML=`<div class="photo"><img alt="${product.brand} ${product.name}" src="${catalogImageSrc(product.image)}"></div>${brandUrl?`<a class="brand" href="${brandUrl}">${product.brand}</a>`:`<div class="brand">${product.brand}</div>`}<h3>${product.name}</h3><div class="rating"></div><div class="price">${product.price}</div><div class="specs"><span>${product.flow} · ${product.membrane}</span><span>${product.ppb?`bis ${new Intl.NumberFormat('de-DE').format(product.ppb)} PPB`:'H₂-Wert nicht veröffentlicht'}</span><span>${product.warranty}</span></div><div class="actions"><a class="btn small" href="/${product.url}">Alle Daten</a><button class="btn small" data-compare="${product.id}">+ Compare</button></div>`;
+  card.innerHTML=`<div class="photo"><img alt="${esc(product.brand)} ${esc(product.name)}" src="${esc(catalogImageSrc(product.image))}"></div>${brandUrl?`<a class="brand" href="${brandUrl}">${esc(product.brand)}</a>`:`<div class="brand">${esc(product.brand)}</div>`}<h3>${esc(product.name)}</h3><div class="rating"></div><div class="price">${esc(product.price)}</div><div class="specs"><span>${esc(product.flow)} · ${esc(product.membrane)}</span><span>${product.ppb?`bis ${new Intl.NumberFormat('de-DE').format(product.ppb)} PPB`:'H₂-Wert nicht veröffentlicht'}</span><span>${esc(product.warranty)}</span></div><div class="actions"><a class="btn small" href="/${esc(product.url)}">Alle Daten</a><button class="btn small" data-compare="${esc(product.id)}">+ Compare</button></div>`;
   grid.appendChild(card);
  });
 }

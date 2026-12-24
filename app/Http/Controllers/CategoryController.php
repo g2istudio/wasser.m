@@ -23,6 +23,9 @@ class CategoryController extends Controller
             return redirect('/products', 302);
         }
         $euro = $products->filter(fn (Product $p) => $p->price && strtoupper($p->currency ?: 'EUR') === 'EUR');
+        // the middle 80 %: single industrial plants and spare parts would make the range meaningless
+        $sorted = $euro->pluck('price')->sort()->values();
+        $at = fn (float $share) => $sorted->isEmpty() ? null : $sorted[(int) round(($sorted->count() - 1) * $share)];
         $top = \Illuminate\Database\Eloquent\Collection::make($products->take(8))->load('replacementFilters');
 
         return view('categories.show', [
@@ -31,8 +34,8 @@ class CategoryController extends Controller
             'products' => $products,
             'top' => $top,
             'priced' => $euro->count(),
-            'min' => $euro->min('price'),
-            'max' => $euro->max('price'),
+            'min' => $at(0.1),
+            'max' => $at(0.9),
             'brands' => $products->pluck('brand')->filter()->unique('id')->sortBy(fn ($b) => mb_strtolower($b->name))->values(),
             'pairs' => VersusController::indexablePairs()->filter(function ($pair) use ($products) {
                 static $slugs = null;

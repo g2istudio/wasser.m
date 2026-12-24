@@ -45,6 +45,26 @@ in the price history.
 The worker and the `tools` service use the host network because Docker bridge
 containers on the Beget host have no outbound HTTP.
 
+## Products from links of other shops (/compare)
+
+Visitors paste a product link; the `link-reader` container opens the page, Claude
+extracts the data and the product goes live marked "Nicht geprüft" (yellow in
+admin → *Products* until *Freigeben*). Held back links with the reasons are in
+admin → *Agent & Preise → Geprüfte Links*. Off by default.
+
+1. `cp .env.links.example .env.links`, fill `WASSER_LINKS_ANTHROPIC_KEY`. Use a key
+   from its own workspace with a monthly spend limit. The key stays out of
+   `.env.docker`: the public web container does not need it.
+2. `docker compose --env-file .env.docker --profile links up -d link-reader`
+   (needs outbound HTTPS, about 100 MB of memory).
+3. `docker compose --env-file .env.docker exec link-reader php artisan wasser:check-link <url>`
+   shows what is read from a page without saving anything.
+4. Set `WASSER_LINKS_ENABLED=true` and a new `WASSER_ASSET_VERSION` in `.env.docker`,
+   then recreate `app`. Setting it back to `false` removes the form at once.
+
+The limits per visitor count the address in `X-Forwarded-For`, so the front proxy
+must set or append that header itself.
+
 ## Local images
 
     docker compose --env-file .env.docker run --rm tools php artisan wasser:localize-images

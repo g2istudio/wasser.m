@@ -29,19 +29,21 @@
 <p>Some product pictures are loaded directly from the servers of manufacturers and shops. They receive your IP address and technical browser data. We embed the pictures to show the devices clearly (Art. 6(1)(f) GDPR). Some of these servers are outside the EU.</p>
 <h2>6. Price alert</h2>
 <p>For a price alert we store your e-mail address, the product and your target price. The alert only starts after you open the link in the confirmation e-mail. The legal basis is your consent (Art. 6(1)(a) GDPR). Every message contains a link to unsubscribe.</p>
-<h2>7. Reviews</h2>
+<h2>7. Comparison by link</h2>
+<p>When you paste a link to another shop on the comparison page, our server opens that page. The text of the product page is read by an AI service of the provider Anthropic (USA) to recognise technical data. This service does not receive your IP address. We store the link, the result and your IP address as a hash to limit the number of requests (Art. 6(1)(b) and (f) GDPR). Please do not paste links or texts with personal details.</p>
+<h2>8. Reviews</h2>
 <p>When you write a review, we store the name you give, the text, ratings and photos and publish them after a check. You may use a made-up name. To prevent abuse, we store your IP address only as a hash. The legal bases are your consent to publication and our legitimate interest in preventing abuse (Art. 6(1)(a) and (f) GDPR). We delete your review on request.</p>
-<h2>8. Requests to installers</h2>
+<h2>9. Requests to installers</h2>
 <p>When you send a request to an installer, we process the details from the form and pass them to the business you chose so that it can answer. Businesses that register give us company and contact data for publication. The legal basis is Art. 6(1)(b) GDPR. Here too, we store the IP address only as a hash.</p>
-<h2>9. Brand account and contact with manufacturers</h2>
+<h2>10. Brand account and contact with manufacturers</h2>
 <p>For a brand account we store name, e-mail address, a hashed password and the brand it belongs to (Art. 6(1)(b) GDPR). To check product data, we also store business contact details that manufacturers publish on their websites and write to them (Art. 6(1)(f) GDPR). Manufacturers can object at any time.</p>
-<h2>10. E-mail to us</h2>
+<h2>11. E-mail to us</h2>
 <p>If you write to us, we process your message and your address in order to answer (Art. 6(1)(b) or (f) GDPR).</p>
-<h2>11. Access from a third country</h2>
+<h2>12. Access from a third country</h2>
 <p>The provider is based in the Philippines. The EU Commission has not issued an adequacy decision for this country. The data is stored on the server in Germany; it may be accessed from the Philippines to administer the website.</p>
-<h2>12. How long we keep data</h2>
+<h2>13. How long we keep data</h2>
 <p>We keep personal data only as long as it is needed for the stated purpose or required by law. We keep price alerts until you unsubscribe, reviews until you ask us to delete them and brand accounts until they are closed.</p>
-<h2>13. Your rights</h2>
+<h2>14. Your rights</h2>
 <p>You have the right to access, rectification, erasure, restriction of processing and data portability (Art. 15 to 20 GDPR). <strong>You can object to processing based on legitimate interests (Art. 21 GDPR).</strong> You can withdraw consent for the future at any time. Write to <a class="link" href="mailto:{{ $c['email'] }}">{{ $c['email'] }}</a>. You can also complain to a data protection authority, for example where you live.</p><p>There is no automated decision-making with legal effect for you.</p>
 <p class="meta">Last updated: December 2026</p>
 @else
@@ -60,19 +62,21 @@
 <p>Ein Teil der Produktbilder wird direkt von den Servern der Hersteller und Shops geladen. Dabei erhalten diese Ihre IP-Adresse und technische Browserdaten. Wir binden die Bilder ein, um die Geräte erkennbar zu zeigen (Art. 6 Abs. 1 lit. f DSGVO). Einzelne Server stehen außerhalb der EU.</p>
 <h2>6. Preisalarm</h2>
 <p>Für einen Preisalarm speichern wir Ihre E-Mail-Adresse, das Produkt und Ihren Wunschpreis. Der Alarm wird erst aktiv, wenn Sie den Link in der Bestätigungsmail öffnen. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). In jeder Nachricht steht ein Link zum Abmelden.</p>
-<h2>7. Bewertungen</h2>
+<h2>7. Vergleich per Link</h2>
+<p>Wenn Sie auf der Vergleichsseite einen Link zu einem anderen Shop einfügen, ruft unser Server diese Seite ab. Der Text der Produktseite wird von einem KI-Dienst des Anbieters Anthropic (USA) ausgelesen, um technische Daten zu erkennen. Ihre IP-Adresse erhält dieser Dienst nicht. Wir speichern den Link, das Ergebnis und Ihre IP-Adresse als Prüfwert, um die Zahl der Abfragen zu begrenzen (Art. 6 Abs. 1 lit. b und f DSGVO). Bitte fügen Sie keine Links oder Texte mit persönlichen Angaben ein.</p>
+<h2>8. Bewertungen</h2>
 <p>Wenn Sie eine Bewertung schreiben, speichern wir den angegebenen Namen, Text, Noten und Fotos und veröffentlichen sie nach einer Prüfung. Sie können einen Fantasienamen verwenden. Zum Schutz vor Missbrauch speichern wir Ihre IP-Adresse nur als Prüfwert (Hash). Rechtsgrundlagen sind Ihre Einwilligung in die Veröffentlichung und unser berechtigtes Interesse am Schutz vor Missbrauch (Art. 6 Abs. 1 lit. a und f DSGVO). Auf Wunsch löschen wir Ihre Bewertung.</p>
-<h2>8. Anfragen an Fachbetriebe</h2>
+<h2>9. Anfragen an Fachbetriebe</h2>
 <p>Bei einer Anfrage an einen Fachbetrieb verarbeiten wir die Angaben aus dem Formular und leiten sie an den gewählten Betrieb weiter, damit er antworten kann. Fachbetriebe, die sich eintragen, geben uns Firmen- und Kontaktdaten zur Veröffentlichung. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Auch hier speichern wir die IP-Adresse nur als Prüfwert.</p>
-<h2>9. Markenkonto und Kontakt mit Herstellern</h2>
+<h2>10. Markenkonto und Kontakt mit Herstellern</h2>
 <p>Für ein Markenkonto speichern wir Name, E-Mail-Adresse, verschlüsselt abgelegtes Passwort und die zugeordnete Marke (Art. 6 Abs. 1 lit. b DSGVO). Um Produktdaten zu prüfen, speichern wir außerdem geschäftliche Kontaktdaten, die Hersteller auf ihren Websites veröffentlichen, und schreiben ihnen (Art. 6 Abs. 1 lit. f DSGVO). Dem können Hersteller jederzeit widersprechen.</p>
-<h2>10. E-Mail an uns</h2>
+<h2>11. E-Mail an uns</h2>
 <p>Wenn Sie uns schreiben, verarbeiten wir Ihre Nachricht und Ihre Adresse, um zu antworten (Art. 6 Abs. 1 lit. b oder f DSGVO).</p>
-<h2>11. Zugriff aus einem Drittland</h2>
+<h2>12. Zugriff aus einem Drittland</h2>
 <p>Der Anbieter sitzt auf den Philippinen. Für dieses Land gibt es keinen Angemessenheitsbeschluss der EU-Kommission. Die Daten liegen auf dem Server in Deutschland; ein Zugriff zur Verwaltung der Website kann von den Philippinen aus erfolgen.</p>
-<h2>12. Speicherdauer</h2>
+<h2>13. Speicherdauer</h2>
 <p>Wir speichern personenbezogene Daten nur so lange, wie sie für den genannten Zweck nötig sind oder ein Gesetz es verlangt. Preisalarme speichern wir bis zu Ihrer Abmeldung, Bewertungen bis zur Löschung auf Ihren Wunsch und Markenkonten bis zu ihrer Schließung.</p>
-<h2>13. Ihre Rechte</h2>
+<h2>14. Ihre Rechte</h2>
 <p>Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit (Art. 15 bis 20 DSGVO). <strong>Einer Verarbeitung auf Grundlage berechtigter Interessen können Sie widersprechen (Art. 21 DSGVO).</strong> Eine Einwilligung können Sie jederzeit für die Zukunft widerrufen. Schreiben Sie dafür an <a class="link" href="mailto:{{ $c['email'] }}">{{ $c['email'] }}</a>. Sie können sich außerdem bei einer Datenschutzaufsichtsbehörde beschweren, zum Beispiel an Ihrem Wohnort.</p><p>Es gibt keine automatisierte Entscheidung mit rechtlicher Wirkung für Sie.</p>
 <p class="meta">Stand: Dezember 2026</p>
 @endif

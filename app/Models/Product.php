@@ -43,6 +43,7 @@ class Product extends Model
             'missing_na' => 'array',
             'sources_checked_at' => 'datetime',
             'featured' => 'boolean',
+            'needs_check' => 'boolean',
             'price' => 'float',
             'rating' => 'float',
         ];
@@ -182,6 +183,12 @@ class Product extends Model
         return $q->where('status', self::STATUS_PUBLISHED);
     }
 
+    /** Published and not waiting for the admin: what we recommend, pair up and list for search engines. */
+    public function scopeConfirmed(Builder $q): Builder
+    {
+        return $q->published()->where('needs_check', false);
+    }
+
     public function fullName(): string
     {
         return str_starts_with(mb_strtolower($this->name), mb_strtolower($this->brand_name))
@@ -267,7 +274,7 @@ class Product extends Model
     /** Same shape as the legacy data/products.json, which assets/app.js reads. */
     public function toLegacyArray(): array
     {
-        return array_filter(array_merge($this->extra ?? [], [
+        return array_filter(array_merge(\Illuminate\Support\Arr::except($this->extra ?? [], 'link_import'), [
             'id' => $this->legacy_id ?: $this->slug,
             'slug' => $this->slug,
             'brand' => $this->brand_name,
@@ -283,7 +290,7 @@ class Product extends Model
             'summary' => $this->summary,
             'specs' => $this->specs,
             'compare_card' => isset($this->extra['compare_card']) ? $this->baseCompareCard() : null,
-            'source' => $this->source_url,
+            'source' => $this->needs_check ? null : $this->source_url,
         ]), fn ($v) => $v !== null);
     }
 
@@ -296,6 +303,14 @@ class Product extends Model
         $card = $this->baseCompareCard();
         if ($tco = $this->tco()) {
             $card['tco'] = $tco;
+        }
+        if (isset($this->extra['link_import'])) {  // read from a shop page: its reduction claims fill the filtration rows
+            foreach (['pfas' => 'pfas', 'viruses' => 'viruses', 'bacteria' => 'bacteria', 'nitrate' => 'nitrates', 'lead' => 'lead', 'arsenic' => 'arsenic', 'microplastics' => 'micro'] as $key => $row) {
+                $card[$row] = $this->care['removes'][$key] ?? (in_array($key, $this->care['removes_named'] ?? [], true) ? '✓' : $card[$row]);
+            }
+        }
+        if ($this->needs_check) {
+            $card['unverified'] = true;
         }
 
         return $card;

@@ -36,7 +36,7 @@ class Finder
         }
 
         $query = compact('use', 'concerns', 'extras', 'install', 'min', 'max', 'needFlow');
-        $scored = Product::published()->with(['category', 'brand', 'replacementFilters'])
+        $scored = Product::confirmed()->with(['category', 'brand', 'replacementFilters'])
             ->whereHas('category', fn ($q) => $q->whereIn('slug', $categories))
             ->get()
             ->map(fn (Product $p) => $this->score($p, ProductFacts::for($p), $query))

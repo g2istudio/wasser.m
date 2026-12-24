@@ -65,7 +65,7 @@ class CategoryPages
     {
         $page = self::all()[$key];
 
-        return Product::published()->when($page['categories'] ?? null, fn ($q, $slugs) => $q->whereHas('category', fn ($c) => $c->whereIn('slug', $slugs)));
+        return Product::confirmed()->when($page['categories'] ?? null, fn ($q, $slugs) => $q->whereHas('category', fn ($c) => $c->whereIn('slug', $slugs)));
     }
 
     /** @return Collection<int, Product> best documented devices first, brands mixed */
@@ -93,10 +93,10 @@ class CategoryPages
         return collect($ids)->map(fn ($id) => $found[$id] ?? null)->filter()->values();
     }
 
-    /** How much a visitor learns from the card: price, photo and number of specs. */
+    /** How much a visitor learns from the card: price, photo and number of specs. Industrial plants come after devices for homes. */
     private static function completeness(Product $p): float
     {
-        return ($p->price ? 2 : 0) + ($p->photo() !== Product::PHOTO_PLACEHOLDER ? 1 : 0) + min(count($p->specs ?? []), 15) / 15;
+        return ($p->price ? ($p->price > 8000 ? 0 : 2) : 0) + ($p->photo() !== Product::PHOTO_PLACEHOLDER ? 1 : 0) + min(count($p->specs ?? []), 15) / 15;
     }
 
     /** @return array<string, int> landing pages with at least one device => number of devices */

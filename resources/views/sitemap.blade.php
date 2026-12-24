@@ -6,7 +6,7 @@
 @php($deLoc = $isTwin ? null : $site.'/'.$page->path)
 @php($enLoc = $site.'/en'.($isTwin ? '/'.substr($page->path, 0, -3) : ($page->path === '' ? '' : '/'.$page->path)))
 @foreach (array_filter([$deLoc, ($isTwin || ! $pages->contains('path', $page->path.'-en')) ? $enLoc : null]) as $loc)
-<url><loc>{{ $loc }}</loc>@if ($lastmod = $page->path === '' ? \Illuminate\Support\Carbon::parse(\App\Models\Product::published()->max('updated_at')) : $page->lastmod)<lastmod>{{ $lastmod->toDateString() }}</lastmod>@endif @if ($img)<image:image><image:loc>{{ str_starts_with($img, 'http') && ! str_starts_with($img, url('/')) ? $img : $site.'/'.ltrim(parse_url($img, PHP_URL_PATH), '/') }}</image:loc><image:title>{{ $page->pageable->fullName() }}</image:title></image:image>@endif</url>
+<url><loc>{{ $loc }}</loc>@if ($lastmod = $page->path === '' ? \Illuminate\Support\Carbon::parse(\App\Models\Product::confirmed()->max('updated_at')) : $page->lastmod)<lastmod>{{ $lastmod->toDateString() }}</lastmod>@endif @if ($img)<image:image><image:loc>{{ str_starts_with($img, 'http') && ! str_starts_with($img, url('/')) ? $img : $site.'/'.ltrim(parse_url($img, PHP_URL_PATH), '/') }}</image:loc><image:title>{{ $page->pageable->fullName() }}</image:title></image:image>@endif</url>
 @endforeach
 @endforeach
 @foreach (\App\Http\Controllers\VersusController::indexablePairs() as $pair)

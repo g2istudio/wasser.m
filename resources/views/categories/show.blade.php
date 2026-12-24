@@ -41,7 +41,7 @@
 <div><b>{{ $products->count() }}</b><span>{{ $isEn ? 'models' : 'Modelle' }}</span></div>
 <div><b>{{ $brands->count() }}</b><span>{{ $isEn ? 'brands' : 'Marken' }}</span></div>
 @if ($priced > 1)
-<div><b>{{ $money($min) }} – {{ $money($max) }}</b><span>{{ $isEn ? "price range ($priced models with a euro price)" : "Preisspanne ($priced Modelle mit Europreis)" }}</span></div>
+<div><b>{{ $money($min) }} – {{ $money($max) }}</b><span>{{ $isEn ? "what most models cost ($priced with a euro price)" : "kosten die meisten Modelle ($priced mit Europreis)" }}</span></div>
 @endif
 </div>
 <section class="wm-panel category-text">
@@ -57,7 +57,7 @@
 @foreach ($top as $p)
 @php($card = $p->compareCard())
 @php($tco = $p->tco())
-<tr><td><a href="/products/{{ $p->slug }}">{{ $p->fullName() }}</a></td><td>{{ $p->price ? $p->money($p->price) : '—' }}</td><td>{{ $clean($card['flow'] ?? null) }}</td><td>{{ $clean($card['stages'] ?? null) }}</td><td>{{ $tco ? ($tco['open'] ? ($isEn ? 'from ' : 'ab ') : '').$money($tco['per_year']) : '—' }}</td></tr>
+<tr><td><a href="/products/{{ $p->slug }}">{{ $p->fullName() }}</a></td><td class="nowrap">{{ $p->price ? $p->money($p->price) : '—' }}</td><td>{{ $clean($card['flow'] ?? null) }}</td><td>{{ $clean($card['stages'] ?? null) }}</td><td>{{ $tco ? ($tco['open'] ? ($isEn ? 'from ' : 'ab ') : '').$money($tco['per_year']) : '—' }}</td></tr>
 @endforeach
 </tbody>
 </table></div>
