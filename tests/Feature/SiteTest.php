@@ -394,6 +394,15 @@ class SiteTest extends TestCase
         $this->assertSame('1.497 €', $p->fresh()->compareCard()['price']);
     }
 
+    public function test_stored_english_texts_are_german_on_german_pages(): void
+    {
+        $html = '<html><head></head><body><div class="breadcrumbs">Home / Compare</div><p class="lead">Select two to four products to compare performance, filtration claims, maintenance and ownership costs.</p></body></html>';
+        $de = \App\Support\HtmlLocalizer::localize($html, 'de', '/compare');
+        $this->assertStringContainsString('Startseite / Vergleichen', $de);
+        $this->assertStringContainsString('Wählen Sie zwei bis vier Produkte', $de);
+        $this->assertStringContainsString('Select two to four products', \App\Support\HtmlLocalizer::localize($html, 'en', '/compare'));
+    }
+
     public function test_stored_cards_get_english_labels(): void
     {
         $card = '<div class="product-card" data-product-id="x1"><a class="photo" href="products/x1"></a><div class="brand">A</div><h3>X1</h3><div class="rating">Herstellerdaten</div><div class="price">1 €</div><div class="specs"><span>Technologie: RO</span><span>Installation: U</span><span>Tanklos: Ja</span></div><div class="actions"><a class="btn small" href="products/x1">Alle Daten</a><button class="btn small" data-compare="x1">+ Compare</button></div></div>';
