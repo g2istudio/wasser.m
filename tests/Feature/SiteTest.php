@@ -321,6 +321,7 @@ class SiteTest extends TestCase
         $this->get('/products/serie-t')->assertOk()->assertSee('>Der Filter liefert', false);
         $p->update(['summary' => 'Der Filter liefert jetzt 2 l/min.']);
         $this->get('/en/products/serie-t')->assertOk()->assertSee('liefert jetzt 2 l/min')->assertDontSee('The filter delivers');
+        $this->assertNull(\App\Console\Commands\TranslateSummaries::problem('Reicht für 4 000 Liter.', 'Lasts for 4,000 litres.'));
         $this->artisan('wasser:translations', ['--missing' => 5000])->expectsOutputToContain('serie-t')->assertSuccessful();
     }
 

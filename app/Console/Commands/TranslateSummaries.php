@@ -63,7 +63,7 @@ class TranslateSummaries extends Command
             return 'still German';
         }
         $numbers = function (string $text) {
-            preg_match_all('/\d+/', preg_replace('/(?<=\d)[.,\x{00A0}\x{202F}](?=\d)/u', '', $text), $m);
+            preg_match_all('/\d+/', preg_replace('/(?<=\d)(?:[.,\x{00A0}\x{202F}](?=\d)| (?=\d{3}(?!\d)))/u', '', $text), $m);
             $all = array_values(array_unique(array_map(fn ($n) => ltrim($n, '0') ?: '0', $m[0])));
             sort($all);
 
