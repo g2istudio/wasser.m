@@ -216,6 +216,9 @@ class ImportCare extends Command
         if (! $row->exists || $newer) {
             $row->fill(['kind' => $item['kind'], 'counts' => $item['counted'] ?? ($row->counts ?? true), 'pack_size' => $item['pack'] ?? 1, 'sort' => $sort, 'visible' => true]);
             $row->currency ??= 'EUR';
+        } elseif (! $byHand && isset($item['pack'], $item['price']) && (float) $row->price === (float) $item['price']) {
+            // the same price for a pack: the count is corrected on a row that was read already
+            $row->pack_size = $item['pack'];
         }
         if (! $row->exists || $newer) {
             $row->checked_at = $checked;
