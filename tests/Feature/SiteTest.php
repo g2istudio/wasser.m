@@ -309,6 +309,8 @@ class SiteTest extends TestCase
         ]]]);
         $this->get('/products/serie-x')->assertOk()->assertSeeInOrder(['Preise nach Ausführung', '101830', '145,83 €', '101835', '1.149,67 €', '24.12.2026'])
             ->assertDontSee('internal remark')->assertDontSee('javascript:alert')->assertSee('Preis auf Anfrage');
+        $p->update(['extra' => ['shop_prices' => [['url' => 'https://shop.example/ch', 'variant' => 'DN 25', 'price' => 1199, 'currency' => 'CHF', 'vat' => 'unclear']]]]);
+        $this->get('/products/serie-x')->assertOk()->assertSee('1.199,00 CHF')->assertDontSee('Preise inkl. MwSt.');
         $p->update(['extra' => ['shop_prices' => 'x']]);
         $this->get('/products/serie-x')->assertOk()->assertDontSee('shop-preise');
     }
