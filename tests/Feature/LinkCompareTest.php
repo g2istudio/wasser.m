@@ -233,6 +233,17 @@ $this->assertSame('Pro 10″ img src=x onerror=alert(1)', PageExtractor::clean('
         $this->get('/data/catalog.js')->assertDontSee('WM_LINKS');
     }
 
+    /** Apache appends the real address to X-Forwarded-For; whatever a visitor sends stands before it. */
+    public function test_a_forged_address_does_not_reset_the_limit(): void
+    {
+        config(['wasser.links.per_hour' => 1]);
+        $this->claude($this->answer(['topic' => 'other']), $this->answer(['topic' => 'other']));
+        $from = fn (string $chain, string $path) => $this->check(['url' => self::URL.$path], ['X-Forwarded-For' => $chain]);
+        $from('1.1.1.1, 84.10.20.30', 'a')->assertStatus(202);
+        $from('2.2.2.2, 84.10.20.30', 'b')->assertStatus(429);
+        $from('84.10.20.30, 84.10.20.31', 'c')->assertStatus(202);  // another visitor
+    }
+
     public function test_known_products_are_found_and_doubtful_ones_are_held_back(): void
     {
         $brand = Brand::create(['name' => 'AquaNova', 'slug' => 'aquanova']);
