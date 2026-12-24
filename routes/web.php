@@ -15,6 +15,9 @@ Route::get('/data/catalog.js', [DataController::class, 'catalogJs']);
 Route::get('/sitemap.xml', [DataController::class, 'sitemap']);
 
 
+// The third throttle argument gives each form its own counter: without it all routes share one per visitor,
+// so reading product pages (GET /api/reviews) would use up the limit of the forms.
+
 // HTML routes exist twice: German at the root, English under /en.
 $pages = function () {
     Route::get('/suche', [ToolController::class, 'search'])->name('tools.search');
@@ -23,15 +26,15 @@ $pages = function () {
     Route::get('/vergleich/{pair}', [\App\Http\Controllers\VersusController::class, 'show'])->where('pair', '[a-z0-9-]+-vs-[a-z0-9-]+');
     Route::get('/kostenrechner', [ToolController::class, 'costCalculator'])->name('tools.cost');
 
-    Route::post('/preisalarm', [PriceAlertController::class, 'store'])->middleware('throttle:5,10')
+    Route::post('/preisalarm', [PriceAlertController::class, 'store'])->middleware('throttle:10,10,price-alert')
         ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
     Route::get('/preisalarm/bestaetigen/{token}', [PriceAlertController::class, 'confirm']);
     Route::get('/preisalarm/abmelden/{token}', [PriceAlertController::class, 'unsubscribe']);
 
     Route::get('/professionals', [InstallerController::class, 'index'])->name('installers.index');
     Route::get('/professionals/eintragen', [InstallerController::class, 'registerForm']);
-    Route::post('/professionals/eintragen', [InstallerController::class, 'register'])->middleware('throttle:3,10');
-    Route::post('/professionals/anfrage', [InstallerController::class, 'request'])->middleware('throttle:5,10');
+    Route::post('/professionals/eintragen', [InstallerController::class, 'register'])->middleware('throttle:10,10,installer-register');
+    Route::post('/professionals/anfrage', [InstallerController::class, 'request'])->middleware('throttle:10,10,installer-request');
     Route::get('/professionals/anfrage', fn () => redirect('/professionals', 301));
     Route::get('/professionals/{slug}', [InstallerController::class, 'show'])->where('slug', '[a-z0-9-]+');
 
