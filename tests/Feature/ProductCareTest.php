@@ -44,7 +44,7 @@ class ProductCareTest extends TestCase
             foreach ($p['items'] ?? [] as $i) {
                 $this->assertContains($i['kind'], ['filter', 'part'], $p['slug']);
                 $this->assertMatchesRegularExpression('#^https?://#', $i['url'], $p['slug']);
-                $this->assertTrue(! isset($i['price']) || ($i['price'] > 0 && in_array($i['currency'], ['EUR', 'USD', 'CHF', 'GBP'], true)), $p['slug']);
+                $this->assertTrue(! isset($i['price']) || ($i['price'] > 0 && in_array($i['currency'], \App\Models\Product::CURRENCIES, true)), $p['slug']);
                 $this->assertTrue(! isset($i['type']) || isset(ReplacementFilter::TYPES[$i['type']]), $p['slug'].' '.($i['type'] ?? ''));
                 $this->assertTrue(! isset($i['months_min']) || $i['months_min'] < $i['months'], $p['slug']);
             }
