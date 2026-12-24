@@ -50,7 +50,7 @@ Fields:
 - facts: technical data of this product only, not of recommended or compared products. value in German, short, with the number and unit used on the page; do not convert units and do not calculate.
 - removes: substances the page says the product reduces. value is the percentage as written ("99,9 %", "bis zu 95 %") or an empty string if none is given.
 - filters: replacement filter cartridges and membranes the page names for this device; no jugs, tanks, taps or other accessories. lifetime_months and price as plain numbers or empty strings.
-- quote: for every value, a short passage copied character for character from the page text that proves it. No ellipsis, no merging of separate passages.
+- quote: for every value, a short passage copied character for character from the page text that proves it: as short as possible, at most about ten words, from one line. No ellipsis, no merging of separate passages.
 
 Leave out whatever the page does not say. Never use your own knowledge about the product.
 TXT;
