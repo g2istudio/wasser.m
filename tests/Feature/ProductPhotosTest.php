@@ -1,0 +1,99 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Product;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class ProductPhotosTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const DEAD = 'https://maker.example/dead.jpg';
+
+    private const GOOD = 'https://maker.example/good.png';
+
+    private function product(string $slug, array $data): Product
+    {
+        return Product::create($data + ['slug' => $slug, 'brand_name' => 'Acme', 'name' => $slug, 'status' => 'published']);
+    }
+
+    private function import(array $entries, array $options = []): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'photos');
+        file_put_contents($file, json_encode($entries));
+        $this->artisan('wasser:import-photos', ['--file' => $file] + $options)->assertSuccessful();
+        unlink($file);
+    }
+
+    private function png(int $width, int $height): string
+    {
+        ob_start();
+        imagepng(imagecreatetruecolor($width, $height));
+
+        return (string) ob_get_clean();
+    }
+
+    public function test_the_data_file_is_complete(): void
+    {
+        $data = json_decode((string) file_get_contents(database_path('data/product-photos.json')), true);
+        $this->assertGreaterThan(70, count($data));
+        foreach ($data as $slug => $e) {
+            if ($e['image'] === null) {
+                $this->assertNotEmpty($e['was'], $slug);
+
+                continue;
+            }
+            $this->assertMatchesRegularExpression('#^https?://#', $e['source_url'], $slug);
+            $this->assertTrue(str_starts_with($e['image'], 'http') || is_file(database_path('data/'.$e['image'])), $slug);
+        }
+    }
+
+    public function test_only_placeholders_and_dead_addresses_are_replaced(): void
+    {
+        Storage::fake('public');
+        $tries = 0;
+        Http::fake(function () use (&$tries) {
+            if (++$tries === 1) {
+                throw new ConnectionException('reset');
+            }
+
+            return Http::response($this->png(400, 100));
+        });
+        $entry = ['image' => self::GOOD, 'source_url' => 'https://maker.example/p', 'was' => self::DEAD];
+        $empty = $this->product('empty', ['image' => null]);
+        $logo = $this->product('logo', ['image' => '/assets/brands/acme.svg']);
+        $dead = $this->product('dead', ['image' => self::DEAD, 'extra' => ['compare_card' => ['image' => self::DEAD]]]);
+        $gone = $this->product('gone', ['image' => self::DEAD]);
+        $own = $this->product('own', ['image' => 'storage/uploads/own.webp']);
+        $other = $this->product('other', ['image' => 'https://maker.example/other.jpg']);
+        $brand = $this->product('brand', ['image' => self::DEAD, 'brand_fields' => ['image']]);
+        $entries = array_fill_keys(['empty', 'logo', 'own', 'other', 'brand', 'unknown'], $entry)
+            + ['dead' => $entry + ['crop' => [100, 0, 100, 100]], 'gone' => ['image' => null, 'source_url' => null, 'was' => self::DEAD]];
+
+        $this->import($entries, ['--dry-run' => true]);
+        $this->assertNull($empty->fresh()->image);
+        Http::assertNothingSent();
+
+        $this->import($entries);
+        $this->assertSame('storage/media/products/empty.webp', $empty->fresh()->image);
+        $this->assertSame('storage/media/products/logo.webp', $logo->fresh()->image);
+        $dead->refresh();
+        $this->assertSame('storage/media/products/dead.webp', $dead->image);
+        $this->assertSame([self::DEAD, self::GOOD, $dead->image], [$dead->extra['image_previous'], $dead->extra['image_source'], $dead->extra['compare_card']['image']]);
+        $this->assertSame(100, imagesx(imagecreatefromstring(Storage::disk('public')->get('media/products/dead.webp'))));
+        $this->assertSame(Product::PHOTO_PLACEHOLDER, $gone->fresh()->photo());
+        $this->assertSame(self::DEAD, $gone->fresh()->extra['image_previous']);
+        $this->assertSame('storage/uploads/own.webp', $own->fresh()->image);
+        $this->assertSame('https://maker.example/other.jpg', $other->fresh()->image);
+        $this->assertSame(self::DEAD, $brand->fresh()->image);
+
+        $sent = $tries;
+        $this->import($entries);
+        $this->assertSame($sent, $tries, 'a second run loads nothing');
+    }
+}

@@ -2,12 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\StoresPhotos;
 use App\Models\Brand;
 use App\Models\Product;
 use App\Models\ReplacementFilter;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Downloads product and brand images that are hot-linked from manufacturer
@@ -16,6 +15,8 @@ use Illuminate\Support\Facades\Storage;
  */
 class LocalizeImages extends Command
 {
+    use StoresPhotos;
+
     protected $signature = 'wasser:localize-images {--limit=0} {--max-width=900} {--only= : products, brands or filters} {--dry-run}';
 
     protected $description = 'Store remote product, brand and filter images locally as WebP';
@@ -40,7 +41,7 @@ class LocalizeImages extends Command
                 if ($this->option('dry-run')) {
                     continue;
                 }
-                $path = $this->store($url, "media/{$dir}/{$record->slug}.webp");
+                $path = $this->store($url, "media/{$dir}/{$record->slug}.webp", (int) $this->option('max-width'));
                 if (! $path) {
                     $failed++;
 
@@ -91,56 +92,5 @@ class LocalizeImages extends Command
         }
 
         return [$done, $failed];
-    }
-
-    /** Point imported legacy page markup (img src, og:image, JSON-LD) at the local copy. */
-    private function rewritePages(string $remote, string $local): void
-    {
-        $site = config('wasser.site_url');
-        foreach ([$remote, htmlspecialchars($remote, ENT_QUOTES), str_replace('/', '\\/', $remote)] as $needle) {
-            \App\Models\Page::where('main_html', 'like', '%'.$needle.'%')->orWhere('head_html', 'like', '%'.$needle.'%')->get()
-                ->each(function ($page) use ($needle, $local, $site) {
-                    $page->main_html = str_replace($needle, '/'.$local, (string) $page->main_html);
-                    $page->head_html = str_replace($needle, $site.'/'.$local, (string) $page->head_html);
-                    $page->save();
-                });
-        }
-    }
-
-    private function store(string $url, string $path, ?int $max = null): ?string
-    {
-        try {
-            $res = Http::timeout(30)->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; WasserMarketBot/1.0; +https://wasser.market)'])->get($url);
-            if (! $res->successful()) {
-                $this->warn("  HTTP {$res->status()}");
-
-                return null;
-            }
-            $img = @imagecreatefromstring($res->body());
-            if (! $img) {
-                $this->warn('  not an image');
-
-                return null;
-            }
-            imagepalettetotruecolor($img);
-            imagealphablending($img, true);
-            imagesavealpha($img, true);
-            $max ??= (int) $this->option('max-width');
-            if (imagesx($img) > $max) {
-                $img = imagescale($img, $max);
-                imagesavealpha($img, true);
-            }
-            ob_start();
-            imagewebp($img, null, 82);
-            $data = ob_get_clean();
-            imagedestroy($img);
-            Storage::disk('public')->put($path, $data);
-
-            return $path;
-        } catch (\Throwable $e) {
-            $this->warn('  '.$e->getMessage());
-
-            return null;
-        }
     }
 }
