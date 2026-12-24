@@ -279,13 +279,18 @@ class BrandCatalog
         $disk->delete($upload);
         abort_unless((bool) $img, 422);
         imagepalettetotruecolor($img);
-        imagecolortransparent($img, -1); // left over from a palette PNG, imagescale() would turn it black
+        imagecolortransparent($img, -1); // left over from a palette PNG
         imagealphablending($img, true);
         imagesavealpha($img, true);
         $scale = min(1, $max / max(imagesx($img), imagesy($img)));
         if ($scale < 1) {
-            $img = imagescale($img, max(1, (int) (imagesx($img) * $scale)));
-            imagesavealpha($img, true);
+            // not imagescale(): it loses the transparency with some GD versions
+            [$w, $h] = [max(1, (int) (imagesx($img) * $scale)), max(1, (int) (imagesy($img) * $scale))];
+            $small = imagecreatetruecolor($w, $h);
+            imagealphablending($small, false);
+            imagesavealpha($small, true);
+            imagecopyresampled($small, $img, 0, 0, 0, 0, $w, $h, imagesx($img), imagesy($img));
+            $img = $small;
         }
         ob_start();
         imagewebp($img, null, 84);

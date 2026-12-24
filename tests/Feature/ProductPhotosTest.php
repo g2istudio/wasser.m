@@ -80,12 +80,12 @@ class ProductPhotosTest extends TestCase
         Http::assertNothingSent();
 
         $this->import($entries);
-        $this->assertSame('storage/media/products/empty.webp', $empty->fresh()->image);
-        $this->assertSame('storage/media/products/logo.webp', $logo->fresh()->image);
+        $this->assertMatchesRegularExpression('#^storage/media/products/empty-[a-f0-9]{8}\.webp$#', $empty->fresh()->image);
+        $this->assertStringStartsWith('storage/media/products/logo-', $logo->fresh()->image);
         $dead->refresh();
-        $this->assertSame('storage/media/products/dead.webp', $dead->image);
+        $this->assertStringStartsWith('storage/media/products/dead-', $dead->image);
         $this->assertSame([self::DEAD, self::GOOD, $dead->image], [$dead->extra['image_previous'], $dead->extra['image_source'], $dead->extra['compare_card']['image']]);
-        $this->assertSame(100, imagesx(imagecreatefromstring(Storage::disk('public')->get('media/products/dead.webp'))));
+        $this->assertSame(100, imagesx(imagecreatefromstring(Storage::disk('public')->get(substr($dead->image, 8)))));
         $this->assertSame(Product::PHOTO_PLACEHOLDER, $gone->fresh()->photo());
         $this->assertSame(self::DEAD, $gone->fresh()->extra['image_previous']);
         $this->assertSame('storage/uploads/own.webp', $own->fresh()->image);
@@ -106,14 +106,23 @@ class ProductPhotosTest extends TestCase
         imagepng($img);
         Http::fake(['*' => Http::response((string) ob_get_clean())]);
         $this->product('stored', ['image' => 'storage/media/products/stored.webp', 'extra' => ['image_source' => self::GOOD]]);
+        \App\Models\Page::create(['path' => 'x', 'type' => 'product', 'main_html' => '<img src="/storage/media/products/stored.webp">', 'head_html' => 'https://wasser.market/storage/media/products/stored.webp']);
+        $row = \App\Models\ReplacementFilter::create(['product_id' => Product::where('slug', 'stored')->value('id'), 'name' => 'F', 'image' => 'storage/media/filters/'.md5(self::GOOD).'.webp', 'image_source' => self::GOOD]);
         $this->product('remote', ['image' => self::GOOD]);
         $this->product('other', ['image' => self::GOOD]);
 
         $this->artisan('wasser:localize-images', ['--slug' => ['stored', 'remote']])->assertSuccessful();
 
-        $this->assertSame('storage/media/products/remote.webp', Product::where('slug', 'remote')->value('image'));
+        $this->artisan('wasser:localize-images', ['--filter-file' => [substr(md5(self::GOOD), 0, 8)]])->assertSuccessful();
+
+        $this->assertStringStartsWith('storage/media/products/remote-', Product::where('slug', 'remote')->value('image'));
+        $stored = Product::where('slug', 'stored')->value('image');
+        $this->assertStringStartsWith('storage/media/products/stored-', $stored);
+        $page = \App\Models\Page::where('path', 'x')->first();
+        $this->assertSame(['<img src="/'.$stored.'">', 'https://wasser.market/'.$stored], [$page->main_html, $page->head_html]);
+        $this->assertStringStartsWith('storage/media/filters/'.md5(self::GOOD).'-', $row->fresh()->image);
         $this->assertSame(self::GOOD, Product::where('slug', 'other')->value('image'));
-        $webp = imagecreatefromstring(Storage::disk('public')->get('media/products/stored.webp'));
+        $webp = imagecreatefromstring(Storage::disk('public')->get(substr($stored, 8)));
         $this->assertSame(900, imagesx($webp));
         $this->assertGreaterThan(120, imagecolorsforindex($webp, imagecolorat($webp, 1, 1))['alpha']);
     }

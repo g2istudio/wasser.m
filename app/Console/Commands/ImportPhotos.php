@@ -64,7 +64,7 @@ class ImportPhotos extends Command
         }
         $new = null;
         if ($entry['image']) {
-            $path = "media/products/{$product->slug}.webp";
+            $path = "media/products/{$product->slug}-{hash}.webp";
             // photos from a brochure or saved by hand lie next to the data file
             $path = str_starts_with($entry['image'], 'http')
                 ? $this->store($entry['image'], $path, 900, 4, $entry['crop'] ?? null)

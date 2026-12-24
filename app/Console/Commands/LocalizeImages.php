@@ -18,7 +18,8 @@ class LocalizeImages extends Command
     use StoresPhotos;
 
     protected $signature = 'wasser:localize-images {--limit=0} {--max-width=900} {--only= : products, brands or filters}
-        {--slug=* : only these products, stored photos are loaded again from their source} {--dry-run}';
+        {--slug=* : only these products, stored photos are loaded again from their source}
+        {--filter-file=* : stored filter photos to load again, by the start of the file name} {--dry-run}';
 
     protected $description = 'Store remote product, brand and filter images locally as WebP';
 
@@ -29,6 +30,9 @@ class LocalizeImages extends Command
         $only = $this->option('only');
         if ($slugs = $this->option('slug')) {
             return $this->products($slugs);
+        }
+        if ($files = $this->option('filter-file')) {
+            return $this->filterFiles($files);
         }
 
         foreach ([[Product::class, 'image', 'products'], [Brand::class, 'logo', 'brands']] as [$model, $field, $dir]) {
@@ -83,7 +87,7 @@ class LocalizeImages extends Command
             if ($this->option('dry-run')) {
                 continue;
             }
-            $path = str_starts_with($url, 'http') ? $this->store($url, "media/products/{$slug}.webp", (int) $this->option('max-width')) : null;
+            $path = str_starts_with($url, 'http') ? $this->store($url, "media/products/{$slug}-{hash}.webp", (int) $this->option('max-width')) : null;
             if (! $path) {
                 $failed++;
 
@@ -96,10 +100,35 @@ class LocalizeImages extends Command
             $product->extra = $extra;
             $product->image = 'storage/'.$path;
             $product->save();
-            if ($old === $url) {
-                $this->rewritePages($url, 'storage/'.$path);
+            if ($old !== 'storage/'.$path) {
+                $this->rewritePages($old, 'storage/'.$path);
             }
             $done++;
+        }
+        $this->info("Localized: {$done}, failed: {$failed}");
+
+        return self::SUCCESS;
+    }
+
+    /** @param list<string> $files */
+    private function filterFiles(array $files): int
+    {
+        $done = $failed = 0;
+        foreach ($files as $file) {
+            $rows = ReplacementFilter::where('image', 'like', 'storage/media/filters/'.$file.'%');
+            $url = (string) (clone $rows)->value('image_source');
+            $this->line("filters/{$file}: ".($url ?: 'no source'));
+            if ($this->option('dry-run')) {
+                continue;
+            }
+            $path = str_starts_with($url, 'http') && preg_match('/^[a-f0-9]{8,32}$/', $file)
+                ? $this->store($url, 'media/filters/'.md5($url).'-{hash}.webp', 480) : null;
+            if ($path) {
+                $rows->toBase()->update(['image' => 'storage/'.$path]);
+                $done++;
+            } else {
+                $failed++;
+            }
         }
         $this->info("Localized: {$done}, failed: {$failed}");
 
