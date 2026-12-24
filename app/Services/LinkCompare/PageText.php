@@ -17,10 +17,17 @@ class PageText
 
     /** class or id words of blocks that are not about this product */
     private const NOISE = '/(?:^|[\s_-])(?:related|recommend\w*|upsells?|cross-?sell\w*|similar|reviews?|testimonials?|bewertung(?:en)?|kundenstimmen|avis|cookies?|consent|newsletter'
-        .'|breadcrumbs?|mini-?cart|cart-drawer|fkcart\w*|menu|navigation|drawer|login|payment-icons|recently-viewed|cookie\w*)(?:$|[\s_-])/i';
+        .'|breadcrumbs?|mini-?cart|(?:cart|menu|nav|search)-drawer|fkcart\w*|menu|navigation|login|payment-icons|recently-viewed|cookie\w*)(?:$|[\s_-])/i';
 
     /** lines worth keeping on a long page */
-    private const DATA = '/\d|osmos|filter|membran|filtr|install|garanti|warrant|tank|remov|reduz|reduc|entfern|elimin/iu';
+    private const DATA = '/\d|osmos|filter|membran|filtr|install|garanti|warrant|tank|remov|reduz|reduc|entfern|elimin|zertifi|certif|geprüft|lieferumfang|enthalten|includ|contenu|material|matériau|kunststoff|edelstahl|auftisch|untertisch|countertop|tabletop|under.?sink|monat|month|mois|wechsel/iu';
+    private const PRICE = '/(?:€|\$|£|\b(?:EUR|CHF|USD)\b)\s?\d|\d\s?(?:€|\$|£|,-|(?:EUR|CHF|USD)\b)/u';
+
+    /** program code some shops leave in the visible text */
+    private const CODE = '/[{}]\s*$|^\s*[}\])]+[;,)]*$|=>|function\s*\(|\$\(|\{"|(?:=|\w\(|\breturn\b).*;\s*$/';
+    /** how long filters last and what is certified: worth more than the rest of the prose */
+    private const CARE = '/(?:filter|membran|filtre|cartridge|kartusche).{0,120}(?:monat|month|mois|\bjahr|\byear)|(?:monat|month|mois|\bjahr|\byear).{0,120}(?:filter|membran|filtre|cartridge|kartusche)|NSF|ANSI|LFGB|KTW|DVGW|TÜV|lieferumfang/iu';
+    private const LITTLE_TEXT = 1_500;
     private const MIN_TEXT = 200;
 
     private const BLOCKS = ['p', 'div', 'li', 'tr', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'dt', 'dd', 'section', 'article', 'table', 'ul', 'ol', 'dl', 'option', 'summary'];
@@ -54,20 +61,43 @@ class PageText
         foreach (iterator_to_array($xpath->query('//script|//style|//noscript|//svg|//template|//iframe|//nav|//footer|//select[count(option)>30]|//header[not(.//h1)]|//*[@hidden and not(.//table)]|//comment()')) as $node) {
             $node->parentNode?->removeChild($node);
         }
-        $total = max(1, strlen($doc->textContent));
-        foreach (iterator_to_array($xpath->query('//body//*[@class or @id]')) as $node) {
-            // never the block with the product itself, a data table or most of the page
-            $names = $node->getAttribute('class').' '.$node->getAttribute('id');
-            if ($node->parentNode && preg_match(self::NOISE, $names) && ! preg_match('/description|beschreibung/i', $names)
-                && $xpath->query('.//h1|.//table|self::table|ancestor-or-self::h1', $node)->length === 0 && strlen($node->textContent) < $total / 2) {
-                $node->parentNode->removeChild($node);
-            }
-        }
         $body = $doc->getElementsByTagName('body')->item(0);
-        $text = $body ? self::visible($body) : '';
-        $text = self::tidy($text);
+        $full = $body ? self::tidy(self::visible($body)) : '';
+        $name = self::tidy($xpath->query('//h1')->item(0)?->textContent ?? '');
+        $total = max(1, strlen($doc->textContent));
+        $filterCard = null;
+        foreach (iterator_to_array($xpath->query('//body//*[@class or @id]')) as $node) {
+            $names = $node->getAttribute('class').' '.$node->getAttribute('id');
+            $size = strlen($node->textContent);
+            // never the block with the product itself, a data table or most of the page
+            if (! $node->parentNode || ! preg_match(self::NOISE, $names) || preg_match('/description|beschreibung/i', $names) && ! preg_match('/recommend/i', $names)
+                || $size >= $total / 2 || $xpath->query('.//h1|.//table|self::table|ancestor-or-self::h1', $node)->length > 0) {
+                continue;
+            }
+            if ($filterCard && str_starts_with($node->getNodePath(), $filterCard.'/')) {
+                continue;
+            }
+            // small card that says how long the replacement filter of this device lasts
+            if ($size < 3000 && preg_match('/\d+ ?(?:monate|months|mois)\b/iu', $node->textContent) && preg_match('/filter|filtre/iu', $node->textContent)) {
+                $filterCard = $node->getNodePath();
+                continue;
+            }
+            $node->parentNode->removeChild($node);
+        }
+        $markup = self::limit(implode("\n", $markup), self::MAX_MARKUP);
+        $text = self::condense($body ? self::tidy(self::visible($body)) : '');
 
-        return self::limit(implode("\n", $markup), self::MAX_MARKUP)."\n\n".self::condense($text);
+        return $markup."\n\n".(self::lostTooMuch($full, $text, $markup, $name) ? self::limit($full, self::MAX_PASTE) : $text);
+    }
+
+    /** Safety net: name or price fell out, or hardly anything is left. Then the whole text is sent. */
+    private static function lostTooMuch(string $full, string $text, string $markup, string $name): bool
+    {
+        $flat = fn (string $value) => preg_replace('/\s+/u', '', $value);
+
+        return (mb_strlen($text) < self::LITTLE_TEXT && mb_strlen($full) > 2 * mb_strlen($text))
+            || ($name !== '' && ! str_contains($flat($text), $flat($name)))
+            || (preg_match(self::PRICE, $full) && ! preg_match(self::PRICE, $text) && ! preg_match('/price"?:\s*"?\d|price:amount: ?\d/i', $markup));
     }
 
     /** Text with a line break around every block. */
@@ -78,24 +108,45 @@ class PageText
             $out .= $child instanceof \DOMText ? $child->textContent.' ' : self::visible($child);
         }
 
+        if ($node->nodeName === 'tr') {
+            $out = preg_replace('/\s+/u', ' ', $out);  // label and values of a table row belong together
+        }
+
         return in_array($node->nodeName, self::BLOCKS, true) ? "\n".$out."\n" : $out;
     }
 
-    /** Each line once; from the far end of a long page only lines with data, short ones (tables, lists) before prose. */
+    /** Without repetitions; from the far end of a long page only lines with data and their neighbours, short ones (tables, lists) before prose. */
     private static function condense(string $text): string
     {
-        // some shops leave program code in the visible text
-        $lines = array_values(array_unique(preg_grep('/[;{}]\s*$|^\s*[}\])]|=>|function\s*\(|\$\(|\{"/', explode("\n", $text), PREG_GREP_INVERT)));
-        $lines = array_map(fn (string $line) => self::limit($line, 1500), $lines);
+        $lines = $seen = [];
+        $previous = '';
+        foreach (preg_grep(self::CODE, explode("\n", $text), PREG_GREP_INVERT) as $line) {
+            // a short line can be the value of several labels ("Ja", "1 Jahr"), it only counts as repeated after the same line
+            $key = mb_strlen($line) > 60 ? $line : $previous."\n".$line;
+            $previous = $line;
+            if (! isset($seen[$key])) {
+                $seen[$key] = true;
+                $lines[] = self::limit($line, 1500);
+            }
+        }
+        $short = fn (int $i) => isset($lines[$i]) && mb_strlen($lines[$i]) <= 160;
+        $data = array_map(fn (string $line) => (bool) preg_match(self::DATA, $line), $lines);
         $keep = [];
         $length = 0;
-        foreach (['start', 'table', 'prose'] as $pass) {
+        foreach (['start', 'care', 'table', 'prose'] as $pass) {
             foreach ($lines as $i => $line) {
-                $size = mb_strlen($line) + 1;
                 if ($pass === 'start' && $length >= self::FULL_TEXT) {
                     break;
                 }
-                if (isset($keep[$i]) || ($pass !== 'start' && ($length + $size > self::MAX_TEXT || ! preg_match(self::DATA, $line) || ($pass === 'table' && $size > 160)))) {
+                $wanted = match ($pass) {
+                    'start' => true,
+                    'care' => (bool) preg_match(self::CARE, $line),
+                    // with the lines around it: the label above a value, the next row of the same table
+                    'table' => $short($i) && array_filter([$i - 2, $i - 1, $i, $i + 1, $i + 2], fn (int $n) => $short($n) && $data[$n]) !== [],
+                    'prose' => $data[$i],
+                };
+                $size = mb_strlen($line) + 1;
+                if (! $wanted || isset($keep[$i]) || ($pass !== 'start' && $length + $size > self::MAX_TEXT)) {
                     continue;
                 }
                 $keep[$i] = $line;
@@ -158,7 +209,7 @@ class PageText
         $out = [];
         foreach ($json as $key => $value) {
             if (is_string($key) && preg_match('/^(@context|@id|review.*|aggregateRating|image|url|logo|seller|availability|itemCondition|mainEntityOfPage|potentialAction|shippingDetails'
-                .'|hasMerchantReturnPolicy|priceValidUntil|validFrom|validThrough|isRelatedTo|isSimilarTo|isAccessoryOrSparePartFor|sku|gtin\d*|productID)$/', $key)) {
+                .'|hasMerchantReturnPolicy|priceValidUntil|validFrom|validThrough|isRelatedTo|isSimilarTo|isAccessoryOrSparePartFor|gtin\d*|productID)$/', $key)) {
                 continue;
             }
             $value = is_array($value) ? self::slim($value) : $value;
