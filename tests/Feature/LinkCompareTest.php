@@ -267,6 +267,20 @@ $this->assertSame('Pro 10″ img src=x onerror=alert(1)', PageExtractor::clean('
         $this->submit(['url' => self::URL.'-brand']);
         $this->assertStringContainsString('Vielleicht schon im Katalog', LinkCheck::latest('id')->first()->hold_reasons[0]);
 
+        // one device under another name, a brand that does not fit the shop, technical data as a name
+        $known->update(['price' => 1299, 'currency' => 'EUR']);
+        Brand::create(['name' => 'Example Wasser', 'slug' => 'example-wasser']);
+        foreach ([[['model' => 'Umkehrosmoseanlage'], 'Vielleicht schon im Katalog'], [['brand' => 'Umkehrosmoseanlage', 'model' => 'AquaNova Pro'], 'Marke unsicher'],
+            [['model' => '600'], null], [['model' => '7'], 'Marke oder Modell nicht erkannt']] as $i => [$over, $reason]) {
+            $this->claude($this->answer($over + ['price_from' => true]));
+            $d = $this->submit(['url' => self::URL.'-n'.$i]);
+            $this->assertSame('ab 1.299 €', $d['card']['price']);
+            if ($reason) {
+                $this->assertStringContainsString($reason, implode('|', LinkCheck::latest('id')->first()->hold_reasons));
+            }
+            LinkCheck::query()->update(['ip_hash' => null]);
+        }
+
         // pasted text is compared but never published, and not reused for other visitors
         $known->delete();
         $this->claude($this->answer(), $this->answer());
@@ -299,7 +313,7 @@ $this->assertSame('Pro 10″ img src=x onerror=alert(1)', PageExtractor::clean('
         $this->assertSame([false, 'aquanova'], [$taken->needs_check, $taken->brand->slug]);
 
         // duplicate: the link leads to the original from now on
-        $taken->update(['name' => 'Classic']);
+        $taken->update(['name' => 'Classic', 'price' => 900]);
         $p->delete();
         $this->submit(['url' => self::URL.'-dup']);
         $new = Product::where('needs_check', true)->sole();

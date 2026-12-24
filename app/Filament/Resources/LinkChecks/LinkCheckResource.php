@@ -91,7 +91,7 @@ class LinkCheckResource extends Resource
     {
         $d = $check->data ?? [];
         $values = ['Marke' => $d['brand'] ?? '', 'Modell' => $d['model'] ?? '', 'Kategorie' => $d['category'] ?? '',
-            'price' => isset($d['price']) ? $d['price'].' '.$d['currency'] : ''] + ($d['facts'] ?? []);
+            'price' => isset($d['price']) ? (($d['price_from'] ?? false) ? 'ab ' : '').$d['price'].' '.$d['currency'] : ''] + ($d['facts'] ?? []);
         foreach ($d['removes'] ?? [] as $key => $rate) {
             $values[\App\Support\Removal::SUBSTANCES[$key][0] ?? $key] = $rate !== '' ? $rate : 'wird reduziert';
         }

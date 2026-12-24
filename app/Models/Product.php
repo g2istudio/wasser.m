@@ -305,6 +305,9 @@ class Product extends Model
             $card['tco'] = $tco;
         }
         if (isset($this->extra['link_import'])) {  // read from a shop page: its reduction claims fill the filtration rows
+            if ($this->price && ($this->extra['link_import']['price_from'] ?? false)) {
+                $card['price'] = 'ab '.$card['price'];
+            }
             foreach (['pfas' => 'pfas', 'viruses' => 'viruses', 'bacteria' => 'bacteria', 'nitrate' => 'nitrates', 'lead' => 'lead', 'arsenic' => 'arsenic', 'microplastics' => 'micro'] as $key => $row) {
                 $card[$row] = $this->care['removes'][$key] ?? (in_array($key, $this->care['removes_named'] ?? [], true) ? '✓' : $card[$row]);
             }

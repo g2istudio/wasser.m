@@ -61,7 +61,7 @@ class LinkPublisher
             'source_url' => $check->url,
             'specs' => $d['facts'],
             'care' => array_filter(['removes' => $rates, 'removes_named' => array_keys(array_diff_key($d['removes'], $rates))]) ?: null,
-            'extra' => ['link_import' => ['host' => $check->host, 'check' => $check->id]],
+            'extra' => ['link_import' => ['host' => $check->host, 'check' => $check->id, 'price_from' => $d['price_from'] ?? false]],
         ]);
         $product->setRelation('brand', $brand)->setRelation('category', $category)->setRelation('replacementFilters', new Collection)->setRelation('spareParts', new Collection);
 
@@ -116,6 +116,13 @@ class LinkPublisher
         if ($d['brand'] === '' || $d['model'] === '') {
             $out[] = 'Marke oder Modell nicht erkannt';
         }
+        // "AquirisPro" read as a brand on gewapur.de: the shop's own brand is in the catalogue
+        $host = self::key($check->host);
+        $brand = self::key($d['brand']);
+        $own = Brand::public()->get()->first(fn (Brand $b) => strlen($key = self::key($b->name)) >= 4 && str_contains($host, $key));
+        if ($own && $brand !== '' && ! self::overlap(self::key($own->name), $brand)) {
+            $out[] = 'Marke unsicher, die Seite gehört zu '.$own->name;
+        }
         if (count($d['facts']) + count($d['removes']) < 2) {
             $out[] = 'Zu wenige Angaben auf der Seite';
         }
@@ -140,7 +147,7 @@ class LinkPublisher
             return [null, false];
         }
         $maybe = null;
-        foreach (Product::query()->get(['id', 'brand_name', 'name', 'status', 'needs_check']) as $p) {
+        foreach (Product::query()->get(['id', 'brand_name', 'name', 'status', 'needs_check', 'price', 'currency']) as $p) {
             $other = self::key($p->brand_name);
             if ($other !== $brand && ! self::overlap($other, $brand)) {  // "HO3" and "HO3 Filter" may be one brand
                 continue;
@@ -149,7 +156,8 @@ class LinkPublisher
             if ($name === $model && $other === $brand) {
                 return [$p, true];
             }
-            if ($name === $model || self::overlap($name, $model)) {
+            $samePrice = $d['price'] !== null && (float) $p->price === (float) $d['price'] && $p->currency === $d['currency'];  // one device under two names
+            if ($name === $model || $samePrice || self::overlap($name, $model)) {
                 $maybe ??= $p;
             }
         }

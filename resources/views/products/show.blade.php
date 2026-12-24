@@ -6,7 +6,7 @@
     $imgAbs = $img && ! str_starts_with($img, 'http') ? $site.$img : ($img && str_starts_with($img, url('/')) ? $site.parse_url($img, PHP_URL_PATH) : $img);
     $category = $product->category?->name_de ?? $product->category_label;
     $summary = $product->summary ?: trim($name.' ist ein System aus der Kategorie '.$category.'.');
-    $price = $product->price ? $product->money($product->price) : 'Preis auf Anfrage';
+    $price = $product->price ? (($product->extra['link_import']['price_from'] ?? false) ? 'ab ' : '').$product->money($product->price) : 'Preis auf Anfrage';
     $ld = array_filter([
         '@context' => 'https://schema.org',
         '@type' => 'Product',

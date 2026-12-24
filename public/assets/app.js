@@ -238,7 +238,7 @@ function renderCompareTable(){
   [tr('Wasserqualität','Water quality'),null],['TDS','tds'],[tr('Remineralisierung','Remineralization'),'remin'],
   [tr('Betrieb','Operation'),null],[tr('Geräuschpegel','Noise'),'noise'],[tr('Stromverbrauch','Power'),'power'],[tr('Garantie','Warranty'),'warranty']
  ];
- const value=(product,key)=>{let current=product[key];if(key==='cat'&&product.cat_de&&lang()==='de')current=product.cat_de;if(key==='tco5'&&product.tco)current=product.tco.total5y_label;if(key==='liter'&&product.tco&&(!current||current==='—'))current=product.tco.per_liter_label;if(key==='maint'&&product.tco&&(!current||current==='—'))current=product.tco.filters_per_year_label;const missing=typeof current==='string'&&['not published','nicht veröffentlicht','n/a','—','-'].includes(current.trim().toLowerCase());return current===undefined||current===null||current===''||missing?'—':current};
+ const value=(product,key)=>{let current=product[key];if(key==='cat'&&product.cat_de&&lang()==='de')current=product.cat_de;if(key==='price'&&lang()!=='de')current=String(current??'').replace(/^ab /,'from ');if(key==='tco5'&&product.tco)current=product.tco.total5y_label;if(key==='liter'&&product.tco&&(!current||current==='—'))current=product.tco.per_liter_label;if(key==='maint'&&product.tco&&(!current||current==='—'))current=product.tco.filters_per_year_label;const missing=typeof current==='string'&&['not published','nicht veröffentlicht','n/a','—','-'].includes(current.trim().toLowerCase());return current===undefined||current===null||current===''||missing?'—':current};
  const onlyDiff=document.getElementById('compareOnlyDiff')?.checked;
  const hideEmpty=document.getElementById('compareHideEmpty')?.checked;
  let hidden=0;
