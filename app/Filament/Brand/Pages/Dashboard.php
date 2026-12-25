@@ -33,7 +33,7 @@ class Dashboard extends Page
     {
         return [
             Action::make('requestBrand')->label(__('Request another brand'))->color('gray')
-                ->schema(Register::brandFields())
+                ->schema(fn () => Register::brandFields(auth()->user()->email))
                 ->action(function (array $data) {
                     $user = auth()->user();
                     $open = $user->brandMembers()->where('status', 'pending')->count();

@@ -85,6 +85,61 @@ class BrandPortalTest extends TestCase
         $this->actingAs($eva)->get('/brand-portal/products')->assertForbidden();
     }
 
+    public function test_the_request_needs_an_address_on_the_brand_domain(): void
+    {
+        Notification::fake();
+        $form = fn (array $data) => tap(Livewire::test(Register::class), fn () => \Illuminate\Support\Facades\Cache::flush())->fillForm($data + ['name' => 'Eva', 'password' => 'Secret-123456', 'passwordConfirmation' => 'Secret-123456', 'role' => 'Marketing', 'consent' => true])->call('register');
+
+        // the website in the catalogue counts, a website sent along by the applicant does not
+        foreach (['eva@gmail.com', 'eva@acme.de.evil.com', 'eva@notacme.de', 'eva@evil.com'] as $email) {
+            $form(['brand_id' => $this->brand->id, 'email' => $email, 'brand_website' => 'https://evil.com'])->assertHasFormErrors(['email'])->assertSee('name@acme.de');
+        }
+        // brand without a website and unknown brand: the applicant names the website, and the address must match it
+        $form(['brand_id' => $this->other->id, 'email' => 'eva@rival.de'])->assertHasFormErrors(['brand_website']);
+        $form(['brand_id' => $this->other->id, 'email' => 'eva@acme.de', 'brand_website' => 'https://rival.de'])->assertHasFormErrors(['email']);
+        $form(['new_brand' => 'Neu', 'email' => 'eva@gmail.com', 'brand_website' => 'https://www.facebook.com/neu'])->assertHasFormErrors(['brand_website']);
+        $this->assertSame(1, BrandMember::count());
+
+        $form(['brand_id' => $this->other->id, 'email' => 'eva@rival.de', 'brand_website' => 'https://www.rival.de/shop'])->assertHasNoFormErrors();
+        $member = BrandMember::latest('id')->firstOrFail();
+        $this->assertSame([$this->other->id, 'https://www.rival.de/shop'], [$member->brand_id, $member->website]);
+        $this->assertStringContainsString('angegebenen Website rival.de', \App\Filament\Resources\BrandMembers\BrandMemberResource::check($member));
+    }
+
+    public function test_another_brand_can_only_be_requested_with_a_matching_account(): void
+    {
+        $this->other->update(['website' => 'https://rival.de']);
+        $this->actingAs($this->user);
+        $ask = fn () => Livewire::test(\App\Filament\Brand\Pages\Dashboard::class)->callAction('requestBrand', ['brand_id' => $this->other->id, 'role' => 'Vertrieb']);
+        $ask()->assertHasActionErrors(['brand_id']);
+        Livewire::test(\App\Filament\Brand\Pages\Dashboard::class)
+            ->callAction('requestBrand', ['new_brand' => 'Neu', 'brand_website' => 'https://neu.de', 'role' => 'Vertrieb'])->assertHasActionErrors(['brand_website']);
+        $this->assertSame(1, BrandMember::count());
+        $this->user->update(['email' => 'eva@rival.de']);
+        $ask()->assertHasNoActionErrors();
+        $this->assertSame(2, BrandMember::count());
+    }
+
+    public function test_brand_page_shows_the_claim_button_until_the_brand_is_looked_after(): void
+    {
+        $this->product(['slug' => 'rival-r1', 'brand_id' => $this->other->id, 'brand_name' => 'Rival']);
+        $this->product();
+        $this->get('/brands/rival')->assertOk()->assertSee('Das ist meine Marke')->assertSee('/brand-portal/register?brand=rival', false);
+        $this->get('/brands/acme')->assertOk()->assertDontSee('Das ist meine Marke')->assertSee('Zugang anfragen');
+        $stored = \App\Support\BrandGrid::syncBrandPage('<main><h1>Rival</h1><p class="lead">Text</p><section>x</section></main>', $this->other);
+        $this->assertStringContainsString('<p class="lead">Text</p><div class="brand-claim">', str_replace("\n", '', $stored));
+        $this->assertSame(1, substr_count($stored, 'brand-portal/register'));
+    }
+
+    public function test_company_domain(): void
+    {
+        foreach ([['a@acme.de', 'https://www.acme.de/x', true], ['a@mail.acme.de', 'acme.de', true], ['a@acme.de', 'https://shop.acme.de', true], ['A@ACME.DE', 'HTTPS://ACME.DE', true],
+            ['a@müller.de', 'https://xn--mller-kva.de', true], ['a@acme.com', 'https://acme.de', false], ['a@gmail.com', 'https://gmail.com', false],
+            ['a@myshopify.com', 'https://acme.myshopify.com', false], ['', 'https://acme.de', false], ['a@acme.de', null, false]] as [$mail, $site, $ok]) {
+            $this->assertSame($ok, \App\Support\CompanyDomain::matches($mail, $site), $mail.' '.$site);
+        }
+    }
+
     public function test_admin_opens_an_account_without_mail_and_new_brands_are_created_on_approval(): void
     {
         Filament::setCurrentPanel('admin');

@@ -5,6 +5,7 @@ namespace App\Filament\Brand\Pages;
 use App\Models\Brand;
 use App\Models\BrandMember;
 use App\Models\User;
+use App\Support\CompanyDomain;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -31,29 +32,69 @@ class Register extends \Filament\Auth\Pages\Register
     public function form(Schema $schema): Schema
     {
         return $schema->components([
+            ...self::brandFields(),
             $this->getNameFormComponent(),
-            $this->getEmailFormComponent()->helperText(__('Please use your company address: it speeds up the check.')),
+            $this->getEmailFormComponent()->label(__('Company e-mail address'))
+                ->helperText(fn (Get $get) => ($host = self::brandHost($get('brand_id'))) ? __('Required: an address ending in @:domain. This shows us that you belong to the brand.', ['domain' => $host])
+                    : __('Required: an address on the domain of the brand website. This shows us that you belong to the brand.'))
+                ->rule(fn (Get $get) => self::domainRule(fn ($value) => $value, $get)),
             $this->getPasswordFormComponent(),
             $this->getPasswordConfirmationFormComponent(),
-            ...self::brandFields(),
             Checkbox::make('consent')->label(__('I am authorised to represent this brand.'))->accepted()->dehydrated(false),
         ]);
     }
 
-    /** Shared with the request form on the dashboard. */
-    public static function brandFields(): array
+    /**
+     * Shared with the request form on the dashboard, where the address of the signed-in account has to match.
+     */
+    public static function brandFields(?string $accountEmail = null): array
     {
+        $rule = fn (Get $get) => $accountEmail === null ? null : self::domainRule(fn () => $accountEmail, $get);
+
         return [
             Select::make('brand_id')->label(__('Your brand'))->searchable()
                 ->options(fn () => Brand::public()->orderBy('name')->pluck('name', 'id')->all())
                 ->placeholder(__('Choose, or leave empty if it is not listed'))->live()
-                ->requiredWithout('new_brand')->validationMessages(['required_without' => __('Choose your brand or enter a new name.')]),
+                ->requiredWithout('new_brand')->validationMessages(['required_without' => __('Choose your brand or enter a new name.')])
+                ->rule($rule, fn (Get $get) => $accountEmail !== null && self::brandHost($get('brand_id')) !== null),
             TextInput::make('new_brand')->label(__('Brand is not listed: name'))->maxLength(120)
                 ->visible(fn (Get $get) => blank($get('brand_id'))),
+            // only asked for when the catalogue has none: the address must match the website we know, not one the applicant enters
             TextInput::make('brand_website')->label(__('Brand website'))->url()->rule('url:http,https')->maxLength(191)->placeholder('https://')
-                ->required(fn (Get $get) => blank($get('brand_id'))),
+                ->visible(fn (Get $get) => self::brandHost($get('brand_id')) === null)->required()
+                ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail) {
+                    if (CompanyDomain::host((string) $value) === null) {
+                        $fail(__('Please enter the brand\'s own website, not a page on a marketplace or social network.'));
+                    }
+                })
+                ->rule($rule, $accountEmail !== null),
             TextInput::make('role')->label(__('Your position in the company'))->maxLength(120)->required(),
         ];
+    }
+
+    /** Domain of the website stored for a brand; null when the applicant has to name it. */
+    private static function brandHost(mixed $brandId): ?string
+    {
+        return $brandId ? CompanyDomain::host(Brand::public()->whereKey($brandId)->value('website')) : null;
+    }
+
+    /** @param  \Closure(mixed): ?string  $email  the address to check, given the value of the validated field */
+    private static function domainRule(\Closure $email, Get $get): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($email, $get) {
+            $host = self::brandHost($get('brand_id')) ?? CompanyDomain::host((string) $get('brand_website'));
+            // without a usable website the website field itself reports the problem
+            if ($host !== null && ! CompanyDomain::matches($email($value), $host)) {
+                $fail(__('The e-mail address must belong to the brand website: name@:domain. If your company uses another domain, write to :contact.',
+                    ['domain' => $host, 'contact' => config('wasser.company.email')]));
+            }
+        };
+    }
+
+    /** Filament allows two attempts a minute, rejected forms included; a wrong address must be correctable without a wait. */
+    protected function rateLimit($maxAttempts, $decaySeconds = 60, $method = null, $component = null)
+    {
+        parent::rateLimit(max($maxAttempts, 8), $decaySeconds, $method ?? 'register', $component);
     }
 
     protected function handleRegistration(#[\SensitiveParameter] array $data): Model

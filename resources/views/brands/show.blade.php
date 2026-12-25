@@ -36,12 +36,12 @@
 <p class="lead"@if ($en) data-de="{{ $text }}" data-en="{{ $en }}"@endif>{{ $text }}</p>
 <p>@if ($brand->country)<span class="badge">{{ \App\Support\BrandGrid::countryName($brand->country) }}</span> @endif
 @if ($brand->website)<a href="{{ $brand->website }}" rel="nofollow noopener" target="_blank">Offizielle Website</a>@endif</p>
+@include('brands.claim')
 <div class="product-grid">
 @foreach ($products as $product)
 @include('products.card', ['card' => $product->compareCard()])
 @endforeach
 </div>
 </div>
-<div class="container"><p class="meta"><a href="/brand-portal/register?brand={{ $brand->slug }}" rel="nofollow" data-de="Sie vertreten diese Marke? Profil und Produkte selbst pflegen" data-en="Do you represent this brand? Manage its profile and products">Sie vertreten diese Marke? Profil und Produkte selbst pflegen</a></p></div>
 </main>
 @endsection

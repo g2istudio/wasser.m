@@ -43,7 +43,7 @@ class BrandMember extends Model
             'user_id' => $user->id,
             'brand_id' => $brand?->id,
             'brand_name' => $brand?->name ?? \App\Support\BrandText::clean((string) ($data['new_brand'] ?? '')),
-            'website' => $data['brand_website'] ?? null,
+            'website' => $data['brand_website'] ?? null, // only asked for when the catalogue has none
             'role' => \App\Support\BrandText::clean($data['role'] ?? null),
             'message' => \App\Support\BrandText::clean($data['message'] ?? null),
         ]);

@@ -1,7 +1,11 @@
 {
     "for brands": "für Marken",
     "Open the website": "Website öffnen",
-    "Please use your company address: it speeds up the check.": "Bitte Ihre Firmenadresse verwenden: Das beschleunigt die Prüfung.",
+    "Company e-mail address": "Geschäftliche E-Mail-Adresse",
+    "Required: an address ending in @:domain. This shows us that you belong to the brand.": "Pflicht: eine Adresse mit der Endung @:domain. So prüfen wir, ob Sie zur Marke gehören.",
+    "Required: an address on the domain of the brand website. This shows us that you belong to the brand.": "Pflicht: eine Adresse mit der Domain der Marken-Website. So prüfen wir, ob Sie zur Marke gehören.",
+    "The e-mail address must belong to the brand website: name@:domain. If your company uses another domain, write to :contact.": "Die E-Mail-Adresse muss zur Website der Marke gehören: name@:domain. Nutzt Ihre Firma eine andere Domain, schreiben Sie an :contact.",
+    "Please enter the brand's own website, not a page on a marketplace or social network.": "Bitte die eigene Website der Marke angeben, keine Seite auf einem Marktplatz oder in einem sozialen Netzwerk.",
     "I am authorised to represent this brand.": "Ich darf diese Marke vertreten.",
     "Your brand": "Ihre Marke",
     "Choose, or leave empty if it is not listed": "Auswählen, oder leer lassen, wenn sie nicht gelistet ist",

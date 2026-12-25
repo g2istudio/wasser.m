@@ -5,6 +5,7 @@ namespace App\Filament\Resources\BrandMembers;
 use App\Models\Brand;
 use App\Models\BrandMember;
 use App\Models\User;
+use App\Support\CompanyDomain;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
@@ -41,12 +42,15 @@ class BrandMemberResource extends Resource
     /** Hints for the decision: does the address belong to the brand's website, and is it confirmed? */
     public static function check(BrandMember $m): string
     {
-        $mail = mb_strtolower(substr(strrchr((string) $m->user?->email, '@') ?: '', 1));
-        $site = preg_replace('/^www\./', '', mb_strtolower((string) parse_url((string) ($m->brand?->website ?: $m->website), PHP_URL_HOST)));
-        $same = $mail !== '' && $site !== '' && ($mail === $site || str_ends_with($site, '.'.$mail) || str_ends_with($mail, '.'.$site));
+        $known = CompanyDomain::host($m->brand?->website);
+        $site = $known ?? CompanyDomain::host($m->website);
+        $domain = match (true) {
+            ! CompanyDomain::matches($m->user?->email, $site) => 'andere Domain als die Marke'.($site ? " ({$site})" : ''),
+            $known !== null => 'Domain passt zur Marke',
+            default => 'Domain passt zur angegebenen Website '.$site.' (Angabe der Person, bitte prüfen)',
+        };
 
-        return ($m->user?->hasVerifiedEmail() ? 'E-Mail bestätigt' : 'E-Mail NICHT bestätigt').' · '
-            .($same ? 'Domain passt zur Marke' : 'andere Domain als die Marke'.($site ? " ({$site})" : ''))
+        return ($m->user?->hasVerifiedEmail() ? 'E-Mail bestätigt' : 'E-Mail NICHT bestätigt').' · '.$domain
             .($m->brand_id ? '' : ' · neue Marke');
     }
 
@@ -77,7 +81,9 @@ class BrandMemberResource extends Resource
                 Action::make('approve')->label('Freischalten')->icon('heroicon-o-check')->color('success')
                     ->visible(fn (BrandMember $record) => $record->status !== 'approved')
                     ->requiresConfirmation()
-                    ->modalDescription(fn (BrandMember $record) => self::check($record).'. Diese Person kann danach alle Produkte der Marke ändern und auf Bewertungen antworten.')
+                    ->modalDescription(fn (BrandMember $record) => self::check($record).'. '
+                        .($record->user?->hasVerifiedEmail() ? '' : 'Achtung: Niemand hat bisher bewiesen, dass ihm diese Adresse gehört. Bitte vorher an die Adresse schreiben und die Antwort abwarten. ')
+                        .'Diese Person kann danach alle Produkte der Marke ändern und auf Bewertungen antworten.')
                     ->action(fn (BrandMember $record) => $record->approve(auth()->user())),
                 Action::make('reject')->label(fn (BrandMember $record) => $record->status === 'approved' ? 'Zugang sperren' : 'Ablehnen')
                     ->icon('heroicon-o-x-mark')->color('danger')->requiresConfirmation()

@@ -188,3 +188,8 @@
 .unverified-badge{align-self:flex-start;display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#854d0e;font-size:12px;font-style:normal;font-weight:700}
 .unverified-note{background:#fef3c7;color:#713f12;border-radius:10px;padding:10px 12px}
 @media (max-width:620px){.link-compare-row{flex-direction:column}}
+
+/* "This is my brand" on brand pages */
+.brand-claim{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:16px 0}
+.brand-claim .btn{border-color:#1f6feb;color:#1f6feb}
+.brand-claim .meta{font-size:14px}

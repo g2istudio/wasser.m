@@ -57,9 +57,8 @@ class BrandGrid
         $html = preg_replace_callback('#<div class="product-card" data-product-id="([^"]+)">.*?</button></div></div>#s',
             fn ($m) => isset($hidden[$m[1]]) ? '' : $m[0], $html);
         $html = preg_replace('#(<dt[^>]*>Modelle</dt><dd>)\d+(</dd>)#', '${1}'.$brand->products()->published()->count().'${2}', $html);
-        $claim = '<div class="container"><p class="meta"><a href="/brand-portal/register?brand='.e($brand->slug).'" rel="nofollow" data-de="Sie vertreten diese Marke? Profil und Produkte selbst pflegen" data-en="Do you represent this brand? Manage its profile and products">Sie vertreten diese Marke? Profil und Produkte selbst pflegen</a></p></div>';
-        $end = strripos($html, '</main>');
-        $html = $end === false ? $html.$claim : substr($html, 0, $end).$claim.substr($html, $end);
+        // the claim button stands under the name and the introduction
+        $html = preg_replace_callback('#</h1>(?:\s*<p\b[^>]*>.*?</p>)?#s', fn ($m) => $m[0].view('brands.claim', ['brand' => $brand])->render(), $html, 1);
         $missing = $brand->products()->published()->with('category')->orderBy('name')->get()
             ->reject(fn ($p) => preg_match('#href="(?:https://wasser\.market)?(?:\.\./)*/?(?:en/)?products/'.preg_quote($p->slug, '#').'"#', $html));
         if ($missing->isEmpty()) {
