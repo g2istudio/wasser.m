@@ -37,6 +37,13 @@ class SeoTest extends TestCase
         }
     }
 
+    public function test_every_category_has_its_own_icon(): void
+    {
+        $icons = array_map(fn ($key) => view('categories.icon', ['key' => $key])->render(), array_keys(CategoryPages::all()));
+        $this->assertNotContains(view('categories.icon', ['key' => 'unknown'])->render(), $icons);
+        $this->assertCount(count($icons), array_unique($icons));
+    }
+
     public function test_category_page_lists_devices_and_is_in_the_sitemap(): void
     {
         $slug = CategoryPages::find('untertisch-umkehrosmose')['categories'][0];

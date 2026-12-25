@@ -7,7 +7,7 @@
  */
 return [
     'umkehrosmoseanlagen' => [
-        'icon' => '💧', 'categories' => ['under-sink-ro', 'direct-flow-ro', 'countertop-ro'],
+        'categories' => ['under-sink-ro', 'direct-flow-ro', 'countertop-ro'],
         'de' => [
             'name' => 'Umkehrosmoseanlagen', 'short' => 'Alle Bauarten im Vergleich',
             'title' => 'Umkehrosmoseanlagen vergleichen: Preise, Daten, Kosten | WASSER.MARKET',
@@ -56,7 +56,7 @@ return [
         ],
     ],
     'untertisch-umkehrosmose' => [
-        'icon' => '◫', 'categories' => ['under-sink-ro'],
+        'categories' => ['under-sink-ro'],
         'de' => [
             'name' => 'Untertisch-Umkehrosmose', 'short' => 'Unsichtbar unter der Spüle',
             'title' => 'Untertisch-Umkehrosmoseanlagen vergleichen | WASSER.MARKET',
@@ -103,7 +103,7 @@ return [
         ],
     ],
     'tanklose-umkehrosmose' => [
-        'icon' => '⇶', 'categories' => ['direct-flow-ro'],
+        'categories' => ['direct-flow-ro'],
         'de' => [
             'name' => 'Tanklose Umkehrosmose', 'short' => 'Direct Flow ohne Vorratstank',
             'title' => 'Tanklose Umkehrosmoseanlagen (Direct Flow) | WASSER.MARKET',
@@ -150,7 +150,7 @@ return [
         ],
     ],
     'auftisch-umkehrosmose' => [
-        'icon' => '▣', 'categories' => ['countertop-ro'],
+        'categories' => ['countertop-ro'],
         'de' => [
             'name' => 'Auftisch-Umkehrosmose', 'short' => 'Ohne Einbau unter der Spüle',
             'title' => 'Auftisch-Umkehrosmoseanlagen vergleichen | WASSER.MARKET',
@@ -197,7 +197,7 @@ return [
         ],
     ],
     'trinkwasserfilter' => [
-        'icon' => '◍', 'categories' => ['drinking-water-filters'],
+        'categories' => ['drinking-water-filters'],
         'de' => [
             'name' => 'Trinkwasserfilter', 'short' => 'Aktivkohle, Keramik, Ultrafiltration',
             'title' => 'Trinkwasserfilter für die Küche vergleichen | WASSER.MARKET',
@@ -244,7 +244,7 @@ return [
         ],
     ],
     'kannenfilter' => [
-        'icon' => '◇', 'categories' => ['drinking-water-filters'],
+        'categories' => ['drinking-water-filters'],
         'pattern' => '/kannenfilter|filterkanne|filter jug|pitcher|\bjug\b|carafe|karaffe|caraffa|acalaquell/iu',
         'de' => [
             'name' => 'Kannenfilter', 'short' => 'Wasser filtern ohne Anschluss',
@@ -292,7 +292,7 @@ return [
         ],
     ],
     'duschfilter' => [
-        'icon' => '🚿', 'categories' => null,
+        'categories' => null,
         'pattern' => '/dusch|shower|douche|ducha\b|doccia/iu',
         'de' => [
             'name' => 'Duschfilter', 'short' => 'Weniger Chlor und Partikel',
@@ -340,7 +340,7 @@ return [
         ],
     ],
     'hauswasserfilter' => [
-        'icon' => '⌂', 'categories' => ['whole-house'],
+        'categories' => ['whole-house'],
         'de' => [
             'name' => 'Hauswasserfilter', 'short' => 'Aufbereitung für das ganze Haus',
             'title' => 'Hauswasserfilter vergleichen: Modelle und Daten | WASSER.MARKET',
@@ -387,7 +387,7 @@ return [
         ],
     ],
     'wasserenthaerter' => [
-        'icon' => '≈', 'categories' => ['water-softeners'],
+        'categories' => ['water-softeners'],
         'de' => [
             'name' => 'Wasserenthärter', 'short' => 'Weniger Kalk im ganzen Haus',
             'title' => 'Wasserenthärter und Enthärtungsanlagen vergleichen | WASSER.MARKET',
@@ -434,7 +434,7 @@ return [
         ],
     ],
     'wasserspender' => [
-        'icon' => '♨', 'categories' => ['water-dispensers'],
+        'categories' => ['water-dispensers'],
         'de' => [
             'name' => 'Wasserspender', 'short' => 'Heiß, kalt oder mit Sprudel',
             'title' => 'Wasserspender mit Filter vergleichen | WASSER.MARKET',
@@ -481,7 +481,7 @@ return [
         ],
     ],
     'uv-systeme' => [
-        'icon' => 'UV', 'categories' => ['whole-house', 'drinking-water-filters', 'commercial'],
+        'categories' => ['whole-house', 'drinking-water-filters', 'commercial'],
         'pattern' => '/\buv\b|uv-|ultraviol/iu',
         'de' => [
             'name' => 'UV-Systeme', 'short' => 'Schutz vor Keimen ohne Chemie',
@@ -529,7 +529,7 @@ return [
         ],
     ],
     'wasserstoffflaschen' => [
-        'icon' => 'H₂', 'categories' => ['hydrogen-bottles'],
+        'categories' => ['hydrogen-bottles'],
         'de' => [
             'name' => 'Wasserstoffflaschen', 'short' => 'Mobile Geräte für H₂-Wasser',
             'title' => 'Wasserstoffflaschen vergleichen: ppb, Preis, Akku | WASSER.MARKET',
@@ -576,7 +576,7 @@ return [
         ],
     ],
     'wasserionisierer' => [
-        'icon' => '±', 'categories' => ['water-ionizers'],
+        'categories' => ['water-ionizers'],
         'de' => [
             'name' => 'Wasserionisierer', 'short' => 'Basisches Wasser per Elektrolyse',
             'title' => 'Wasserionisierer vergleichen: Modelle und Preise | WASSER.MARKET',
