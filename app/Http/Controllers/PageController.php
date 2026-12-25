@@ -114,7 +114,7 @@ class PageController extends Controller
                 $page->main_html = \App\Support\BrandGrid::sync($page->main_html);
             }
             if ($page->path === 'products') {
-                $page->main_html = \App\Support\CatalogGrid::sync($page->main_html);
+                $page->main_html = \App\Support\CatalogGrid::cached($page->main_html);
             }
 
             if ($page->pageable instanceof Product) {

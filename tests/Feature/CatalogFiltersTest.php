@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Product;
 use App\Support\CatalogFilters;
+use App\Support\CatalogGrid;
 use App\Support\Taxonomy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -55,5 +56,17 @@ class CatalogFiltersTest extends TestCase
         $cards = collect(json_decode(substr($js, strpos($js, '=') + 1, strrpos($js, ']') - strpos($js, '=')), true))->keyBy('id');
         $this->assertSame(['limescale', 'pollutants'], $cards[$p->slug]['filters']);
         $this->assertSame([5], $cards[$p->slug]['stage_counts']);
+    }
+
+    public function test_the_grid_is_kept_until_a_product_changes(): void
+    {
+        $html = '<div class="product-grid" id="productCatalogGrid"><div class="product-card" data-product-id="gone"><div><div><button></button></div></div></div>';
+        $p = Product::create(['slug' => 'grid-a', 'brand_name' => 'Acme', 'name' => 'Grid A', 'status' => 'published']);
+        $first = CatalogGrid::cached($html);
+        \Illuminate\Support\Facades\DB::enableQueryLog();
+        $this->assertSame($first, CatalogGrid::cached($html));
+        $this->assertStringNotContainsString('from "products" where', json_encode(\Illuminate\Support\Facades\DB::getQueryLog()));
+        $p->update(['status' => 'draft']);
+        $this->assertNull(\Illuminate\Support\Facades\Cache::get('catalog.grid.de'));
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Product;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Keeps the product grid of the imported /products page in sync with the
@@ -13,6 +14,20 @@ use App\Models\Product;
 class CatalogGrid
 {
     private const CARD = '#<div class="product-card" data-product-id="([^"]+)">.*?</button></div></div>#s';
+
+    /** Rendering 1,200 cards takes seconds: the result is kept until a product or the code changes. */
+    public static function cached(string $html): string
+    {
+        $state = implode('.', [CatalogVersion::get(), config('wasser.asset_version'), md5($html)]);
+        $kept = Cache::get($key = 'catalog.grid.'.app()->getLocale());
+        if (is_array($kept) && $kept['state'] === $state) {
+            return $kept['html'];
+        }
+        $out = self::sync($html);
+        Cache::put($key, ['state' => $state, 'html' => $out], 3600);
+
+        return $out;
+    }
 
     public static function sync(string $html): string
     {
