@@ -377,6 +377,102 @@
   "was": null,
   "checked": "2026-12-24"
  },
+ "hidrowater-alba": {
+  "image": "photos/hidrowater-alba.webp",
+  "source_url": "https://hidro-water.com/pdf/es/RO-0205-12-OSMOSIS-INVERSA-5ETAPAS-ALBA-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-alba-6710c0b9.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-curve": {
+  "image": "photos/hidrowater-curve.webp",
+  "source_url": "https://hidro-water.com/pdf/es/UF-8008-DESCALCIFICADOR-CURVE-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-curve-b38795f4.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-ever": {
+  "image": "photos/hidrowater-ever.webp",
+  "source_url": "https://hidro-water.com/pdf/es/UF-2011-DESCALCIFICADOR-EVER-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-ever-b2a85fe8.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-hydrazon": {
+  "image": "photos/hidrowater-hydrazon.webp",
+  "source_url": "https://hidro-water.com/pdf/es/FU-7000-DISPENSADOR-AGUA-HYDRAZON-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-hydrazon-a15e1b15.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-inox-ro": {
+  "image": "photos/hidrowater-inox-ro.webp",
+  "source_url": "https://hidro-water.com/pdf/es/FU-0218-DISPENSADOR-AGUA-INOX-CON-SIN-PEDAL-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-inox-ro-82987696.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-ivoria-600-gpd": {
+  "image": "photos/hidrowater-ivoria-600-gpd.webp",
+  "source_url": "https://hidro-water.com/pdf/folletos/es/FOLLETO-RO-600-GPD-IVORIA-ES-EN_web.pdf",
+  "was": "storage/media/products/hidrowater-ivoria-600-gpd-61fdc6ff.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-kalys": {
+  "image": "photos/hidrowater-kalys.webp",
+  "source_url": "https://hidro-water.com/pdf/es/RO-0238-01-OSMOSIS-INVERSA-COMPACTA-KALYS-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-kalys-b7db9d92.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-liria-1000-gpd": {
+  "image": "photos/hidrowater-liria-1000-gpd.webp",
+  "source_url": "https://hidro-water.com/pdf/es/RO-8100-02-Liria-1000-GPD-HIDRO-WATER-ES.pdf",
+  "was": "storage/media/products/hidrowater-liria-1000-gpd-cd7b5b65.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-lumina": {
+  "image": "photos/hidrowater-lumina.webp",
+  "source_url": "https://hidro-water.com/pdf/es/UF-8002-06-LUMINA-Ultrafiltracion-HIDRO-WATER-ES.pdf",
+  "was": "storage/media/products/hidrowater-lumina-84274bcc.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-luzia-800-gpd": {
+  "image": "photos/hidrowater-luzia-800-gpd.webp",
+  "source_url": "https://hidro-water.com/pdf/folletos/es/FOLLETO-RO-800-GPD-LUZIA-ES-EN_web.pdf",
+  "was": "storage/media/products/hidrowater-luzia-800-gpd-f15ee4a5.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-nelva": {
+  "image": "photos/hidrowater-nelva.webp",
+  "source_url": "https://hidro-water.com/pdf/es/UF-0206-12-SISTEMA-ULTRAFILTRACION-NELVA-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-nelva-c9d84035.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-nereo": {
+  "image": "photos/hidrowater-nereo.webp",
+  "source_url": "https://hidro-water.com/pdf/es/RO-0206-12-OSMOSIS-INVERSA-5ETAPAS-NEREO-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-nereo-c1982b65.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-nora": {
+  "image": "photos/hidrowater-nora.webp",
+  "source_url": "https://hidro-water.com/pdf/es/RO-0240-01-OSMOSIS-INVERSA-COMPACTA-NORA-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-nora-16c65232.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-tiber-plus": {
+  "image": "photos/hidrowater-tiber-plus.webp",
+  "source_url": "https://hidro-water.com/pdf/es/RO-0206-08+-OSMOSIS-INVERSA-5ETAPAS-TIBER-PLUS-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-tiber-plus-1966a0c8.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-xena-10-1": {
+  "image": "photos/hidrowater-xena-10-1.webp",
+  "source_url": "https://hidro-water.com/pdf/es/RO-0220-22-OSMOSIS-INVERSA-FLUJO-DIRECTO-XENA-10.1-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-xena-10-1-48b7b277.webp",
+  "checked": "2026-12-25"
+ },
+ "hidrowater-xena-20-1": {
+  "image": "photos/hidrowater-xena-20-1.webp",
+  "source_url": "https://hidro-water.com/pdf/es/RO-0220-23-OSMOSIS-INVERSA-FLUJO-DIRECTO-XENA-20.1-ES-HIDRO-WATER.pdf",
+  "was": "storage/media/products/hidrowater-xena-20-1-73b8cf83.webp",
+  "checked": "2026-12-25"
+ },
  "home-master-tmafc-artesian-full-contact": {
   "image": "https://img.xprt.com/insecure/rs:fit:1200:0/el:1/ex:1/bg:ffffff/f:jpg/plain/https://ee-files.s3.eu-west-1.amazonaws.com/files/40710/products/126641/40710_2_202108261858100661569.jpg",
   "source_url": "https://www.environmental-expert.com/products/home-master-model-tmafc-artesian-full-contact-reverse-osmosis-system-126641",
