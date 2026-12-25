@@ -105,6 +105,9 @@ class BrandGrid
             $html = $pos === false ? $html.$block : substr($html, 0, $pos).$block.substr($html, $pos);
         }
         $total = substr_count($html, 'class="brand-directory-card"');
+        $verified = Brand::whereKey(array_keys(VerifiedBrands::ids()))->pluck('id', 'slug');
+        $html = preg_replace_callback('#<a class="brand-directory-card" href="/brands/([^"]+)".*?</h3>#s',
+            fn ($m) => $m[0].(isset($verified[$m[1]]) ? VerifiedBrands::badge() : ''), $html);
 
         return preg_replace('/\d+(\s+(?:bekannte|known|established)\s+(?:Hersteller|manufacturers))/u', $total.'$1', $html);
     }

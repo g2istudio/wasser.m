@@ -56,11 +56,10 @@ class BrandPortalTest extends TestCase
     {
         Notification::fake();
         Livewire::withQueryParams(['brand' => 'acme'])->test(Register::class)->assertSet('data.brand_id', $this->brand->id)
-            ->fillForm(['name' => 'Eva', 'email' => 'eva@acme.de', 'password' => 'Secret-123456', 'passwordConfirmation' => 'Secret-123456', 'role' => 'Marketing', 'consent' => true, 'is_admin' => true])
+            ->fillForm(['name' => 'Eva', 'email' => 'eva@acme.de', 'password' => 'Secret-123456', 'passwordConfirmation' => 'Secret-123456', 'role' => 'Marketing', 'phone' => '+49 30 123456', 'consent' => true, 'is_admin' => true])
             ->call('register')->assertHasNoFormErrors();
         $eva = User::where('email', 'eva@acme.de')->firstOrFail();
         $this->assertFalse((bool) $eva->is_admin);
-        Notification::assertSentTo($eva, \Filament\Auth\Notifications\VerifyEmail::class);
         $member = $eva->brandMembers()->firstOrFail();
         $this->assertSame('pending', $member->status);
         $this->assertSame([], $eva->brandIds());
@@ -88,7 +87,7 @@ class BrandPortalTest extends TestCase
     public function test_the_request_needs_an_address_on_the_brand_domain(): void
     {
         Notification::fake();
-        $form = fn (array $data) => tap(Livewire::test(Register::class), fn () => \Illuminate\Support\Facades\Cache::flush())->fillForm($data + ['name' => 'Eva', 'password' => 'Secret-123456', 'passwordConfirmation' => 'Secret-123456', 'role' => 'Marketing', 'consent' => true])->call('register');
+        $form = fn (array $data) => tap(Livewire::test(Register::class), fn () => \Illuminate\Support\Facades\Cache::flush())->fillForm($data + ['name' => 'Eva', 'password' => 'Secret-123456', 'passwordConfirmation' => 'Secret-123456', 'role' => 'Marketing', 'phone' => '+49 30 123456', 'consent' => true])->call('register');
 
         // the website in the catalogue counts, a website sent along by the applicant does not
         foreach (['eva@gmail.com', 'eva@acme.de.evil.com', 'eva@notacme.de', 'eva@evil.com'] as $email) {
@@ -110,10 +109,10 @@ class BrandPortalTest extends TestCase
     {
         $this->other->update(['website' => 'https://rival.de']);
         $this->actingAs($this->user);
-        $ask = fn () => Livewire::test(\App\Filament\Brand\Pages\Dashboard::class)->callAction('requestBrand', ['brand_id' => $this->other->id, 'role' => 'Vertrieb']);
+        $ask = fn () => Livewire::test(\App\Filament\Brand\Pages\Dashboard::class)->callAction('requestBrand', ['brand_id' => $this->other->id, 'role' => 'Vertrieb', 'phone' => '+49 30 123456']);
         $ask()->assertHasActionErrors(['brand_id']);
         Livewire::test(\App\Filament\Brand\Pages\Dashboard::class)
-            ->callAction('requestBrand', ['new_brand' => 'Neu', 'brand_website' => 'https://neu.de', 'role' => 'Vertrieb'])->assertHasActionErrors(['brand_website']);
+            ->callAction('requestBrand', ['new_brand' => 'Neu', 'brand_website' => 'https://neu.de', 'role' => 'Vertrieb', 'phone' => '+49 30 123456'])->assertHasActionErrors(['brand_website']);
         $this->assertSame(1, BrandMember::count());
         $this->user->update(['email' => 'eva@rival.de']);
         $ask()->assertHasNoActionErrors();
@@ -129,6 +128,103 @@ class BrandPortalTest extends TestCase
         $stored = \App\Support\BrandGrid::syncBrandPage('<main><h1>Rival</h1><p class="lead">Text</p><section>x</section></main>', $this->other);
         $this->assertStringContainsString('<p class="lead">Text</p><div class="brand-claim">', str_replace("\n", '', $stored));
         $this->assertSame(1, substr_count($stored, 'brand-portal/register'));
+    }
+
+    public function test_with_a_mailer_the_request_needs_the_code_from_the_mail(): void
+    {
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.transport' => 'array', 'wasser.admin_email' => 'chef@site.test']);
+        $sent = fn () => app('mailer')->getSymfonyTransport()->messages()->map(fn ($m) => $m->getOriginalMessage());
+        $to = fn (string $address) => $sent()->filter(fn ($m) => $m->getTo()[0]->getAddress() === $address);
+
+        // Acme is managed by $this->user already, so this is a dispute as well
+        Livewire::withQueryParams(['brand' => 'acme'])->test(Register::class)
+            ->fillForm(['name' => 'Eva', 'email' => 'eva@acme.de', 'password' => 'Secret-123456', 'passwordConfirmation' => 'Secret-123456', 'role' => 'Marketing', 'phone' => '+49 30 123456', 'consent' => true])
+            ->call('register')->assertHasNoFormErrors();
+        $eva = User::where('email', 'eva@acme.de')->firstOrFail();
+        $member = $eva->brandMembers()->firstOrFail();
+        $this->assertCount(1, $sent());
+        $this->assertSame(1, preg_match('/\b(\d{6})\b/', $to('eva@acme.de')->first()->getTextBody(), $code));
+        $this->assertTrue($member->awaitsCode());
+        $this->assertSame(0, BrandMember::submitted()->count());
+
+        // the admin sees it apart and cannot approve it
+        $admin = User::factory()->create(['is_admin' => true]);
+        Filament::setCurrentPanel('admin');
+        $this->actingAs($admin);
+        Livewire::test(ListBrandMembers::class)->assertCanNotSeeTableRecords([$member])->set('activeTab', 'waiting')->assertCanSeeTableRecords([$member])->assertTableActionHidden('approve', $member);
+
+        Filament::setCurrentPanel('brand');
+        $this->actingAs($eva);
+        $page = fn () => Livewire::test(\App\Filament\Brand\Pages\ConfirmEmail::class);
+        $wrong = $code[1] === '000000' ? '111111' : '000000';
+        $page()->fillForm(['code' => $wrong])->call('verify')->assertHasErrors('data.code');
+        $this->assertFalse($eva->fresh()->hasVerifiedEmail());
+        $page()->fillForm(['code' => $code[1]])->call('verify')->assertHasNoErrors()->assertRedirect();
+        $this->assertTrue($eva->fresh()->hasVerifiedEmail());
+        $this->assertStringContainsString('Streitfall', $to('chef@site.test')->first()->getSubject());
+        $this->assertStringNotContainsString('eva@acme.de', $to($this->user->email)->first()->getTextBody());
+
+        // the owner sees the dispute in the portal, the admin hands the brand over
+        $this->flushSession();
+        $this->actingAs($this->user)->get('/brand-portal?lang=de')->assertOk()->assertSee('Eine weitere Person möchte Acme verwalten')->assertDontSee('eva@acme.de');
+        Filament::setCurrentPanel('admin');
+        $this->actingAs($admin);
+        Livewire::test(ListBrandMembers::class)->assertSee('Streitfall')->assertSee('+49 30 123456')->callTableAction('takeOver', $member->fresh());
+        $this->assertSame([$this->brand->id], $eva->fresh()->brandIds());
+        $this->assertSame([], $this->user->fresh()->brandIds());
+    }
+
+    public function test_the_code_cannot_be_guessed(): void
+    {
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.transport' => 'array']);
+        \App\Support\EmailCode::send($this->user);
+        preg_match('/\b(\d{6})\b/', app('mailer')->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getTextBody(), $code);
+        for ($i = 0; $i < 5; $i++) {
+            $this->assertFalse(\App\Support\EmailCode::check($this->user, 'x'.$i));
+        }
+        $this->assertFalse(\App\Support\EmailCode::check($this->user, $code[1]));
+    }
+
+    public function test_a_listed_brand_cannot_be_entered_as_a_new_one(): void
+    {
+        $this->product();
+        Livewire::test(Register::class)->fillForm(['new_brand' => 'ACME', 'brand_website' => 'https://evil.com', 'email' => 'eva@evil.com', 'name' => 'Eva', 'password' => 'Secret-123456', 'passwordConfirmation' => 'Secret-123456', 'role' => 'Marketing', 'phone' => '+49 30 123456', 'consent' => true])
+            ->call('register')->assertHasFormErrors(['new_brand']);
+        $member = BrandMember::request(User::factory()->create(['email' => 'eva@evil.com']), ['new_brand' => 'Acme', 'brand_website' => 'https://evil.com']);
+        $check = \App\Filament\Resources\BrandMembers\BrandMemberResource::check($member);
+        $this->assertStringContainsString('andere Domain als die Marke (acme.de)', $check);
+        $this->assertStringContainsString('STREITFALL', $check);
+    }
+
+    public function test_a_new_address_in_the_profile_has_to_fit_the_brand(): void
+    {
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.transport' => 'array']);
+        $this->user->update(['email' => 'max@acme.de']);
+        $this->actingAs($this->user);
+        $change = fn (string $email) => Livewire::test(\App\Filament\Brand\Pages\Profile::class)->fillForm(['email' => $email, 'currentPassword' => 'password'])->call('save');
+        $change('max@gmail.com')->assertHasFormErrors(['email']);
+        $change('neu@acme.de')->assertHasNoFormErrors();
+        $this->assertSame('neu@acme.de', $this->user->fresh()->email);
+        $this->assertFalse($this->user->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_verified_brands_carry_the_mark(): void
+    {
+        $this->product();
+        $foreign = $this->product(['slug' => 'rival-r1', 'brand_id' => $this->other->id, 'brand_name' => 'Rival', 'name' => 'R1']);
+        $mark = 'verified-badge" data-de="✓';
+        $this->get('/brands/acme')->assertSee($mark, false);
+        $this->get('/brands/rival')->assertDontSee($mark, false);
+        $this->assertTrue($this->brand->products()->first()->compareCard()['brand_verified']);
+        $this->assertArrayNotHasKey('brand_verified', $foreign->compareCard());
+        $card = fn (string $slug) => '<div class="product-card" data-product-id="'.$slug.'"><div class="brand">X</div><div class="price">1</div><button></button></div></div>';
+        $html = \App\Support\LivePrices::cards($card('acme-x1').$card('rival-r1'));
+        $this->assertSame(1, substr_count($html, $mark));
+        $directory = \App\Support\BrandGrid::sync('<main></main>');
+        $this->assertSame(1, substr_count($directory, $mark));
+
+        BrandMember::first()->reject();
+        $this->get('/brands/acme')->assertDontSee($mark, false)->assertSee('Das ist meine Marke');
     }
 
     public function test_company_domain(): void

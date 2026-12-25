@@ -29,7 +29,7 @@ class BrandMemberResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $n = BrandMember::where('status', 'pending')->count();
+        $n = BrandMember::submitted()->count();
 
         return $n ? (string) $n : null;
     }
@@ -42,8 +42,9 @@ class BrandMemberResource extends Resource
     /** Hints for the decision: does the address belong to the brand's website, and is it confirmed? */
     public static function check(BrandMember $m): string
     {
-        $known = CompanyDomain::host($m->brand?->website);
-        $site = $known ?? CompanyDomain::host($m->website);
+        $brand = $m->target();
+        $known = CompanyDomain::host($brand?->website);
+        $site = $m->host();
         $domain = match (true) {
             ! CompanyDomain::matches($m->user?->email, $site) => 'andere Domain als die Marke'.($site ? " ({$site})" : ''),
             $known !== null => 'Domain passt zur Marke',
@@ -51,7 +52,8 @@ class BrandMemberResource extends Resource
         };
 
         return ($m->user?->hasVerifiedEmail() ? 'E-Mail bestätigt' : 'E-Mail NICHT bestätigt').' · '.$domain
-            .($m->brand_id ? '' : ' · neue Marke');
+            .($m->brand_id ? '' : ($brand ? ' · Marke gibt es schon: '.$brand->name : ' · neue Marke'))
+            .($m->isDispute() ? ' · STREITFALL: bereits verwaltet von '.$m->owners()->map(fn (BrandMember $o) => $o->user->email)->implode(', ') : '');
     }
 
     public static function resetUrl(User $user): string
@@ -66,12 +68,16 @@ class BrandMemberResource extends Resource
             ->columns([
                 TextColumn::make('brand_name')->label('Marke')->searchable()->state(fn (BrandMember $r) => $r->brand?->name ?? $r->brand_name)
                     ->description(fn (BrandMember $r) => $r->brand?->website ?: $r->website),
-                TextColumn::make('user.name')->label('Person')->searchable()->description(fn (BrandMember $r) => $r->role),
+                TextColumn::make('user.name')->label('Person')->searchable()->description(fn (BrandMember $r) => implode(' · ', array_filter([$r->role, $r->phone])) ?: null),
                 TextColumn::make('user.email')->label('E-Mail')->searchable()->copyable(),
                 TextColumn::make('check')->label('Prüfung')->state(fn (BrandMember $r) => self::check($r))->wrap(),
                 TextColumn::make('status')->badge()
-                    ->formatStateUsing(fn (string $state) => ['pending' => 'Neu', 'approved' => 'Aktiv', 'rejected' => 'Abgelehnt'][$state] ?? $state)
-                    ->color(fn (string $state) => ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'danger'][$state] ?? 'gray'),
+                    ->state(fn (BrandMember $r) => match (true) {
+                        $r->awaitsCode() => 'Wartet auf Code',
+                        $r->isDispute() => 'Streitfall',
+                        default => ['pending' => 'Neu', 'approved' => 'Aktiv', 'rejected' => 'Abgelehnt'][$r->status] ?? $r->status,
+                    })
+                    ->color(fn (string $state) => ['Neu' => 'warning', 'Aktiv' => 'success', 'Abgelehnt' => 'danger', 'Streitfall' => 'danger'][$state] ?? 'gray'),
                 TextColumn::make('created_at')->label('Angefragt')->dateTime('d.m.Y H:i')->sortable(),
             ])
             ->filters([
@@ -79,12 +85,19 @@ class BrandMemberResource extends Resource
             ])
             ->recordActions([
                 Action::make('approve')->label('Freischalten')->icon('heroicon-o-check')->color('success')
-                    ->visible(fn (BrandMember $record) => $record->status !== 'approved')
+                    ->visible(fn (BrandMember $record) => $record->status !== 'approved' && ! $record->awaitsCode())
                     ->requiresConfirmation()
                     ->modalDescription(fn (BrandMember $record) => self::check($record).'. '
                         .($record->user?->hasVerifiedEmail() ? '' : 'Achtung: Niemand hat bisher bewiesen, dass ihm diese Adresse gehört. Bitte vorher an die Adresse schreiben und die Antwort abwarten. ')
+                        
+                        .($record->isDispute() ? 'Der bisherige Zugang bleibt bestehen, beide verwalten dann die Marke. ' : '')
                         .'Diese Person kann danach alle Produkte der Marke ändern und auf Bewertungen antworten.')
                     ->action(fn (BrandMember $record) => $record->approve(auth()->user())),
+                Action::make('takeOver')->label('Übertragen')->icon('heroicon-o-arrows-right-left')->color('warning')
+                    ->visible(fn (BrandMember $record) => $record->isDispute() && ! $record->awaitsCode())
+                    ->requiresConfirmation()
+                    ->modalDescription(fn (BrandMember $record) => self::check($record).'. Diese Person bekommt die Marke, der bisherige Zugang wird gesperrt.')
+                    ->action(fn (BrandMember $record) => $record->takeOver(auth()->user())),
                 Action::make('reject')->label(fn (BrandMember $record) => $record->status === 'approved' ? 'Zugang sperren' : 'Ablehnen')
                     ->icon('heroicon-o-x-mark')->color('danger')->requiresConfirmation()
                     ->visible(fn (BrandMember $record) => $record->status !== 'rejected')

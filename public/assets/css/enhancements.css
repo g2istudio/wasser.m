@@ -193,3 +193,6 @@
 .brand-claim{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:16px 0}
 .brand-claim .btn{border-color:#1f6feb;color:#1f6feb}
 .brand-claim .meta{font-size:14px}
+.verified-badge{align-self:flex-start;display:inline-block;margin:4px 0;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:12px;font-weight:700}
+.meta .verified-badge{margin-right:8px;font-size:13px}
+.product-card>.verified-badge{margin:6px 17px 0}

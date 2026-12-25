@@ -69,7 +69,7 @@
 <h2>9. Anfragen an Fachbetriebe</h2>
 <p>Bei einer Anfrage an einen Fachbetrieb verarbeiten wir die Angaben aus dem Formular und leiten sie an den gewählten Betrieb weiter, damit er antworten kann. Fachbetriebe, die sich eintragen, geben uns Firmen- und Kontaktdaten zur Veröffentlichung. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Auch hier speichern wir die IP-Adresse nur als Prüfwert.</p>
 <h2>10. Markenkonto und Kontakt mit Herstellern</h2>
-<p>Für ein Markenkonto speichern wir Name, E-Mail-Adresse, verschlüsselt abgelegtes Passwort und die zugeordnete Marke (Art. 6 Abs. 1 lit. b DSGVO). Um Produktdaten zu prüfen, speichern wir außerdem geschäftliche Kontaktdaten, die Hersteller auf ihren Websites veröffentlichen, und schreiben ihnen (Art. 6 Abs. 1 lit. f DSGVO). Dem können Hersteller jederzeit widersprechen.</p>
+<p>Für ein Markenkonto speichern wir Name, Funktion im Unternehmen, Telefonnummer, E-Mail-Adresse, verschlüsselt abgelegtes Passwort und die zugeordnete Marke (Art. 6 Abs. 1 lit. b DSGVO). Um Produktdaten zu prüfen, speichern wir außerdem geschäftliche Kontaktdaten, die Hersteller auf ihren Websites veröffentlichen, und schreiben ihnen (Art. 6 Abs. 1 lit. f DSGVO). Dem können Hersteller jederzeit widersprechen.</p>
 <h2>11. E-Mail an uns</h2>
 <p>Wenn Sie uns schreiben, verarbeiten wir Ihre Nachricht und Ihre Adresse, um zu antworten (Art. 6 Abs. 1 lit. b oder f DSGVO).</p>
 <h2>12. Zugriff aus einem Drittland</h2>

@@ -6,6 +6,7 @@ use App\Models\Brand;
 use App\Models\BrandMember;
 use App\Models\User;
 use App\Support\CompanyDomain;
+use App\Support\EmailCode;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -13,6 +14,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 
 /** Account plus the first brand request. The brand opens after the admin's approval. */
 class Register extends \Filament\Auth\Pages\Register
@@ -58,7 +60,13 @@ class Register extends \Filament\Auth\Pages\Register
                 ->requiredWithout('new_brand')->validationMessages(['required_without' => __('Choose your brand or enter a new name.')])
                 ->rule($rule, fn (Get $get) => $accountEmail !== null && self::brandHost($get('brand_id')) !== null),
             TextInput::make('new_brand')->label(__('Brand is not listed: name'))->maxLength(120)
-                ->visible(fn (Get $get) => blank($get('brand_id'))),
+                ->visible(fn (Get $get) => blank($get('brand_id')))
+                // a listed brand has a known website; its name typed here would avoid the comparison with it
+                ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail) {
+                    if (Brand::public()->where('slug', Str::slug((string) $value))->exists()) {
+                        $fail(__('This brand is already listed. Please choose it above.'));
+                    }
+                }),
             // only asked for when the catalogue has none: the address must match the website we know, not one the applicant enters
             TextInput::make('brand_website')->label(__('Brand website'))->url()->rule('url:http,https')->maxLength(191)->placeholder('https://')
                 ->visible(fn (Get $get) => self::brandHost($get('brand_id')) === null)->required()
@@ -69,6 +77,8 @@ class Register extends \Filament\Auth\Pages\Register
                 })
                 ->rule($rule, $accountEmail !== null),
             TextInput::make('role')->label(__('Your position in the company'))->maxLength(120)->required(),
+            TextInput::make('phone')->label(__('Phone number for questions'))->tel()->maxLength(40)->required()
+                ->default(fn () => auth()->user()?->brandMembers()->latest('id')->value('phone')),
         ];
     }
 
@@ -85,10 +95,15 @@ class Register extends \Filament\Auth\Pages\Register
             $host = self::brandHost($get('brand_id')) ?? CompanyDomain::host((string) $get('brand_website'));
             // without a usable website the website field itself reports the problem
             if ($host !== null && ! CompanyDomain::matches($email($value), $host)) {
-                $fail(__('The e-mail address must belong to the brand website: name@:domain. If your company uses another domain, write to :contact.',
-                    ['domain' => $host, 'contact' => config('wasser.company.email')]));
+                $fail(self::domainMessage($host));
             }
         };
+    }
+
+    public static function domainMessage(string $host): string
+    {
+        return __('The e-mail address must belong to the brand website: name@:domain. If your company uses another domain, write to :contact.',
+            ['domain' => $host, 'contact' => config('wasser.company.email')]);
     }
 
     /** Filament allows two attempts a minute, rejected forms included; a wrong address must be correctable without a wait. */
@@ -105,13 +120,9 @@ class Register extends \Filament\Auth\Pages\Register
         return $user;
     }
 
-    /** The account exists even when the mail server is down; the confirmation page can send the mail again. */
+    /** The account exists even when the mail server is down; the confirmation page can send the code again. */
     protected function sendEmailVerificationNotification(Model $user): void
     {
-        try {
-            parent::sendEmailVerificationNotification($user);
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        EmailCode::send($user);
     }
 }

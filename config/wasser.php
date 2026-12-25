@@ -5,7 +5,7 @@ return [
     'site_url' => rtrim(env('WASSER_SITE_URL', 'https://wasser.market'), '/'),
     'gtag_id' => env('WASSER_GTAG_ID', 'G-XYC4SQT8L5'),
     // Bump to bust browser caches of /assets/*.css and *.js.
-    'asset_version' => env('WASSER_ASSET_VERSION', '20261225-claim1'),
+    'asset_version' => env('WASSER_ASSET_VERSION', '20261225-claim2'),
 
     // Provider named in Impressum and Datenschutz. The repository is public: address, owner and register data that are not
     // published elsewhere are set in the environment only; empty values are left out on the pages.

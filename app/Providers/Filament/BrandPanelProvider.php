@@ -2,8 +2,11 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Brand\Pages\ConfirmEmail;
 use App\Filament\Brand\Pages\Dashboard;
+use App\Filament\Brand\Pages\Profile;
 use App\Filament\Brand\Pages\Register;
+use App\Filament\Brand\Support\InitialsAvatar;
 use App\Http\Middleware\PortalLocale;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
@@ -33,12 +36,12 @@ class BrandPanelProvider extends PanelProvider
             ->brandName(fn () => 'WASSER.MARKET '.__('for brands'))
             ->favicon('/assets/favicon/favicon.svg')
             ->colors(['primary' => Color::Blue])
-            ->defaultAvatarProvider(\App\Filament\Brand\Support\InitialsAvatar::class)
+            ->defaultAvatarProvider(InitialsAvatar::class)
             ->login()
             ->registration(Register::class)
             ->passwordReset()
-            ->emailVerification()
-            ->profile()
+            ->emailVerification(ConfirmEmail::class)
+            ->profile(Profile::class)
             ->discoverResources(in: app_path('Filament/Brand/Resources'), for: 'App\Filament\Brand\Resources')
             ->discoverPages(in: app_path('Filament/Brand/Pages'), for: 'App\Filament\Brand\Pages')
             ->navigationItems([

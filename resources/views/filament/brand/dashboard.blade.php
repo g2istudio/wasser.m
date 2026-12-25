@@ -1,4 +1,10 @@
 <x-filament-panels::page>
+    @if ($disputes !== '')
+        <x-filament::section icon="heroicon-o-exclamation-triangle" icon-color="warning">
+            <x-slot name="heading">{{ __('Another person has requested access to :brand', ['brand' => $disputes]) }}</x-slot>
+            {{ __('We are checking the request. Your access stays as it is until then. If you do not know about it, write to :contact.', ['contact' => config('wasser.company.email')]) }}
+        </x-filament::section>
+    @endif
     @if ($active)
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem">
             @foreach ($stats as [$label, $count, $path])

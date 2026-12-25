@@ -56,6 +56,10 @@ class LivePrices
                 return view('products.card', ['card' => $card])->render();
             }
             $label = ($p = $products[$m[2]] ?? null) ? self::label($p) : null;
+            if ($p && VerifiedBrands::has($p->brand_id) && ! str_contains($m[3], 'verified-badge" data-de="✓')) {
+                $m[3] = preg_replace('#<div class="brand">[^<]*</div>#', '$0'.VerifiedBrands::badge(), $m[3], 1);
+                $m[0] = $m[1].$m[3].$m[4];
+            }
             if ($label === null) {
                 return $m[0];
             }

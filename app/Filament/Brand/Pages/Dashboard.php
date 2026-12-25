@@ -57,6 +57,8 @@ class Dashboard extends Page
         return [
             'members' => auth()->user()->brandMembers()->with('brand')->latest('id')->get(),
             'active' => $ids !== [],
+            // another person asks for a brand of this account; who it is stays with the admin
+            'disputes' => BrandMember::submitted()->whereIn('brand_id', $ids)->where('user_id', '!=', auth()->id())->with('brand')->get()->pluck('brand.name')->unique()->implode(', '),
             'stats' => [
                 [__('Published products'), $products(Product::STATUS_PUBLISHED), 'products'],
                 [__('Waiting for approval'), $products(Product::STATUS_SUBMITTED), 'products'],

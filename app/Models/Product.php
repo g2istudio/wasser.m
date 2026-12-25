@@ -321,6 +321,9 @@ class Product extends Model
         if ($this->needs_check) {
             $card['unverified'] = true;
         }
+        if (\App\Support\VerifiedBrands::has($this->brand_id)) {
+            $card['brand_verified'] = true;
+        }
 
         return $card;
     }
