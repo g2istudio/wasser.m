@@ -53,6 +53,18 @@
 {{-- two electrodes in water --}}
 <path class="w" d="M6 25h36v14a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z"/><path d="M6 19v20a4 4 0 0 0 4 4h28a4 4 0 0 0 4-4V19"/><path d="M16 16v20M32 16v20" stroke-width="3.5"/><path d="M12.5 8h7M28.5 8h7M32 4.500v7"/>
 @break
+@case('kuechen-wassersysteme')
+{{-- kitchen tap with chilled and hot water --}}
+<path d="M4 41h40"/><path d="M13 41V15a10 10 0 0 1 20 0v3"/><path d="M29 18h8"/><path d="M9 41h8M13 29h6"/><path class="w" d="M33 23v2M33 29v2M33 35v2"/><path class="h" d="M22 25v4"/><path class="w" d="M22 33v3"/>
+@break
+@case('gewerbe-industrie')
+{{-- factory with a drop --}}
+<path d="M5 42V20l11 7v-7l11 7V8h9l2 34z"/><path d="M2 42h44"/><path class="w" d="M21 29.500c2.800 3.300 4 5.200 4 7a4 4 0 0 1-8 0c0-1.800 1.200-3.700 4-7z"/>
+@break
+@case('membranen-komponenten')
+{{-- wound membrane element --}}
+<path class="w" d="M12 14h26v20H12z" stroke="none"/><path d="M12 14h26M12 34h26"/><ellipse cx="12" cy="24" rx="6" ry="10"/><path d="M38 14c3.300 0 6 4.500 6 10s-2.700 10-6 10"/><ellipse cx="12" cy="24" rx="2" ry="3.500"/><path class="w" d="M22 14c3 3 4 6 4 10s-1 7-4 10M30 14c3 3 4 6 4 10s-1 7-4 10" fill="none"/>
+@break
 @default
 <path class="w" d="M24 6c8.5 10 13 16.8 13 22.500a13 13 0 0 1-26 0C11 22.8 15.5 16 24 6z"/>
 @endswitch

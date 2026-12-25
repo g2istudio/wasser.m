@@ -25,7 +25,7 @@ class SeoTest extends TestCase
     {
         foreach (CategoryPages::all() as $key => $page) {
             foreach (['de', 'en'] as $lang) {
-                foreach (['name', 'short', 'lead'] as $field) {
+                foreach (['name', 'short', 'lead', 'install', 'for'] as $field) {
                     $this->assertNotEmpty($page[$lang][$field] ?? null, "$key $lang $field");
                 }
             }
@@ -35,6 +35,30 @@ class SeoTest extends TestCase
                 $this->assertNotNull(CategoryPages::find($key));
             }
         }
+    }
+
+    public function test_every_product_category_has_a_page_and_every_page_a_group(): void
+    {
+        $whole = collect(CategoryPages::all())->reject(fn ($page) => isset($page['pattern']))->flatMap(fn ($page) => $page['categories'])->unique();
+        $this->assertEqualsCanonicalizing(array_keys(\App\Support\Taxonomy::CATEGORIES), $whole->values()->all());
+        $this->assertEqualsCanonicalizing(array_keys(CategoryPages::all()), collect(CategoryPages::GROUPS)->flatMap(fn ($g) => $g[2])->all());
+        $filters = collect(\App\Support\CatalogFilters::GROUPS)->flatMap(fn ($g) => array_keys($g[2]))->all();
+        $this->assertSame([], array_diff(array_keys(CategoryPages::TASKS), $filters));
+    }
+
+    public function test_category_overview_shows_problems_groups_and_usual_prices(): void
+    {
+        \App\Support\Taxonomy::ensureCategories();
+        $id = fn ($slug) => Category::where('slug', $slug)->value('id');
+        foreach ([100, 200, 300, 400, 500, 600, 700, 800, 90000] as $i => $price) {
+            $this->product('ro-'.$i, ['category_id' => $id('under-sink-ro'), 'price' => $price]);
+        }
+        $this->product('tap', ['category_id' => $id('kitchen-water-systems'), 'price' => 900]);
+        $this->get('/kategorien')->assertOk()->assertSee('href="/products?filters=limescale"', false)
+            ->assertSeeInOrder(['Trinkwasser in der Küche', 'Untertisch-Umkehrosmose', '300 – 700 €', 'Küchen-Wassersysteme', 'Zu wenige Preise bekannt'])
+            ->assertDontSee('Ganzes Haus</h2>', false);
+        $this->get('/en/kategorien')->assertOk()->assertSee('/en/products?filters=limescale', false)->assertSee('€300 – €700', false)->assertDontSee('Üblicher Preis');
+        $this->get('/kategorien/kuechen-wassersysteme')->assertOk()->assertSee('Osmo tap');
     }
 
     public function test_every_category_has_its_own_icon(): void

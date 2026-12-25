@@ -697,6 +697,7 @@ function setupProductsLiveFilters(){
     brandInput.value='';
     price.value='';
     boxes.forEach(b=>{ b.checked=false; });
+    writeAddress();
     renderFeatures();
     brandSuggestions.classList.remove('show');
     applyFilters();
@@ -707,7 +708,21 @@ function setupProductsLiveFilters(){
     }
   });
 
-  boxes.forEach(b=>b.addEventListener('change',applyFilters));
+  // /products?filters=bacteria,chlorine&stages=5 opens with these boxes ticked; the address follows later changes
+  const params = new URLSearchParams(location.search);
+  const preset = name=>(params.get(name)||'').split(',').filter(Boolean);
+  boxes.forEach(b=>{ if(params.has(b.name)) b.checked = preset(b.name).includes(b.value); });
+  function writeAddress(){
+    const query = new URLSearchParams(location.search);
+    ['filters','stages'].forEach(name=>{
+      const values = boxes.filter(b=>b.name===name && b.checked).map(b=>b.value);
+      if(values.length) query.set(name,values.join(',')); else query.delete(name);
+    });
+    const text = query.toString().replace(/%2C/g,',');
+    history.replaceState(null,'',location.pathname+(text?'?'+text:'')+location.hash);
+  }
+
+  boxes.forEach(b=>b.addEventListener('change',()=>{ applyFilters(); writeAddress(); }));
   // on phones the box starts closed, so that the products stay in sight
   if(panel && window.matchMedia('(max-width:780px)').matches && !boxes.some(b=>b.checked)) panel.open=false;
 

@@ -21,10 +21,10 @@ class CategoryPages
         'reverse-osmosis' => ['umkehrosmoseanlagen', 'untertisch-umkehrosmose', 'auftisch-umkehrosmose'],
         'tds' => ['umkehrosmoseanlagen', 'auftisch-umkehrosmose'],
         'nanofiltration' => ['umkehrosmoseanlagen', 'wasserenthaerter'],
-        'electrodeionization' => ['umkehrosmoseanlagen'],
+        'electrodeionization' => ['umkehrosmoseanlagen', 'gewerbe-industrie'],
         'pfas-drinking-water' => ['umkehrosmoseanlagen', 'trinkwasserfilter'],
         'microplastics-water' => ['umkehrosmoseanlagen', 'trinkwasserfilter'],
-        'activated-carbon' => ['trinkwasserfilter', 'kannenfilter', 'duschfilter'],
+        'activated-carbon' => ['trinkwasserfilter', 'kannenfilter', 'kuechen-wassersysteme', 'duschfilter'],
         'ceramic-filtration' => ['trinkwasserfilter'],
         'ultrafiltration' => ['trinkwasserfilter', 'hauswasserfilter'],
         'kdf-media' => ['duschfilter', 'hauswasserfilter'],
@@ -36,6 +36,26 @@ class CategoryPages
         'uv-c-water' => ['uv-systeme', 'hauswasserfilter'],
         'ozone-water' => ['uv-systeme', 'hauswasserfilter'],
     ];
+
+    /** Sections of /kategorien: key => [de, en, page keys]. "ro" is shown inside "kitchen" as one family. */
+    public const GROUPS = [
+        'ro' => ['Umkehrosmose', 'Reverse osmosis', ['umkehrosmoseanlagen', 'untertisch-umkehrosmose', 'tanklose-umkehrosmose', 'auftisch-umkehrosmose']],
+        'kitchen' => ['Weitere Filter für die Küche', 'Other filters for the kitchen', ['trinkwasserfilter', 'kannenfilter', 'kuechen-wassersysteme', 'wasserspender']],
+        'house' => ['Ganzes Haus', 'Whole house', ['hauswasserfilter', 'wasserenthaerter', 'uv-systeme']],
+        'shower' => ['Dusche', 'Shower', ['duschfilter']],
+        'special' => ['Spezielle Geräte', 'Special devices', ['wasserstoffflaschen', 'wasserionisierer', 'gewerbe-industrie', 'membranen-komponenten']],
+    ];
+
+    /** Buttons of /kategorien, they open the catalogue with this filter: key of CatalogFilters => [de, en, short de, short en] */
+    public const TASKS = [
+        'limescale' => ['Kalk', 'Limescale', 'Hartes Wasser, Ablagerungen', 'Hard water, deposits'],
+        'bacteria' => ['Bakterien', 'Bacteria', 'Keime im Wasser', 'Germs in the water'],
+        'chlorine' => ['Chlor', 'Chlorine', 'Geruch und Geschmack', 'Smell and taste'],
+        'pollutants' => ['Schadstoffe', 'Pollutants', 'Schwermetalle, PFAS, Pestizide', 'Heavy metals, PFAS, pesticides'],
+    ];
+
+    /** With fewer euro prices a usual price would say more about single devices than about the category. */
+    private const MIN_PRICES = 8;
 
     private static ?array $pages = null;
 
@@ -104,6 +124,36 @@ class CategoryPages
     {
         return Cache::remember('category-page.counts.'.CatalogVersion::get(), 86400, fn () => collect(self::all())
             ->map(fn ($page, $key) => self::products($key)->count())->filter()->all());
+    }
+
+    /** @return array<string, array{int, int}> page key => usual price: the middle half of the euro prices, rounded */
+    public static function usualPrices(): array
+    {
+        return Cache::remember('category-page.prices.'.CatalogVersion::get(), 86400, fn () => collect(self::all())->map(function ($page, $key) {
+            $prices = self::products($key)->filter(fn (Product $p) => $p->price > 0 && strtoupper($p->currency ?: 'EUR') === 'EUR')
+                ->map(fn (Product $p) => (float) $p->price)->sort()->values();
+            if ($prices->count() < self::MIN_PRICES) {
+                return null;
+            }
+            $at = function (float $share) use ($prices) {
+                $price = $prices[(int) round(($prices->count() - 1) * $share)];
+                $step = $price < 100 ? 5 : ($price < 1000 ? 10 : 50);
+
+                return (int) max($step, round($price / $step) * $step);
+            };
+
+            return [$at(0.25), $at(0.75)];
+        })->filter()->all());
+    }
+
+    /** @return array<string, int> key of TASKS => devices the catalogue shows with this filter */
+    public static function taskCounts(): array
+    {
+        return Cache::remember('category-page.tasks.'.CatalogVersion::get(), 86400, function () {
+            $hits = Product::published()->with(['category', 'replacementFilters'])->get()->flatMap(fn (Product $p) => CatalogFilters::keys($p))->countBy();
+
+            return collect(self::TASKS)->map(fn ($task, $key) => $hits[$key] ?? 0)->filter()->all();
+        });
     }
 
     /** Links from a guide to the devices that use the method, for the end of the article. */

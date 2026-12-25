@@ -10,7 +10,7 @@ class CategoryController extends Controller
 {
     public function index()
     {
-        return view('categories.index', ['counts' => CategoryPages::counts()]);
+        return view('categories.index', ['counts' => CategoryPages::counts(), 'prices' => CategoryPages::usualPrices(), 'tasks' => CategoryPages::taskCounts()]);
     }
 
     public function show(string $key)
