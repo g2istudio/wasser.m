@@ -55,10 +55,10 @@ class DataController extends Controller
     /** window.WM_PRODUCTS for assets/app.js (search, filters, comparison). */
     public function catalogJs()
     {
-        $js = \Illuminate\Support\Facades\Cache::rememberForever('catalog.js', function () {
+        $js = \Illuminate\Support\Facades\Cache::rememberForever('catalog.js.v2', function () {
             $cards = Product::published()->with(['brand', 'category', 'replacementFilters'])->orderBy('id')->get()
                 ->sortBy(fn (Product $p) => $p->extra['compare_order'] ?? PHP_INT_MAX)
-                ->map->compareCard()->values();
+                ->map(fn (Product $p) => $p->compareCard() + ['filters' => \App\Support\CatalogFilters::keys($p), 'stage_counts' => \App\Support\CatalogFilters::stages($p)])->values();
 
             return 'window.WM_PRODUCTS='.json_encode($cards, self::FLAGS | JSON_HEX_TAG).';';
         });

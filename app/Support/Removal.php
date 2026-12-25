@@ -107,6 +107,22 @@ class Removal
         return array_filter($out, fn ($r) => $r['state'] !== 'unknown') ? $out : [];
     }
 
+    /**
+     * Substances the manufacturer says the device reduces, plus those its technology largely reduces.
+     *
+     * @return list<string>
+     */
+    public static function reduced(Product $p): array
+    {
+        if (in_array($p->category?->slug, ['components', 'hydrogen-bottles'], true)) {
+            return [];
+        }
+        $care = $p->care ?? [];
+        $typical = array_merge([], ...array_map(fn ($t) => self::TECHNOLOGIES[$t][2], self::technologies($p)));
+
+        return array_values(array_unique([...array_keys(array_filter((array) ($care['removes'] ?? []), 'is_string')), ...(array) ($care['removes_named'] ?? []), ...$typical]));
+    }
+
     private static function english(string $value): string
     {
         return preg_replace('/(?<=\d),(?=\d)/', '.', str_replace(['bis zu', 'ca.'], ['up to', 'approx.'], $value));

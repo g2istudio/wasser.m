@@ -538,10 +538,12 @@ function setupProductsLiveFilters(){
   if(!category || !brandInput || !price || !featuresBox) return;
 
   const cards = [...document.querySelectorAll('.product-card')];
+  const panel = document.getElementById('catalogFilters');
+  const boxes = panel ? [...panel.querySelectorAll('input')] : [];
+  const badge = document.getElementById('catalogFiltersActive');
   const brands = [...new Set(products.map(p=>p.brand))].sort((a,b)=>a.localeCompare(b));
   const featureDefinitions = {
     'Under Sink RO': [
-      {id:'remineralization',de:'Remineralisierung',en:'Remineralization'},
       {id:'certified',de:'Geprüfte Filterleistung',en:'Certified claims'},
       {id:'tankless',de:'Tanklos',en:'Tankless'},
       {id:'pump',de:'Integrierte Pumpe',en:'Integrated pump'}
@@ -560,7 +562,6 @@ function setupProductsLiveFilters(){
       {id:'replaceable',de:'Wechselkartusche',en:'Replaceable cartridge'}
     ],
     '': [
-      {id:'remineralization',de:'Remineralisierung',en:'Remineralization'},
       {id:'certified',de:'Geprüfte Filterleistung',en:'Certified claims'},
       {id:'tankless',de:'Tanklos',en:'Tankless'},
       {id:'pem-spe',de:'PEM/SPE-Technologie',en:'PEM/SPE technology'}
@@ -596,7 +597,17 @@ function setupProductsLiveFilters(){
     });
   }
 
+  // every ticked property must fit; of the stage numbers one is enough. "6" stands for six or more.
+  const hasStages = (p,value)=>(p.stage_counts||[]).some(n=>value==='6'?n>=6:n===Number(value));
+  function matchesBoxes(p,checked){
+    const stages = checked.filter(b=>b.name==='stages');
+    return checked.every(b=>b.name==='stages' || (p.filters||[]).includes(b.value))
+      && (!stages.length || stages.some(b=>hasStages(p,b.value)));
+  }
+
   function applyFilters(){
+    const checked = boxes.filter(b=>b.checked);
+    const hits = new Map(boxes.map(b=>[b,0]));
     const selectedCategory = category.value;
     const brandQuery = brandInput.value.trim().toLowerCase();
     const selectedPrice = price.value;
@@ -614,12 +625,23 @@ function setupProductsLiveFilters(){
         (selectedPrice==='from1500' && p.priceValue != null && p.priceValue >= 1500);
       const featureMatch = matchesFeatures(p);
       const textMatch = !textQuery || card.textContent.toLowerCase().includes(textQuery) || `${p.brand} ${p.name}`.toLowerCase().includes(textQuery);
-      const show = categoryMatch && brandMatch && priceMatch && featureMatch && textMatch;
+      const rest = categoryMatch && brandMatch && priceMatch && featureMatch && textMatch;
+      const show = rest && matchesBoxes(p,checked);
+      // number behind each box: models left when it is ticked as well (for stages: with this number)
+      if(rest) boxes.forEach(b=>{
+        const others = checked.filter(x=>b.name==='stages' ? x.name!=='stages' : x!==b);
+        if(matchesBoxes(p,[...others,b])) hits.set(b,hits.get(b)+1);
+      });
 
       card.style.display = show ? '' : 'none';
       if(show) visible++;
     });
 
+    boxes.forEach(b=>{
+      b.closest('label').querySelector('.option-count').textContent = hits.get(b);
+      b.closest('label').classList.toggle('is-empty',!hits.get(b) && !b.checked);
+    });
+    if(badge){ badge.textContent = checked.length; badge.hidden = !checked.length; }
     if(count) count.textContent = `${visible} ${visible===1 ? tr('Modell','model') : tr('Modelle','models')}`;
     if(resultText) resultText.textContent = visible
       ? tr('Die Auswahl wird automatisch aktualisiert.','Results update automatically.')
@@ -674,6 +696,7 @@ function setupProductsLiveFilters(){
     category.value='';
     brandInput.value='';
     price.value='';
+    boxes.forEach(b=>{ b.checked=false; });
     renderFeatures();
     brandSuggestions.classList.remove('show');
     applyFilters();
@@ -683,6 +706,10 @@ function setupProductsLiveFilters(){
       brandSuggestions.classList.remove('show');
     }
   });
+
+  boxes.forEach(b=>b.addEventListener('change',applyFilters));
+  // on phones the box starts closed, so that the products stay in sight
+  if(panel && window.matchMedia('(max-width:780px)').matches && !boxes.some(b=>b.checked)) panel.open=false;
 
   renderFeatures();
   applyFilters();

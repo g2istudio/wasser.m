@@ -430,7 +430,7 @@ class Product extends Model
 
     public static function flushCatalogCache(): void
     {
-        \Illuminate\Support\Facades\Cache::forget('catalog.js');
+        \Illuminate\Support\Facades\Cache::forget('catalog.js.v2');
         \Illuminate\Support\Facades\Cache::forget('catalog.version');
         \Illuminate\Support\Facades\Cache::forget('catalog.search-index');
     }

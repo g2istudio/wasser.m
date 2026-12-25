@@ -7,7 +7,8 @@ use App\Models\Product;
 /**
  * Keeps the product grid of the imported /products page in sync with the
  * database: cards of unpublished products are removed, cards for products
- * added after the migration are appended after the last curated card.
+ * added after the migration are appended after the last curated card. Adds the
+ * checkbox filters (CatalogFilters).
  */
 class CatalogGrid
 {
@@ -16,6 +17,8 @@ class CatalogGrid
     public static function sync(string $html): string
     {
         $html = self::categoryOptions($html);
+        // checkboxes above the grid, right after the heading with the number of models
+        $html = preg_replace('#(?=<div class="product-grid" id="productCatalogGrid">)#', view('products.filters')->render(), $html, 1);
         $published = Product::published()->with(['brand', 'category'])->get();
         $liveIds = $published->map(fn (Product $p) => $p->compareCard()['id'])->flip();
 
