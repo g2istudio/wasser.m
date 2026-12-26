@@ -57,12 +57,12 @@
 @endif
 @php($groups = collect(CategoryPages::GROUPS)->map(fn ($g) => [$isEn ? $g[1] : $g[0], array_filter($g[2], fn ($k) => isset($counts[$k]))])->filter(fn ($g) => $g[1]))
 <div class="category-groups">
-@foreach ($groups as $group => [$title, $keys])
+@foreach ($groups as $group => [$heading, $keys])
 @if ($group === 'ro' || ($group === 'kitchen' && ! isset($groups['ro'])))
 <h2 class="category-group-title">{{ $isEn ? 'Drinking water in the kitchen' : 'Trinkwasser in der Küche' }}</h2>
 @endif
 <section class="category-group category-group-{{ $group }}">
-@if (in_array($group, ['ro', 'kitchen'], true))<h3 class="category-subtitle">{{ $title }}</h3>@else<h2>{{ $title }}</h2>@endif
+@if (in_array($group, ['ro', 'kitchen'], true))<h3 class="category-subtitle">{{ $heading }}</h3>@else<h2>{{ $heading }}</h2>@endif
 <div class="category-rich-grid">
 @foreach ($keys as $key)
 @include('categories.card')

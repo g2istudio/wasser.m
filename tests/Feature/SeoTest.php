@@ -91,7 +91,7 @@ class SeoTest extends TestCase
         $this->get('/en/kategorien/kannenfilter')->assertOk()->assertSee('<title>Water filter jugs compared: 2 models &amp; prices', false);
         $this->get('/products/kanne')->assertOk()->assertSee('href="/kategorien/kannenfilter"', false)->assertSee('"item":"https://wasser.market/kategorien/kannenfilter"', false);
         $this->get('/en/products/soft')->assertOk()->assertSee('href="/en/kategorien/wasserenthaerter"', false)->assertSee('>Water softeners</a>', false);
-        $this->get('/kategorien')->assertOk()->assertSee('Wasserfilter-Arten: 3 Kategorien im Vergleich', false)->assertSee('"@type":"ItemList"', false);
+        $this->get('/kategorien')->assertOk()->assertSee('<title>Wasserfilter-Arten: 3 Kategorien im Vergleich</title>', false)->assertSee('"@type":"ItemList"', false);
         $this->get('/en/kategorien')->assertOk()->assertSee('<title>Types of water filters: 3 categories compared', false);
     }
 
