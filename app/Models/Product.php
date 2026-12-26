@@ -131,6 +131,16 @@ class Product extends Model
         return $this->hasMany(Review::class);
     }
 
+    /** Average and number of the published reviews with stars; opinions without stars do not count. */
+    public function refreshRating(): void
+    {
+        $stars = $this->reviews()->approved()->whereNotNull('rating');
+        $count = $stars->count();
+        // not an edit of the card: neither its date nor the price and data checks are touched
+        static::withoutTimestamps(fn () => $this->forceFill(['rating' => $count ? round((float) $stars->avg('rating'), 2) : null, 'reviews_count' => $count])->saveQuietly());
+        static::flushCatalogCache();
+    }
+
     public function replacementFilters(): HasMany
     {
         return $this->hasMany(ReplacementFilter::class)->where('kind', ReplacementFilter::KIND_FILTER)->where('visible', true)
@@ -307,6 +317,10 @@ class Product extends Model
     public function compareCard(): array
     {
         $card = $this->baseCompareCard();
+        unset($card['rating'], $card['reviews']);
+        if ($this->reviews_count) {  // product cards show it under the name
+            $card += ['rating' => $this->rating, 'reviews' => $this->reviews_count];
+        }
         if ($tco = $this->tco()) {
             $card['tco'] = $tco;
         }

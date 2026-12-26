@@ -34,7 +34,14 @@ class ReviewController extends Controller
             'date' => ($r->isExternal() ? $r->source_date : $r->created_at)?->toIso8601String(),
         ]) : [];
 
-        return response()->json(['data' => $data])->header('Cache-Control', 'public, max-age=60');
+        // the rating of the page comes from here, because the product list in the browser may be some minutes old
+        $stars = $product?->reviews()->approved()->whereNotNull('rating');
+
+        return response()->json(['data' => $data, 'rating' => [
+            'average' => round((float) $stars?->avg('rating'), 2),
+            'count' => (int) $stars?->count(),
+            'external' => (int) $stars?->whereNotNull('source_url')->count(),
+        ]])->header('Cache-Control', 'public, max-age=60');
     }
 
     public function store(Request $request): JsonResponse

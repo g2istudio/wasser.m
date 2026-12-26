@@ -234,6 +234,28 @@ class SiteTest extends TestCase
         unlink($file);
     }
 
+    public function test_product_rating_comes_from_all_published_reviews_with_stars(): void
+    {
+        $p = Product::create(['slug' => 'rate-x1', 'brand_name' => 'Test Brand', 'name' => 'X1', 'status' => 'published']);
+        $own = $p->reviews()->create(['author' => 'A', 'rating' => 5, 'body' => 'Gut.', 'status' => 'pending']);
+        $external = ['author' => 'B', 'body' => 'Undicht.', 'status' => 'approved', 'source_name' => 'Shop', 'source_url' => 'https://shop.test/r'];
+        $two = $p->reviews()->create($external + ['rating' => 2]);
+        $p->reviews()->create($external + ['rating' => null]);
+        $this->getJson('/api/reviews?product_id=rate-x1')->assertJsonCount(2, 'data')->assertJsonPath('rating', ['average' => 2, 'count' => 1, 'external' => 1]);
+
+        $own->update(['status' => 'approved']);
+        $this->getJson('/api/reviews?product_id=rate-x1')->assertJsonPath('rating', ['average' => 3.5, 'count' => 2, 'external' => 1]);
+        $this->assertSame([3.5, 2], [$p->fresh()->rating, $p->fresh()->reviews_count]);
+        $this->assertStringContainsString('"rating":3.5,"reviews":2', $this->get('/data/catalog.js')->getContent());
+        // Google does not allow ratings collected from other sites in the structured data
+        $this->get('/products/rate-x1')->assertOk()->assertDontSee('aggregateRating', false);
+
+        $two->delete();
+        $this->assertSame([5.0, 1], [$p->fresh()->rating, $p->fresh()->reviews_count]);
+        $own->update(['status' => 'rejected']);
+        $this->assertSame([null, 0], [$p->fresh()->rating, $p->fresh()->reviews_count]);
+    }
+
     public function test_installer_directory_requests_and_registration(): void
     {
         \Illuminate\Support\Facades\Mail::fake();

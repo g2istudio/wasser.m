@@ -27,7 +27,7 @@ class ReviewForm
         return $schema
             ->components([
                 Section::make('Von einer anderen Seite')->columns(2)->columnSpanFull()->visible($external)
-                    ->description('Gezeigt wird der Originaltext, ohne ihn unsere Zusammenfassung. Die Bewertung zählt nicht zu unserem Durchschnitt.')->schema([
+                    ->description('Gezeigt wird der Originaltext, ohne ihn unsere Zusammenfassung. Sterne zählen nach der Freigabe zur Gesamtnote des Produkts.')->schema([
                         TextInput::make('source_name')->label('Quelle')->required(),
                         TextInput::make('source_url')->label('Original')->url()->required()->maxLength(700)
                             ->suffixAction(Action::make('open')->icon('heroicon-o-arrow-top-right-on-square')

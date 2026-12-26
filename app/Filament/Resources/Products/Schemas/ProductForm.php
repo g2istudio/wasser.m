@@ -33,9 +33,9 @@ class ProductForm
                 Section::make('Preis & Quelle')->columns(3)->schema([
                     TextInput::make('price')->numeric()->prefix('€'),
                     TextInput::make('currency')->required()->default('EUR')->maxLength(3),
-                    TextInput::make('rating')->numeric()->minValue(0)->maxValue(5),
+                    TextInput::make('rating')->disabled()->helperText('Wird aus den veröffentlichten Bewertungen berechnet.'),
                     TextInput::make('image')->helperText('assets/... oder https://...')->columnSpan(2),
-                    TextInput::make('reviews_count')->numeric()->default(0),
+                    TextInput::make('reviews_count')->disabled(),
                     TextInput::make('source_url')->url()->columnSpanFull(),
                 ]),
                 Section::make('Technische Daten')->schema([
