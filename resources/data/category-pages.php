@@ -68,7 +68,7 @@ return [
             'lead' => 'Osmoseanlagen für den Unterschrank: Modelle, Preise und Betriebskosten im Überblick, mit den Punkten, die Sie vor dem Einbau klären sollten.',
             'intro' => [
                 'Eine Untertischanlage verschwindet im Schrank unter der Spüle. Sie wird an die Kaltwasserleitung und an den Abfluss angeschlossen, das gefilterte Wasser kommt aus einem eigenen Hahn oder aus einer Mehrwege-Armatur.',
-                'Klassische Anlagen arbeiten mit einem Vorratstank. So steht sofort Wasser bereit, auch wenn die Membran selbst langsam filtert. Der Tank braucht dafür Platz und sollte regelmäßig hygienisch gewartet werden.',
+                'Die Anlagen in dieser Kategorie arbeiten mit einem Vorratstank, Modelle ohne Tank haben eine eigene Seite. So steht sofort Wasser bereit, auch wenn die Membran selbst langsam filtert. Der Tank braucht dafür Platz und sollte regelmäßig hygienisch gewartet werden.',
             ],
             'checks' => [
                 ['Platz im Unterschrank', 'Messen Sie Breite, Tiefe und Höhe, auch neben Siphon und Mülleimer. Bei Anlagen mit Tank zählt dieser zusätzlich.'],
@@ -91,7 +91,7 @@ return [
             'lead' => 'Osmosis systems for the kitchen cabinet: models, prices and running costs at a glance, with the points to settle before installation.',
             'intro' => [
                 'An under-sink system disappears into the cabinet below the sink. It is connected to the cold water line and the drain, and the filtered water comes from a separate tap or a multi-way tap.',
-                'Classic systems work with a storage tank. Water is ready at once even though the membrane itself filters slowly. The tank needs space and regular hygienic maintenance.',
+                'The systems in this category work with a storage tank; tankless models have a page of their own. Water is ready at once even though the membrane itself filters slowly. The tank needs space and regular hygienic maintenance.',
             ],
             'checks' => [
                 ['Space in the cabinet', 'Measure width, depth and height, also next to the siphon and the bin. The tank comes on top.'],
@@ -456,13 +456,13 @@ return [
         'de' => [
             'name' => 'Wasserspender', 'short' => 'Heiß, kalt oder mit Sprudel',
             'install' => 'Je nach Gerät mit Tank oder festem Anschluss', 'for' => 'Büros, Praxen und Familien',
-            'title' => 'Wasserspender mit Filter: :n Geräte im Vergleich',
-            'description' => ':n Wasserspender für Küche und Büro im Vergleich: heiß, gekühlt oder mit Sprudel, mit Tank oder Festwasseranschluss.',
-            'h1' => 'Wasserspender mit Filter',
-            'lead' => 'Gefiltertes Wasser heiß, gekühlt oder mit Kohlensäure: Geräte für Küche und Büro im Vergleich.',
+            'title' => 'Wasserspender für Küche und Büro: :n im Vergleich',
+            'description' => ':n Wasserspender und Wasserkühler im Vergleich, die meisten mit Filter: heiß, gekühlt oder mit Sprudel, mit Tank oder Festwasseranschluss.',
+            'h1' => 'Wasserspender für Küche und Büro',
+            'lead' => 'Wasser heiß, gekühlt oder mit Kohlensäure: Geräte für Küche und Büro im Vergleich.',
             'intro' => [
-                'Wasserspender verbinden Filter und Ausgabe in einem Gerät. Je nach Modell kommt das Wasser gekühlt, heiß oder mit Kohlensäure.',
-                'Leitungsgebundene Geräte werden an die Wasserleitung angeschlossen und müssen nicht nachgefüllt werden. Tankgeräte sind mobiler, brauchen aber mehr Handarbeit. Einige Geräte sitzen im Unterschrank und haben nur den Zapfhahn auf der Arbeitsplatte.',
+                'Wasserspender verbinden meist Filter und Ausgabe in einem Gerät. Reine Kühl- und Sprudelgeräte ohne eigenen Filter stehen ebenfalls in dieser Kategorie. Je nach Modell kommt das Wasser gekühlt, heiß oder mit Kohlensäure.',
+                'Leitungsgebundene Geräte werden an die Wasserleitung angeschlossen und müssen nicht nachgefüllt werden. Tankgeräte sind mobiler, brauchen aber mehr Handarbeit.',
             ],
             'checks' => [
                 ['Bedarf', 'Für Büros zählt, wie viel gekühltes Wasser pro Stunde bereitsteht. Im Haushalt reicht meist ein kleineres Gerät.'],
@@ -479,13 +479,13 @@ return [
         'en' => [
             'name' => 'Water dispensers', 'short' => 'Hot, cold or sparkling',
             'install' => 'With a tank or a fixed connection, depending on the device', 'for' => 'Offices, practices and families',
-            'title' => 'Water dispensers with filter: :n models compared',
-            'description' => ':n water dispensers for kitchen and office compared: hot, chilled or sparkling, with a tank or a fixed water connection.',
-            'h1' => 'Water dispensers with filter',
-            'lead' => 'Filtered water hot, chilled or sparkling: devices for kitchen and office compared.',
+            'title' => 'Water dispensers for home and office: :n compared',
+            'description' => ':n water dispensers and coolers compared, most with a filter: hot, chilled or sparkling, with a tank or a fixed water connection.',
+            'h1' => 'Water dispensers for home and office',
+            'lead' => 'Water hot, chilled or sparkling: devices for kitchen and office compared.',
             'intro' => [
-                'Water dispensers combine filter and outlet in one device. Depending on the model, the water comes chilled, hot or sparkling.',
-                'Mains-fed devices are connected to the water line and need no refilling. Tank devices are more mobile but take more manual work. Some devices sit in the cupboard with only the outlet on the worktop.',
+                'Water dispensers usually combine filter and outlet in one device. Chillers and carbonators without a filter of their own are also in this category. Depending on the model, the water comes chilled, hot or sparkling.',
+                'Mains-fed devices are connected to the water line and need no refilling. Tank devices are more mobile but take more manual work.',
             ],
             'checks' => [
                 ['Demand', 'For offices, the amount of chilled water per hour counts. At home a smaller device is usually enough.'],
@@ -702,12 +702,12 @@ return [
         'de' => [
             'name' => 'Gewerbe & Industrie', 'short' => 'Große Anlagen für Betriebe',
             'install' => 'Planung und Einbau durch Fachbetrieb', 'for' => 'Gastronomie, Labor und Produktion',
-            'title' => 'Wasseraufbereitung für Gewerbe: Anlagen im Vergleich',
-            'description' => ':n Anlagen für Gewerbe und Industrie im Vergleich: Umkehrosmose, Filter für große Rohrweiten und Membranmodule, mit Leistung und Technik.',
+            'title' => 'Wasseraufbereitung für Gewerbe: :n Anlagen im Vergleich',
+            'description' => ':n Anlagen für Gewerbe und Industrie im Vergleich: Umkehrosmose, Enthärtung, UV und Filter für große Rohrweiten, mit Leistung und Technik.',
             'h1' => 'Wasseraufbereitung für Gewerbe und Industrie',
             'lead' => 'Anlagen mit hoher Leistung für Gastronomie, Labor, Produktion und andere Betriebe.',
             'intro' => [
-                'Gewerbliche Anlagen liefern deutlich mehr Wasser als Geräte für den Haushalt und laufen oft im Dauerbetrieb. Zu dieser Gruppe gehören große Umkehrosmoseanlagen, Filter für große Rohrweiten und Membranmodule.',
+                'Gewerbliche Anlagen liefern deutlich mehr Wasser als Geräte für den Haushalt und laufen oft im Dauerbetrieb. Zu dieser Gruppe gehören große Umkehrosmose-, Enthärtungs- und UV-Anlagen, Filter für große Rohrweiten sowie Geräte für Labor, Gastronomie und mobile Einsätze.',
                 'Die Auslegung hängt von Wasseranalyse, Bedarf und Einsatzzweck ab. Deshalb nennen viele Hersteller den Preis erst nach einer Anfrage.',
             ],
             'checks' => [
@@ -725,12 +725,12 @@ return [
         'en' => [
             'name' => 'Commercial & industrial', 'short' => 'Large systems for businesses',
             'install' => 'Planned and installed by a professional', 'for' => 'Catering, laboratories and production',
-            'title' => 'Commercial water treatment: systems compared',
-            'description' => ':n systems for business and industry compared: reverse osmosis, filters for large pipes and membrane modules, with capacity and technology.',
+            'title' => 'Commercial water treatment: :n systems compared',
+            'description' => ':n systems for business and industry compared: reverse osmosis, softening, UV and filters for large pipes, with capacity and technology.',
             'h1' => 'Water treatment for business and industry',
             'lead' => 'High-capacity systems for catering, laboratories, production and other businesses.',
             'intro' => [
-                'Commercial systems deliver far more water than household devices and often run continuously. This group includes large reverse osmosis systems, filters for large pipe sizes and membrane modules.',
+                'Commercial systems deliver far more water than household devices and often run continuously. This group includes large reverse osmosis, softening and UV systems, filters for large pipe sizes and devices for laboratories, catering and mobile use.',
                 'The design depends on water analysis, demand and purpose. That is why many manufacturers only quote a price on request.',
             ],
             'checks' => [
