@@ -30,13 +30,14 @@
 @section('main')
 <main>
 <div class="container">
-<div class="breadcrumbs"><a href="/">Home</a> / <a href="/brands">Marken</a> / {{ $brand->name }}</div>
+<div class="breadcrumbs">@include('brands.claim')<a href="/">Home</a> / <a href="/brands">Marken</a> / {{ $brand->name }}</div>
 @if ($logo = \App\Support\BrandLogo::url($brand))<img class="brand-page-logo" src="{{ $logo }}" alt="{{ $brand->name }} Logo">@endif
 <h1>{{ $brand->name }}</h1>
 <p class="lead"@if ($en) data-de="{{ $text }}" data-en="{{ $en }}"@endif>{{ $text }}</p>
 <p>@if ($brand->country)<span class="badge">{{ \App\Support\BrandGrid::countryName($brand->country) }}</span> @endif
 @if ($brand->website)<a href="{{ $brand->website }}" rel="nofollow noopener" target="_blank">Offizielle Website</a>@endif</p>
-@include('brands.claim')
+@if (\App\Support\VerifiedBrands::has($brand->id))<p>{!! \App\Support\VerifiedBrands::badge() !!}</p>@endif
+
 <div class="product-grid">
 @foreach ($products as $product)
 @include('products.card', ['card' => $product->compareCard()])

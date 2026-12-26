@@ -57,8 +57,11 @@ class BrandGrid
         $html = preg_replace_callback('#<div class="product-card" data-product-id="([^"]+)">.*?</button></div></div>#s',
             fn ($m) => isset($hidden[$m[1]]) ? '' : $m[0], $html);
         $html = preg_replace('#(<dt[^>]*>Modelle</dt><dd>)\d+(</dd>)#', '${1}'.$brand->products()->published()->count().'${2}', $html);
-        // the claim button stands under the name and the introduction
-        $html = preg_replace_callback('#</h1>(?:\s*<p\b[^>]*>.*?</p>)?#s', fn ($m) => $m[0].view('brands.claim', ['brand' => $brand])->render(), $html, 1);
+        // the claim link stands in the breadcrumbs, the mark of a verified brand under the name and the introduction
+        $html = preg_replace_callback('#<div class="breadcrumbs">#', fn ($m) => $m[0].trim(view('brands.claim', ['brand' => $brand])->render()), $html, 1);
+        if (VerifiedBrands::has($brand->id)) {
+            $html = preg_replace_callback('#</h1>(?:\s*<p\b[^>]*>.*?</p>)?#s', fn ($m) => $m[0].'<p>'.VerifiedBrands::badge().'</p>', $html, 1);
+        }
         $missing = $brand->products()->published()->with('category')->orderBy('name')->get()
             ->reject(fn ($p) => preg_match('#href="(?:https://wasser\.market)?(?:\.\./)*/?(?:en/)?products/'.preg_quote($p->slug, '#').'"#', $html));
         if ($missing->isEmpty()) {

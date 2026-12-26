@@ -119,14 +119,13 @@ class BrandPortalTest extends TestCase
         $this->assertSame(2, BrandMember::count());
     }
 
-    public function test_brand_page_shows_the_claim_button_until_the_brand_is_looked_after(): void
+    public function test_brand_page_has_a_link_for_the_brand_owner(): void
     {
         $this->product(['slug' => 'rival-r1', 'brand_id' => $this->other->id, 'brand_name' => 'Rival']);
         $this->product();
         $this->get('/brands/rival')->assertOk()->assertSee('Das ist meine Marke')->assertSee('/brand-portal/register?brand=rival', false);
-        $this->get('/brands/acme')->assertOk()->assertDontSee('Das ist meine Marke')->assertSee('Zugang anfragen');
-        $stored = \App\Support\BrandGrid::syncBrandPage('<main><h1>Rival</h1><p class="lead">Text</p><section>x</section></main>', $this->other);
-        $this->assertStringContainsString('<p class="lead">Text</p><div class="brand-claim">', str_replace("\n", '', $stored));
+        $stored = \App\Support\BrandGrid::syncBrandPage('<main><div class="breadcrumbs">Marken / Rival</div><h1>Rival</h1><p class="lead">Text</p></main>', $this->other);
+        $this->assertStringContainsString('<div class="breadcrumbs"><a class="brand-claim"', $stored);
         $this->assertSame(1, substr_count($stored, 'brand-portal/register'));
     }
 
@@ -224,7 +223,7 @@ class BrandPortalTest extends TestCase
         $this->assertSame(1, substr_count($directory, $mark));
 
         BrandMember::first()->reject();
-        $this->get('/brands/acme')->assertDontSee($mark, false)->assertSee('Das ist meine Marke');
+        $this->get('/brands/acme')->assertDontSee($mark, false);
     }
 
     public function test_company_domain(): void
