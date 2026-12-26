@@ -37,6 +37,9 @@ class Removal
         'uv' => ['UV-Desinfektion', 'UV disinfection', ['bacteria'], []],
     ];
 
+    /** @var array<string, array<string, bool|string>>|null */
+    private static ?array $checks = null;
+
     /** @return list<string> */
     public static function technologies(Product $p): array
     {
@@ -52,13 +55,18 @@ class Removal
             || preg_match('/umkehrosmose|reverse osmosis|osmose inverse|osmosi inversa|ósmosis inversa|ro-membran|osmoseanlage|osmoseur/u', $text)) {
             $out[] = 'ro';
         }
-        if (preg_match('/ultrafilt|\buf\b|hohlfaser|hollow fib/u', $text)) {
+        // only what is built in: not an optional part, not a spare cartridge that fits as well
+        $builtIn = implode(' | ', array_filter(explode(' | ', mb_strtolower($p->name.' | '.$p->category_label.' | '.$specs)),
+            fn ($part) => ! preg_match('/option|zubehör|nicht im lieferumfang|erhältlich|nachrüst/u', $part)));
+        if (preg_match('/ultrafilt|\buf\b|hohlfaser|hollow fib/u', $builtIn)) {
             $out[] = 'uf';
         }
         if (preg_match('/aktivkohle|activated carbon|charbon actif|carbon block|kokoskohle|\bcto\b|\bgac\b/u', $text)) {
             $out[] = 'carbon';
         }
-        if (preg_match('/\buv\b|uv-|uvc/u', $text)) {
+        // a UV steriliser for the water. The UV light that many dispensers have against germs in their own tank or outlet does not count.
+        if (preg_match('/^uv[- ](?:disinfection|water|steril)/iu', (string) $p->category_label)
+            || ($category === 'whole-house' && preg_match('/\+ ?uv\b/iu', $p->name.' '.$p->category_label))) {
             $out[] = 'uv';
         }
 
@@ -73,8 +81,7 @@ class Removal
         if (in_array($p->category?->slug, ['components', 'hydrogen-bottles'], true)) {
             return [];
         }
-        $rates = array_filter((array) ($p->care['removes'] ?? []), 'is_string');
-        $named = (array) ($p->care['removes_named'] ?? []);
+        [$rates, $named, $refuted] = self::statements($p);
         $technologies = self::technologies($p);
         $softener = $technologies === ['softener'];
         $out = [];
@@ -96,7 +103,7 @@ class Removal
             $typical = null;
             foreach ([2 => ['wird typischerweise stark reduziert', 'typically reduced strongly'], 3 => ['wird typischerweise teilweise reduziert', 'typically reduced in part']] as $i => [$vde, $ven]) {
                 foreach ($technologies as $t) {
-                    if ($typical === null && in_array($key, self::TECHNOLOGIES[$t][$i], true)) {
+                    if ($typical === null && ! in_array($key, $refuted, true) && in_array($key, self::TECHNOLOGIES[$t][$i], true)) {
                         $typical = ['value_de' => $vde.' ('.self::TECHNOLOGIES[$t][0].')', 'value_en' => $ven.' ('.self::TECHNOLOGIES[$t][1].')', 'state' => 'typical'];
                     }
                 }
@@ -117,10 +124,28 @@ class Removal
         if (in_array($p->category?->slug, ['components', 'hydrogen-bottles'], true)) {
             return [];
         }
-        $care = $p->care ?? [];
+        [$rates, $named, $refuted] = self::statements($p);
         $typical = array_merge([], ...array_map(fn ($t) => self::TECHNOLOGIES[$t][2], self::technologies($p)));
 
-        return array_values(array_unique([...array_keys(array_filter((array) ($care['removes'] ?? []), 'is_string')), ...(array) ($care['removes_named'] ?? []), ...$typical]));
+        return array_values(array_unique([...array_keys($rates), ...$named, ...array_diff($typical, $refuted)]));
+    }
+
+    /**
+     * Manufacturer statements of the card, corrected by database/data/removal-checks.json: statements compared by hand with
+     * the manufacturer's page. false: the page does not say so, or not for the device as sold. A percentage entered in the
+     * card always counts.
+     *
+     * @return array{array<string,string>, list<string>, list<string>} rates, named without a rate, refuted
+     */
+    private static function statements(Product $p): array
+    {
+        self::$checks ??= json_decode((string) file_get_contents(database_path('data/removal-checks.json')), true) ?: [];
+        $rates = array_filter((array) ($p->care['removes'] ?? []), 'is_string');
+        $named = (array) ($p->care['removes_named'] ?? []);
+        $checks = array_diff_key(self::$checks[$p->slug] ?? [], $rates);
+        $refuted = array_keys($checks, false, true);
+
+        return [$rates + array_filter($checks, 'is_string'), array_values(array_unique([...array_diff($named, $refuted), ...array_keys($checks, true, true)])), $refuted];
     }
 
     private static function english(string $value): string

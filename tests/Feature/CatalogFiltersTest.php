@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Support\CatalogFilters;
 use App\Support\CatalogGrid;
+use App\Support\Removal;
 use App\Support\Taxonomy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -35,6 +36,39 @@ class CatalogFiltersTest extends TestCase
         $silent = $this->product('drinking-water-filters', ['specs' => ['Kindersicherung' => 'nein', 'Remineralisierung' => 'Nein / nicht Bestandteil', 'Technologie' => 'Kalkschutzfilter']]);
         $this->assertSame([], CatalogFilters::keys($silent));
         $this->assertSame([], CatalogFilters::keys($this->product('components', ['name' => 'Umkehrosmose-Membran'])));
+    }
+
+    public function test_bacteria_need_a_statement_or_a_built_in_barrier(): void
+    {
+        $matches = fn (Product $p) => in_array('bacteria', CatalogFilters::keys($p), true);
+        $filter = fn (array $attributes) => $this->product('drinking-water-filters', $attributes);
+
+        $this->assertTrue($matches($filter(['specs' => ['Technologie' => 'Ultrafiltration (Hohlfaser)']])));
+        $this->assertTrue($matches($filter(['category_label' => 'UV Disinfection'])));
+        $this->assertFalse($matches($filter(['specs' => ['Technologie' => 'Aktivkohle', 'Filter' => 'Ultrafiltration optional erhältlich']])));
+        $this->assertFalse($matches($filter(['specs' => ['Hygiene' => 'UV-Desinfektion im Tank', 'UV-Schutz' => 'Schauglas']])));
+
+        $spare = $filter([]);
+        $spare->replacementFilters()->create(['name' => 'UF-Membran', 'filter_type' => 'Ultrafiltration']);
+        $this->assertFalse($matches($spare->load('replacementFilters')));
+    }
+
+    public function test_hand_checked_statements_correct_the_card(): void
+    {
+        $checks = json_decode(file_get_contents(database_path('data/removal-checks.json')), true);
+        $this->assertNotEmpty($checks);
+        foreach ($checks as $slug => $substances) {
+            $this->assertSame([], array_diff(array_keys($substances), array_keys(Removal::SUBSTANCES)), $slug);
+        }
+
+        $care = ['care' => ['removes_named' => ['bacteria']]];
+        $refuted = array_key_first(array_filter($checks, fn ($c) => ($c['bacteria'] ?? null) === false));
+        $this->assertNotContains('bacteria', Removal::reduced($this->product('drinking-water-filters', ['slug' => $refuted] + $care)));
+        $stated = array_key_first(array_filter($checks, fn ($c) => ($c['bacteria'] ?? null) === true));
+        $this->assertContains('bacteria', Removal::reduced($this->product('drinking-water-filters', ['slug' => $stated])));
+
+        Product::where('slug', $refuted)->first()->update(['care' => ['removes' => ['bacteria' => '99,9 %']]]);
+        $this->assertContains('bacteria', Removal::reduced(Product::where('slug', $refuted)->first()));
     }
 
     public function test_stage_numbers_are_read_from_the_usual_spellings(): void

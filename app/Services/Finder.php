@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Product;
 use App\Support\ProductFacts;
+use App\Support\Removal;
 use Illuminate\Support\Collection;
 
 /** "Find the right system in 2 minutes": scores products against the visitor's answers. */
@@ -80,9 +81,9 @@ class Finder
                 $score += 6;
                 $why[] = ['Entfernt Kalk aus dem Trinkwasser', 'Removes limescale from drinking water'];
             }
-            if ($c === 'bacteria' && $f['uv']) {
+            if ($c === 'bacteria' && in_array('bacteria', Removal::reduced($p), true)) {
                 $score += 12;
-                $why[] = ['UV-Desinfektion gegen Keime', 'UV disinfection against germs'];
+                $why[] = ['Entfernt Bakterien aus dem Wasser', 'Removes bacteria from the water'];
             } elseif ($c === 'bacteria' && $f['ro']) {
                 $score += 5;
             }
