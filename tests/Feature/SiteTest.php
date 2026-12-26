@@ -227,6 +227,16 @@ class SiteTest extends TestCase
         $this->getJson('/api/reviews?product_id=ext-x1')->assertJsonPath('data.0.source.original', 'Tropft nach vier Wochen!')->assertJsonPath('data.0.source.locale', 'de');
         $review->update(['status' => 'rejected']);
 
+        // a full English translation replaces the original for visitors; the original stays in the admin panel
+        file_put_contents($file, json_encode([['title_en' => 'Too bad', 'original_en' => 'Drips after four weeks!'] + $entry]));
+        $this->artisan('wasser:import-reviews', ['--file' => $file])->expectsOutput('translation added: 1')->assertSuccessful();
+        $this->assertSame('rejected', $review->fresh()->status);
+        $review->refresh()->update(['status' => 'approved', 'original_locale' => 'ru']);
+        $this->getJson('/api/reviews?product_id=ext-x1')->assertJsonPath('data.0.source', ['photo_credit' => null, 'title' => 'Too bad',
+            'original' => 'Drips after four weeks!', 'locale' => 'en', 'translated_from' => 'ru'])->assertDontSee('Tropft nach vier Wochen!');
+        $this->get("/admin/reviews/{$review->id}/edit")->assertOk()->assertSee('Tropft nach vier Wochen!')->assertSee('Drips after four weeks!');
+        $review->update(['status' => 'rejected']);
+
         // a second run leaves the decision and an edited text alone
         $review->update(['body' => 'Geändert']);
         $this->artisan('wasser:import-reviews', ['--file' => $file])->expectsOutput('already there: 1')->assertSuccessful();

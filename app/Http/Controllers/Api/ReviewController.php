@@ -24,8 +24,7 @@ class ReviewController extends Controller
             'comment' => $r->body,
             'comment_en' => $r->body_en,
             // where it comes from (name, link) stays in the admin panel; visitors only learn that it is from another site
-            'source' => $r->isExternal() ? ['photo_credit' => $r->photo_credit,
-                'title' => $r->original_body ? $r->title : null, 'original' => $r->original_body, 'locale' => $r->original_locale] : null,
+            'source' => $r->isExternal() ? ['photo_credit' => $r->photo_credit] + $r->publicWording() : null,
             'pros' => $r->pros ?? [],
             'cons' => $r->cons ?? [],
             'helpful' => $r->helpful,

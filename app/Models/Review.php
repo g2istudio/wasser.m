@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * A review written on our site, or (source_url is set) one published elsewhere, in its
- * original wording or, where original_body is empty, as our summary. External ones count in the product's
+ * original wording, in our full English translation (translated_body) or, where both are empty, as our summary. External ones count in the product's
  * rating if they have stars, but never as verified, and their photos stay on the private disk until the review is approved and the author gave permission.
  */
 class Review extends Model
@@ -53,6 +53,14 @@ class Review extends Model
     public function isExternal(): bool
     {
         return $this->source_url !== null;
+    }
+
+    /** @return array<string, ?string> what visitors read of an external review; "translated_from" is set for our translation */
+    public function publicWording(): array
+    {
+        return $this->translated_body
+            ? ['title' => $this->translated_title, 'original' => $this->translated_body, 'locale' => 'en', 'translated_from' => $this->original_locale]
+            : ['title' => $this->original_body ? $this->title : null, 'original' => $this->original_body, 'locale' => $this->original_locale, 'translated_from' => null];
     }
 
     /** @return list<string> public URLs of the uploaded photos */

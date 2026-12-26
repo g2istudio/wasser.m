@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 
 /**
  * Reviews found on other sites: the original wording and our short summary. They all start as "pending"; a review that
- * is already there keeps its status and edits. Only a missing original text and photos that failed to load are added.
+ * is already there keeps its status and edits. Only a missing original text or translation and photos that failed to load are added.
  * The data file names the original authors and holds unapproved texts, so it is not part of this public repository.
  */
 class ImportReviews extends Command
@@ -29,7 +29,7 @@ class ImportReviews extends Command
 
             return self::FAILURE;
         }
-        $n = ['new' => 0, 'already there' => 0, 'not in the catalogue' => 0, 'original text added' => 0, 'photos loaded' => 0, 'photos failed' => 0];
+        $n = ['new' => 0, 'already there' => 0, 'not in the catalogue' => 0, 'original text added' => 0, 'translation added' => 0, 'photos loaded' => 0, 'photos failed' => 0];
         $products = Product::whereIn('slug', array_column($data, 'product'))->pluck('id', 'slug');
         foreach ($data as $entry) {
             $review = Review::firstWhere('legacy_id', $entry['key']);
@@ -43,13 +43,19 @@ class ImportReviews extends Command
             $original = $this->original($entry);
             $addOriginal = $original && $review && $review->original_body === null;
             $n['original text added'] += (int) $addOriginal;
+            $translation = empty($entry['original_en']) ? [] : ['translated_title' => $entry['title_en'] ?? null, 'translated_body' => $entry['original_en']];
+            $addTranslation = $translation && $review?->translated_body === null;
+            $n['translation added'] += (int) $addTranslation;
             if ($this->option('dry-run')) {
                 continue;
             }
             if ($addOriginal) {
                 $review->update($original + ($review->rating ? [] : ['rating' => $entry['rating']]));
             }
-            $review ??= Review::create($original + [
+            if ($addTranslation) {
+                $review?->update($translation);
+            }
+            $review ??= Review::create($original + $translation + [
                 'legacy_id' => $entry['key'],
                 'product_id' => $products[$entry['product']],
                 'author' => 'Kundenmeinung ('.$entry['source'].')',

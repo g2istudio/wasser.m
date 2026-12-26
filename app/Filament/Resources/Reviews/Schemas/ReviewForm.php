@@ -27,7 +27,7 @@ class ReviewForm
         return $schema
             ->components([
                 Section::make('Von einer anderen Seite')->columns(2)->columnSpanFull()->visible($external)
-                    ->description('Gezeigt wird der Originaltext, ohne ihn unsere Zusammenfassung. Sterne zählen nach der Freigabe zur Gesamtnote des Produkts.')->schema([
+                    ->description('Gezeigt wird die englische Übersetzung, falls eingetragen, sonst der Originaltext, ohne ihn unsere Zusammenfassung. Sterne zählen nach der Freigabe zur Gesamtnote des Produkts.')->schema([
                         TextInput::make('source_name')->label('Quelle')->required(),
                         TextInput::make('source_url')->label('Original')->url()->required()->maxLength(700)
                             ->suffixAction(Action::make('open')->icon('heroicon-o-arrow-top-right-on-square')
@@ -52,6 +52,9 @@ class ReviewForm
                     TextInput::make('title')->label('Titel'),
                     TextInput::make('country')->label('Land'),
                     Textarea::make('original_body')->label('Originaltext')->rows(7)->columnSpanFull()->visible($external),
+                    TextInput::make('translated_title')->label('Titel auf Englisch (übersetzt)')->maxLength(255)->columnSpanFull()->visible($external),
+                    Textarea::make('translated_body')->label('Übersetzung ins Englische (vollständig)')->rows(7)->columnSpanFull()->visible($external)
+                        ->helperText('Wenn hier etwas steht, zeigt die Seite diesen Text statt des Originals.'),
                     Textarea::make('body')->label(fn (?Review $record) => $record?->isExternal() ? 'Unsere Zusammenfassung' : 'Text')->rows(5)->columnSpanFull(),
                     Textarea::make('body_en')->label('Unsere Zusammenfassung (Englisch)')->rows(5)->columnSpanFull()->visible($external),
                     TagsInput::make('pros')->label('Vorteile'),
