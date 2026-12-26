@@ -233,7 +233,7 @@ class SiteTest extends TestCase
         $this->assertSame('rejected', $review->fresh()->status);
         $review->refresh()->update(['status' => 'approved', 'original_locale' => 'ru']);
         $this->getJson('/api/reviews?product_id=ext-x1')->assertJsonPath('data.0.source', ['photo_credit' => null, 'title' => 'Too bad',
-            'original' => 'Drips after four weeks!', 'locale' => 'en', 'translated_from' => 'ru'])->assertDontSee('Tropft nach vier Wochen!');
+            'original' => 'Drips after four weeks!', 'locale' => 'en'])->assertDontSee('Tropft nach vier Wochen!');
         $this->get("/admin/reviews/{$review->id}/edit")->assertOk()->assertSee('Tropft nach vier Wochen!')->assertSee('Drips after four weeks!');
         $review->update(['status' => 'rejected']);
 

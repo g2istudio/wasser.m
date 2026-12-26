@@ -55,12 +55,12 @@ class Review extends Model
         return $this->source_url !== null;
     }
 
-    /** @return array<string, ?string> what visitors read of an external review; "translated_from" is set for our translation */
+    /** @return array<string, ?string> what visitors read of an external review */
     public function publicWording(): array
     {
         return $this->translated_body
-            ? ['title' => $this->translated_title, 'original' => $this->translated_body, 'locale' => 'en', 'translated_from' => $this->original_locale]
-            : ['title' => $this->original_body ? $this->title : null, 'original' => $this->original_body, 'locale' => $this->original_locale, 'translated_from' => null];
+            ? ['title' => $this->translated_title, 'original' => $this->translated_body, 'locale' => 'en']
+            : ['title' => $this->original_body ? $this->title : null, 'original' => $this->original_body, 'locale' => $this->original_locale];
     }
 
     /** @return list<string> public URLs of the uploaded photos */
