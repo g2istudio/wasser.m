@@ -57,6 +57,12 @@ class CategoryPages
     /** With fewer euro prices a usual price would say more about single devices than about the category. */
     private const MIN_PRICES = 8;
 
+    private const SITE = ' | WASSER.MARKET';
+
+    private const TITLE_LENGTH = 62;
+
+    private const DESCRIPTION_LENGTH = 160;
+
     private static ?array $pages = null;
 
     /** @return array<string, array> key => page definition */
@@ -79,6 +85,64 @@ class CategoryPages
     public static function text(string $key): array
     {
         return self::all()[$key][app()->getLocale() === 'en' ? 'en' : 'de'];
+    }
+
+    /**
+     * Title and description for search engines. The texts carry :n (devices) and :brands; the usual price and the
+     * site name are added where the result still fits into a search result.
+     *
+     * @return array{title:string,description:string}
+     */
+    public static function meta(string $key): array
+    {
+        $facts = Cache::remember('category-page.facts.'.$key.'.'.CatalogVersion::get(), 86400, function () use ($key) {
+            $products = self::products($key);
+
+            return [':n' => $products->count(), ':brands' => $products->pluck('brand_name')->map(fn ($b) => mb_strtolower(trim((string) $b)))->filter()->unique()->count()];
+        });
+        $title = strtr(self::text($key)['title'], $facts);
+        $description = strtr(self::text($key)['description'], $facts);
+        if ($price = self::usualPrices()[$key] ?? null) {
+            $en = app()->getLocale() === 'en';
+            $money = fn (int $v) => number_format($v, 0, $en ? '.' : ',', $en ? ',' : '.');
+            $tail = $en ? ' Usually €'.$money($price[0]).'–'.$money($price[1]).'.' : ' Üblich: '.$money($price[0]).'–'.$money($price[1]).' €.';
+            $description .= mb_strlen($description.$tail) <= self::DESCRIPTION_LENGTH ? $tail : '';
+        }
+
+        return ['title' => $title.(mb_strlen($title.self::SITE) <= self::TITLE_LENGTH ? self::SITE : ''), 'description' => $description];
+    }
+
+    /** The most specific page a device belongs to: jug, shower and UV before the category of the taxonomy. */
+    public static function forProduct(Product $p): ?string
+    {
+        $slug = $p->category?->slug;
+        $plain = null;
+        foreach (self::all() as $key => $page) {
+            if (($page['categories'] ?? null) !== null && ! in_array($slug, $page['categories'], true)) {
+                continue;
+            }
+            if (isset($page['pattern'])) {
+                if (preg_match($page['pattern'], $p->name.' '.$p->slug.' '.$p->category_label)) {
+                    return $key;
+                }
+            } elseif (count($page['categories']) === 1) {
+                $plain ??= $key;
+            }
+        }
+
+        return $plain;
+    }
+
+    /** Picture for shared links: the first device of the page with a photo of its own. */
+    public static function image(Collection $products): string
+    {
+        $site = config('wasser.site_url');
+        $url = $products->first(fn (Product $p) => $p->photo() !== Product::PHOTO_PLACEHOLDER)?->imageUrl() ?? '/assets/img/wasser-market-logo.jpg';
+        if (str_starts_with($url, url('/').'/')) {
+            $url = parse_url($url, PHP_URL_PATH);
+        }
+
+        return str_starts_with($url, 'http') ? $url : $site.'/'.ltrim($url, '/');
     }
 
     public static function query(string $key)

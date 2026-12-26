@@ -1,10 +1,38 @@
-@php use App\Support\CategoryPages; @endphp
-@php($isEn = app()->getLocale() === 'en')
-@extends('layouts.site', ['locale' => app()->getLocale(), 'title' => 'Wasserfilter-Kategorien im Überblick | WASSER.MARKET', 'description' => 'Alle Arten von Wasserfiltern im Überblick: Umkehrosmose, Trinkwasserfilter, Enthärter, Duschfilter, Kannenfilter und mehr, mit Modellen, Preisen und Kaufkriterien.'])
+@php
+    use App\Support\CategoryPages;
+
+    $isEn = app()->getLocale() === 'en';
+    $prefix = config('wasser.site_url').($isEn ? '/en' : '');
+    $title = $isEn ? 'Types of water filters: '.count($counts).' categories compared' : 'Wasserfilter-Arten: '.count($counts).' Kategorien im Vergleich';
+    $description = $isEn ? 'All types of water filters at a glance: osmosis, drinking water filters, softeners, shower filters and jugs, with usual prices, installation and use.'
+        : 'Alle Arten von Wasserfiltern im Überblick: Osmose, Trinkwasserfilter, Enthärter, Duschfilter und Kannen, mit üblichen Preisen, Montage und Einsatz.';
+    $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG;
+    $listed = collect(CategoryPages::GROUPS)->flatMap(fn ($g) => $g[2])->filter(fn ($k) => isset($counts[$k]))->values();
+    $ld = ['@context' => 'https://schema.org', '@type' => 'CollectionPage', 'inLanguage' => $isEn ? 'en' : 'de', 'name' => $title, 'url' => $prefix.'/kategorien', 'description' => $description,
+        'mainEntity' => ['@type' => 'ItemList', 'numberOfItems' => $listed->count(), 'itemListElement' => $listed->map(fn ($k, $i) => [
+            '@type' => 'ListItem', 'position' => $i + 1, 'url' => $prefix.CategoryPages::url($k), 'name' => CategoryPages::text($k)['name']])->all()]];
+    $crumbs = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => $isEn ? 'Home' : 'Startseite', 'item' => $prefix.($isEn ? '' : '/')],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => $isEn ? 'Categories' : 'Kategorien', 'item' => $prefix.'/kategorien']]];
+@endphp
+@extends('layouts.site', ['locale' => app()->getLocale(), 'title' => $title, 'description' => $description])
 
 @push('head')
 <link rel="canonical" href="{{ config('wasser.site_url') }}/kategorien">
-<meta name="robots" content="index,follow">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+@if ($isEn)
+<meta name="wm-title-en" content="{{ $title }}">
+<meta name="wm-description-en" content="{{ $description }}">
+@endif
+<meta property="og:title" content="{{ $title }}">
+<meta property="og:description" content="{{ $description }}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{ $prefix }}/kategorien">
+<meta property="og:site_name" content="WASSER.MARKET">
+<meta property="og:locale" content="{{ $isEn ? 'en_US' : 'de_DE' }}">
+<meta property="og:image" content="{{ config('wasser.site_url') }}/assets/img/wasser-market-logo.jpg">
+<script type="application/ld+json">{!! json_encode($ld, $json) !!}</script>
+<script type="application/ld+json">{!! json_encode($crumbs, $json) !!}</script>
 @endpush
 
 @section('main')

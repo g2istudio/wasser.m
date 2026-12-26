@@ -31,6 +31,8 @@ class CategoryController extends Controller
         return view('categories.show', [
             'key' => $key,
             'text' => CategoryPages::text($key),
+            'meta' => CategoryPages::meta($key),
+            'image' => CategoryPages::image($products),
             'products' => $products,
             'top' => $top,
             'priced' => $euro->count(),

@@ -11,8 +11,8 @@ return [
         'de' => [
             'name' => 'Umkehrosmoseanlagen', 'short' => 'Alle Bauarten im Vergleich',
             'install' => 'Je nach Bauart mit oder ohne Einbau', 'for' => 'Wer möglichst viele Stoffe entfernen will',
-            'title' => 'Umkehrosmoseanlagen vergleichen: Preise, Daten, Kosten | WASSER.MARKET',
-            'description' => 'Umkehrosmoseanlagen für zu Hause im Vergleich: Untertisch, tanklos und Auftisch mit Preisen, Leistung, Filterstufen und laufenden Kosten.',
+            'title' => 'Umkehrosmoseanlagen im Vergleich: :n Modelle & Preise',
+            'description' => ':n Umkehrosmoseanlagen von :brands Marken im Vergleich: Untertisch, tanklos und Auftisch, mit Leistung, Filterstufen und Folgekosten.',
             'h1' => 'Umkehrosmoseanlagen im Vergleich',
             'lead' => 'Untertisch, tanklos oder Auftisch: Hier vergleichen Sie Umkehrosmoseanlagen für den Haushalt nach Preis, Leistung, Filterstufen und laufenden Kosten.',
             'intro' => [
@@ -35,8 +35,8 @@ return [
         'en' => [
             'name' => 'Reverse osmosis systems', 'short' => 'All designs compared',
             'install' => 'With or without installation, depending on type', 'for' => 'Anyone who wants to remove as much as possible',
-            'title' => 'Compare reverse osmosis systems: prices, data, costs | WASSER.MARKET',
-            'description' => 'Home reverse osmosis systems compared: under-sink, tankless and countertop models with prices, capacity, filter stages and running costs.',
+            'title' => 'Reverse osmosis systems compared: :n models & prices',
+            'description' => ':n reverse osmosis systems from :brands brands compared: under-sink, tankless and countertop, with capacity, filter stages and running costs.',
             'h1' => 'Reverse osmosis systems compared',
             'lead' => 'Under-sink, tankless or countertop: compare reverse osmosis systems for the home by price, capacity, filter stages and running costs.',
             'intro' => [
@@ -62,8 +62,8 @@ return [
         'de' => [
             'name' => 'Untertisch-Umkehrosmose', 'short' => 'Unsichtbar unter der Spüle',
             'install' => 'Einbau nötig: Wasseranschluss und Abfluss', 'for' => 'Haushalte mit Platz unter der Spüle',
-            'title' => 'Untertisch-Umkehrosmoseanlagen vergleichen | WASSER.MARKET',
-            'description' => 'Untertisch-Umkehrosmoseanlagen im Vergleich: Modelle mit Preis, Leistung, Filterstufen und Jahreskosten, dazu Hinweise zu Platz, Anschluss und Tank.',
+            'title' => 'Untertisch-Umkehrosmoseanlagen: :n Modelle im Vergleich',
+            'description' => ':n Osmoseanlagen für den Unterschrank im Vergleich: Leistung, Filterstufen, Platzbedarf, Anschluss und Folgekosten.',
             'h1' => 'Untertisch-Umkehrosmoseanlagen',
             'lead' => 'Osmoseanlagen für den Unterschrank: Modelle, Preise und Betriebskosten im Überblick, mit den Punkten, die Sie vor dem Einbau klären sollten.',
             'intro' => [
@@ -85,8 +85,8 @@ return [
         'en' => [
             'name' => 'Under-sink reverse osmosis', 'short' => 'Out of sight under the sink',
             'install' => 'Installation needed: water line and drain', 'for' => 'Households with space under the sink',
-            'title' => 'Compare under-sink reverse osmosis systems | WASSER.MARKET',
-            'description' => 'Under-sink reverse osmosis systems compared: models with price, capacity, filter stages and yearly costs, plus notes on space, connections and tank.',
+            'title' => 'Under-sink reverse osmosis systems: :n models compared',
+            'description' => ':n reverse osmosis systems for the cupboard under the sink compared: capacity, filter stages, space, connection and running costs.',
             'h1' => 'Under-sink reverse osmosis systems',
             'lead' => 'Osmosis systems for the kitchen cabinet: models, prices and running costs at a glance, with the points to settle before installation.',
             'intro' => [
@@ -111,8 +111,8 @@ return [
         'de' => [
             'name' => 'Tanklose Umkehrosmose', 'short' => 'Direct Flow ohne Vorratstank',
             'install' => 'Einbau nötig: Wasser, Abfluss und meist Strom', 'for' => 'Hoher Bedarf, wenig Platz unter der Spüle',
-            'title' => 'Tanklose Umkehrosmoseanlagen (Direct Flow) | WASSER.MARKET',
-            'description' => 'Direct-Flow-Osmoseanlagen ohne Tank im Vergleich: Preise, GPD-Leistung, Filterstufen und Jahreskosten der Modelle in unserer Datenbank.',
+            'title' => 'Tanklose Umkehrosmoseanlagen: :n Modelle im Vergleich',
+            'description' => ':n Osmoseanlagen ohne Tank (Direct Flow) im Vergleich: Leistung in GPD, Filterstufen, Strombedarf und Folgekosten.',
             'h1' => 'Tanklose Umkehrosmoseanlagen (Direct Flow)',
             'lead' => 'Direct-Flow-Anlagen filtern das Wasser erst beim Zapfen. Vergleichen Sie Leistung, Preis und Folgekosten der tanklosen Modelle.',
             'intro' => [
@@ -134,8 +134,8 @@ return [
         'en' => [
             'name' => 'Tankless reverse osmosis', 'short' => 'Direct flow without a tank',
             'install' => 'Installation needed: water, drain and usually power', 'for' => 'High demand, little space under the sink',
-            'title' => 'Tankless reverse osmosis systems (direct flow) | WASSER.MARKET',
-            'description' => 'Direct-flow osmosis systems without a tank compared: prices, GPD capacity, filter stages and yearly costs of the models in our database.',
+            'title' => 'Tankless reverse osmosis systems: :n models compared',
+            'description' => ':n direct-flow osmosis systems without a tank compared: capacity in GPD, filter stages, power supply and running costs.',
             'h1' => 'Tankless reverse osmosis systems (direct flow)',
             'lead' => 'Direct-flow systems filter the water as you draw it. Compare capacity, price and follow-up costs of the tankless models.',
             'intro' => [
@@ -160,8 +160,8 @@ return [
         'de' => [
             'name' => 'Auftisch-Umkehrosmose', 'short' => 'Ohne Einbau unter der Spüle',
             'install' => 'Meist ohne Einbau, Steckdose genügt', 'for' => 'Mietwohnungen und kleine Küchen',
-            'title' => 'Auftisch-Umkehrosmoseanlagen vergleichen | WASSER.MARKET',
-            'description' => 'Auftisch-Osmoseanlagen im Vergleich: Geräte für die Arbeitsplatte mit Preis, Leistung, Heiß- und Kaltwasser, Filterstufen und Jahreskosten.',
+            'title' => 'Auftisch-Umkehrosmoseanlagen: :n Geräte im Vergleich',
+            'description' => ':n Auftisch-Osmoseanlagen im Vergleich, viele ohne festen Wasseranschluss: Tankgröße, Heißwasser, Filterstufen und Folgekosten.',
             'h1' => 'Auftisch-Umkehrosmoseanlagen',
             'lead' => 'Osmosegeräte für die Arbeitsplatte: aufstellen, Wasser einfüllen, einschalten. Vergleichen Sie Preis, Ausstattung und Folgekosten.',
             'intro' => [
@@ -183,8 +183,8 @@ return [
         'en' => [
             'name' => 'Countertop reverse osmosis', 'short' => 'No installation under the sink',
             'install' => 'Mostly no installation, a socket is enough', 'for' => 'Rented flats and small kitchens',
-            'title' => 'Compare countertop reverse osmosis systems | WASSER.MARKET',
-            'description' => 'Countertop osmosis systems compared: devices for the worktop with price, capacity, hot and cold water, filter stages and yearly costs.',
+            'title' => 'Countertop reverse osmosis systems: :n models compared',
+            'description' => ':n countertop osmosis systems compared, many without a fixed water connection: tank size, hot water, filter stages and running costs.',
             'h1' => 'Countertop reverse osmosis systems',
             'lead' => 'Osmosis devices for the worktop: set up, fill with water, switch on. Compare price, features and follow-up costs.',
             'intro' => [
@@ -209,8 +209,8 @@ return [
         'de' => [
             'name' => 'Trinkwasserfilter', 'short' => 'Aktivkohle, Keramik, Ultrafiltration',
             'install' => 'Meist einfacher Einbau an der Kaltwasserleitung', 'for' => 'Weniger Chlor und besserer Geschmack',
-            'title' => 'Trinkwasserfilter für die Küche vergleichen | WASSER.MARKET',
-            'description' => 'Trinkwasserfilter ohne Osmose im Vergleich: Untertischfilter, Auftischfilter und Hahnfilter mit Aktivkohle, Keramik oder Ultrafiltration, Preise und Daten.',
+            'title' => 'Trinkwasserfilter im Vergleich: :n Modelle & Preise',
+            'description' => ':n Trinkwasserfilter ohne Osmose im Vergleich: Untertisch, Auftisch, Wasserhahn und Kanne, mit Aktivkohle, Keramik oder Ultrafiltration.',
             'h1' => 'Trinkwasserfilter für Küche und Alltag',
             'lead' => 'Filter mit Aktivkohle, Keramik oder Ultrafiltration: weniger Chlor und Partikel, ohne die Mineralien vollständig zu entfernen.',
             'intro' => [
@@ -232,8 +232,8 @@ return [
         'en' => [
             'name' => 'Drinking water filters', 'short' => 'Carbon, ceramic, ultrafiltration',
             'install' => 'Mostly simple installation on the cold water line', 'for' => 'Less chlorine and better taste',
-            'title' => 'Compare drinking water filters for the kitchen | WASSER.MARKET',
-            'description' => 'Drinking water filters without osmosis compared: under-sink, countertop and tap filters with activated carbon, ceramic or ultrafiltration, prices and data.',
+            'title' => 'Drinking water filters compared: :n models & prices',
+            'description' => ':n drinking water filters without osmosis compared: under-sink, countertop, tap and jug, with carbon, ceramic or ultrafiltration.',
             'h1' => 'Drinking water filters for kitchen and daily use',
             'lead' => 'Filters with activated carbon, ceramic or ultrafiltration: less chlorine and fewer particles, without removing the minerals completely.',
             'intro' => [
@@ -259,12 +259,12 @@ return [
         'de' => [
             'name' => 'Kannenfilter', 'short' => 'Wasser filtern ohne Anschluss',
             'install' => 'Kein Einbau', 'for' => 'Singles, kleine Haushalte, Mietwohnungen',
-            'title' => 'Kannenfilter und Filterkannen vergleichen | WASSER.MARKET',
-            'description' => 'Filterkannen und Schwerkraftfilter im Vergleich: Modelle mit Volumen, Filtertechnik und Preis, dazu Hinweise zu Kapazität, Hygiene und Folgekosten.',
+            'title' => 'Kannenfilter im Vergleich: :n Wasserfilter-Kannen',
+            'description' => ':n Wasserfilter-Kannen von :brands Marken im Vergleich: Volumen, Filtertechnik, Kartuschenwechsel und Folgekosten.',
             'h1' => 'Kannenfilter und Filterkannen',
             'lead' => 'Leitungswasser einfüllen, durchlaufen lassen, trinken: Filterkannen im Überblick, mit Technik, Volumen und Folgekosten.',
             'intro' => [
-                'Ein Kannenfilter braucht weder Anschluss noch Strom. Das Wasser läuft durch die Schwerkraft durch eine Kartusche, meist mit Aktivkohle und oft mit Ionenaustauscher gegen Kalk.',
+                'Ein Kannenfilter braucht keinen Wasseranschluss und meist keinen Strom, nur einzelne Modelle haben eine Pumpe. Das Wasser läuft durch die Schwerkraft durch eine Kartusche, meist mit Aktivkohle und oft mit Ionenaustauscher gegen Kalk.',
                 'Der Anschaffungspreis ist niedrig, die Kartuschen kosten dafür laufend Geld. Rechnen Sie deshalb die Filter eines Jahres in den Vergleich ein.',
             ],
             'checks' => [
@@ -282,12 +282,12 @@ return [
         'en' => [
             'name' => 'Filter jugs', 'short' => 'Filter water without a connection',
             'install' => 'No installation', 'for' => 'Singles, small households, rented flats',
-            'title' => 'Compare water filter jugs | WASSER.MARKET',
-            'description' => 'Filter jugs and gravity filters compared: models with volume, filter technology and price, plus notes on capacity, hygiene and follow-up costs.',
+            'title' => 'Water filter jugs compared: :n models & prices',
+            'description' => ':n water filter jugs from :brands brands compared: volume, filter technology, cartridge change and running costs.',
             'h1' => 'Water filter jugs',
             'lead' => 'Fill in tap water, let it run through, drink: filter jugs at a glance, with technology, volume and follow-up costs.',
             'intro' => [
-                'A filter jug needs neither a connection nor electricity. Gravity moves the water through a cartridge, usually with activated carbon and often with ion exchange against limescale.',
+                'A filter jug needs no water connection and usually no electricity; only a few models have a pump. Gravity moves the water through a cartridge, usually with activated carbon and often with ion exchange against limescale.',
                 'The purchase price is low, but the cartridges cost money all the time. Include one year of filters in your comparison.',
             ],
             'checks' => [
@@ -308,9 +308,9 @@ return [
         'pattern' => '/dusch|shower|douche|ducha\b|doccia/iu',
         'de' => [
             'name' => 'Duschfilter', 'short' => 'Weniger Chlor und Partikel',
-            'install' => 'Selbst montierbar, zwischen Armatur und Schlauch', 'for' => 'Chlorhaltiges Wasser, auch in Mietwohnungen',
-            'title' => 'Duschfilter vergleichen: Modelle und Preise | WASSER.MARKET',
-            'description' => 'Duschfilter im Vergleich: Modelle gegen Chlor, Kalk und Legionellen mit Preisen und Daten. Was die Filter leisten und wo ihre Grenzen liegen.',
+            'install' => 'Selbst montierbar, am Schlauch oder als Duschkopf', 'for' => 'Chlorhaltiges Wasser, auch in Mietwohnungen',
+            'title' => 'Duschfilter im Vergleich: :n Modelle & Preise',
+            'description' => ':n Duschfilter im Vergleich: gegen Chlor, Kalkablagerungen, Partikel oder Legionellen. Was sie leisten und wo ihre Grenzen liegen.',
             'h1' => 'Duschfilter im Vergleich',
             'lead' => 'Filter für die Dusche gegen Chlor, Partikel oder Keime: Modelle, Preise und realistische Erwartungen.',
             'intro' => [
@@ -331,9 +331,9 @@ return [
         ],
         'en' => [
             'name' => 'Shower filters', 'short' => 'Less chlorine and fewer particles',
-            'install' => 'Fit it yourself, between tap and hose', 'for' => 'Chlorinated water, also in rented flats',
-            'title' => 'Compare shower filters: models and prices | WASSER.MARKET',
-            'description' => 'Shower filters compared: models against chlorine, limescale and legionella with prices and data. What the filters can do and where their limits are.',
+            'install' => 'Fit it yourself, on the hose or as a shower head', 'for' => 'Chlorinated water, also in rented flats',
+            'title' => 'Shower filters compared: :n models & prices',
+            'description' => ':n shower filters compared: against chlorine, limescale deposits, particles or legionella. What they can do and where their limits are.',
             'h1' => 'Shower filters compared',
             'lead' => 'Shower filters against chlorine, particles or germs: models, prices and realistic expectations.',
             'intro' => [
@@ -358,12 +358,12 @@ return [
         'de' => [
             'name' => 'Hauswasserfilter', 'short' => 'Aufbereitung für das ganze Haus',
             'install' => 'Einbau durch Fachbetrieb, nach dem Wasserzähler', 'for' => 'Eigenheime, Schutz von Leitungen und Geräten',
-            'title' => 'Hauswasserfilter vergleichen: Modelle und Daten | WASSER.MARKET',
-            'description' => 'Hauswasserfilter im Vergleich: Rückspülfilter, Kartuschenfilter und Aktivkohlesysteme für das ganze Haus mit Durchfluss, Preisen und Kaufkriterien.',
+            'title' => 'Hauswasserfilter im Vergleich: :n Modelle & Preise',
+            'description' => ':n Hauswasserfilter im Vergleich: Rückspülfilter, Kartuschenfilter, Aktivkohle und Kalkschutz ohne Salz, mit Durchfluss und Wartung.',
             'h1' => 'Hauswasserfilter für das ganze Haus',
             'lead' => 'Filter am Hausanschluss schützen Leitungen, Armaturen und Geräte. Vergleichen Sie Bauart, Durchfluss und Wartung.',
             'intro' => [
-                'Ein Hauswasserfilter sitzt hinter dem Wasserzähler und behandelt das gesamte Wasser. In der einfachsten Form hält er Sand, Rost und andere Partikel zurück, größere Systeme enthalten zusätzlich Aktivkohle oder andere Filtermedien.',
+                'Ein Hauswasserfilter sitzt hinter dem Wasserzähler und behandelt das gesamte Wasser. In der einfachsten Form hält er Sand, Rost und andere Partikel zurück, größere Systeme enthalten zusätzlich Aktivkohle oder andere Filtermedien. In dieser Kategorie finden Sie auch Kalkschutzgeräte, die ohne Salz arbeiten.',
                 'Er ist kein Ersatz für einen Trinkwasserfilter in der Küche. Partikelfilter verändern weder Kalk noch Nitrat oder andere gelöste Stoffe.',
             ],
             'checks' => [
@@ -375,18 +375,18 @@ return [
             'faq' => [
                 ['Ist ein Hauswasserfilter Pflicht?', 'Die technischen Regeln für Trinkwasserinstallationen in Deutschland sehen einen mechanischen Filter am Hausanschluss vor. Ein Installationsbetrieb kann sagen, was bei Ihnen gilt.'],
                 ['Wer darf ihn einbauen?', 'Arbeiten an der Trinkwasserinstallation gehören in die Hand eines eingetragenen Installationsbetriebs.'],
-                ['Hilft er gegen Kalk?', 'Nein, dafür ist eine Enthärtungsanlage nötig. Beide lassen sich hintereinander einbauen, der Filter kommt zuerst.'],
+                ['Hilft er gegen Kalk?', 'Ein Partikelfilter nicht. Kalkschutzgeräte ohne Salz sollen Ablagerungen verringern, die Wasserhärte bleibt dabei gleich. Weiches Wasser liefert nur eine Enthärtungsanlage. Der Filter kommt immer zuerst.'],
             ],
         ],
         'en' => [
             'name' => 'Whole-house filters', 'short' => 'Treatment for the whole house',
             'install' => 'Installed by a professional, after the water meter', 'for' => 'Private homes, protects pipes and appliances',
-            'title' => 'Compare whole-house water filters | WASSER.MARKET',
-            'description' => 'Whole-house water filters compared: backwash filters, cartridge filters and carbon systems for the entire home with flow, prices and buying criteria.',
+            'title' => 'Whole-house water filters compared: :n models & prices',
+            'description' => ':n whole-house water filters compared: backwash filters, cartridge filters, carbon and salt-free scale protection, with flow and upkeep.',
             'h1' => 'Whole-house water filters',
             'lead' => 'Filters at the house connection protect pipes, taps and appliances. Compare design, flow and maintenance.',
             'intro' => [
-                'A whole-house filter sits behind the water meter and treats all water. In its simplest form it holds back sand, rust and other particles; larger systems also contain activated carbon or other media.',
+                'A whole-house filter sits behind the water meter and treats all water. In its simplest form it holds back sand, rust and other particles; larger systems also contain activated carbon or other media. This category also includes scale protection devices that work without salt.',
                 'It does not replace a drinking water filter in the kitchen. Particle filters change neither limescale nor nitrate or other dissolved substances.',
             ],
             'checks' => [
@@ -398,7 +398,7 @@ return [
             'faq' => [
                 ['Is a whole-house filter mandatory?', 'The technical rules for drinking water installations in Germany provide for a mechanical filter at the house connection. A plumber can tell you what applies to you.'],
                 ['Who may install it?', 'In Germany, work on the drinking water installation belongs in the hands of a registered plumbing company.'],
-                ['Does it help against limescale?', 'No, that takes a water softener. Both can be installed in a row, with the filter first.'],
+                ['Does it help against limescale?', 'A particle filter does not. Salt-free scale protection devices are meant to reduce deposits, but the water hardness stays the same. Only a softener delivers soft water. The filter always comes first.'],
             ],
         ],
     ],
@@ -407,8 +407,8 @@ return [
         'de' => [
             'name' => 'Wasserenthärter', 'short' => 'Weniger Kalk im ganzen Haus',
             'install' => 'Einbau durch Fachbetrieb, mit Abfluss', 'for' => 'Eigenheime mit hartem Wasser',
-            'title' => 'Wasserenthärter und Enthärtungsanlagen vergleichen | WASSER.MARKET',
-            'description' => 'Enthärtungsanlagen im Vergleich: Modelle mit Durchfluss, Salzverbrauch und Preis. So finden Sie die passende Größe für Haushalt und Wasserhärte.',
+            'title' => 'Enthärtungsanlagen im Vergleich: :n Modelle & Preise',
+            'description' => ':n Wasserenthärter von :brands Marken im Vergleich: Durchfluss, Salzverbrauch und die passende Größe für Haushalt und Wasserhärte.',
             'h1' => 'Wasserenthärter und Enthärtungsanlagen',
             'lead' => 'Enthärtungsanlagen gegen Kalk: Modelle, Größen und Salzverbrauch im Vergleich, mit Hilfe zur Auswahl nach Wasserhärte.',
             'intro' => [
@@ -430,8 +430,8 @@ return [
         'en' => [
             'name' => 'Water softeners', 'short' => 'Less limescale in the whole house',
             'install' => 'Installed by a professional, with a drain', 'for' => 'Private homes with hard water',
-            'title' => 'Compare water softeners | WASSER.MARKET',
-            'description' => 'Water softeners compared: models with flow, salt consumption and price. How to find the right size for your household and water hardness.',
+            'title' => 'Water softeners compared: :n models & prices',
+            'description' => ':n water softeners from :brands brands compared: flow, salt consumption and the right size for your household and water hardness.',
             'h1' => 'Water softeners',
             'lead' => 'Softeners against limescale: models, sizes and salt consumption compared, with help for choosing by water hardness.',
             'intro' => [
@@ -456,13 +456,13 @@ return [
         'de' => [
             'name' => 'Wasserspender', 'short' => 'Heiß, kalt oder mit Sprudel',
             'install' => 'Je nach Gerät mit Tank oder festem Anschluss', 'for' => 'Büros, Praxen und Familien',
-            'title' => 'Wasserspender mit Filter vergleichen | WASSER.MARKET',
-            'description' => 'Wasserspender mit Filter für Küche und Büro im Vergleich: heißes, kaltes oder sprudelndes Wasser, Preise, Leistung und Anschluss.',
+            'title' => 'Wasserspender mit Filter: :n Geräte im Vergleich',
+            'description' => ':n Wasserspender für Küche und Büro im Vergleich: heiß, gekühlt oder mit Sprudel, mit Tank oder Festwasseranschluss.',
             'h1' => 'Wasserspender mit Filter',
             'lead' => 'Gefiltertes Wasser heiß, gekühlt oder mit Kohlensäure: Geräte für Küche und Büro im Vergleich.',
             'intro' => [
                 'Wasserspender verbinden Filter und Ausgabe in einem Gerät. Je nach Modell kommt das Wasser gekühlt, heiß oder mit Kohlensäure.',
-                'Leitungsgebundene Geräte werden an die Wasserleitung angeschlossen und müssen nicht nachgefüllt werden. Tankgeräte sind mobiler, brauchen aber mehr Handarbeit.',
+                'Leitungsgebundene Geräte werden an die Wasserleitung angeschlossen und müssen nicht nachgefüllt werden. Tankgeräte sind mobiler, brauchen aber mehr Handarbeit. Einige Geräte sitzen im Unterschrank und haben nur den Zapfhahn auf der Arbeitsplatte.',
             ],
             'checks' => [
                 ['Bedarf', 'Für Büros zählt, wie viel gekühltes Wasser pro Stunde bereitsteht. Im Haushalt reicht meist ein kleineres Gerät.'],
@@ -479,13 +479,13 @@ return [
         'en' => [
             'name' => 'Water dispensers', 'short' => 'Hot, cold or sparkling',
             'install' => 'With a tank or a fixed connection, depending on the device', 'for' => 'Offices, practices and families',
-            'title' => 'Compare water dispensers with filter | WASSER.MARKET',
-            'description' => 'Water dispensers with filter for kitchen and office compared: hot, cold or sparkling water, prices, capacity and connection.',
+            'title' => 'Water dispensers with filter: :n models compared',
+            'description' => ':n water dispensers for kitchen and office compared: hot, chilled or sparkling, with a tank or a fixed water connection.',
             'h1' => 'Water dispensers with filter',
             'lead' => 'Filtered water hot, chilled or sparkling: devices for kitchen and office compared.',
             'intro' => [
                 'Water dispensers combine filter and outlet in one device. Depending on the model, the water comes chilled, hot or sparkling.',
-                'Mains-fed devices are connected to the water line and need no refilling. Tank devices are more mobile but take more manual work.',
+                'Mains-fed devices are connected to the water line and need no refilling. Tank devices are more mobile but take more manual work. Some devices sit in the cupboard with only the outlet on the worktop.',
             ],
             'checks' => [
                 ['Demand', 'For offices, the amount of chilled water per hour counts. At home a smaller device is usually enough.'],
@@ -506,8 +506,8 @@ return [
         'de' => [
             'name' => 'UV-Systeme', 'short' => 'Schutz vor Keimen ohne Chemie',
             'install' => 'Einbau nötig, mit Stromanschluss', 'for' => 'Brunnenwasser und Wasser mit Keimrisiko',
-            'title' => 'UV-Wasserdesinfektion: Systeme vergleichen | WASSER.MARKET',
-            'description' => 'UV-Systeme zur Wasserdesinfektion im Vergleich: Modelle, Durchfluss und Einsatz bei Brunnenwasser, dazu Hinweise zu Lampenwechsel und Vorfiltern.',
+            'title' => 'UV-Wasserdesinfektion: :n Anlagen im Vergleich',
+            'description' => ':n UV-Anlagen gegen Bakterien und Viren im Vergleich: Durchfluss, Lampenwechsel, Vorfilter und Einsatz bei Brunnenwasser.',
             'h1' => 'UV-Systeme zur Wasserdesinfektion',
             'lead' => 'UV-C-Licht macht Bakterien und Viren unschädlich, ohne dem Wasser etwas zuzusetzen. Vergleichen Sie Systeme und ihre Voraussetzungen.',
             'intro' => [
@@ -529,8 +529,8 @@ return [
         'en' => [
             'name' => 'UV systems', 'short' => 'Protection from germs without chemicals',
             'install' => 'Installation needed, with power supply', 'for' => 'Well water and water at risk of germs',
-            'title' => 'UV water disinfection: compare systems | WASSER.MARKET',
-            'description' => 'UV water disinfection systems compared: models, flow and use with well water, plus notes on lamp replacement and pre-filters.',
+            'title' => 'UV water disinfection: :n systems compared',
+            'description' => ':n UV systems against bacteria and viruses compared: flow, lamp replacement, pre-filters and use with well water.',
             'h1' => 'UV systems for water disinfection',
             'lead' => 'UV-C light makes bacteria and viruses harmless without adding anything to the water. Compare systems and their requirements.',
             'intro' => [
@@ -555,12 +555,12 @@ return [
         'de' => [
             'name' => 'Wasserstoffflaschen', 'short' => 'Mobile Geräte für H₂-Wasser',
             'install' => 'Kein Einbau, Akku oder Steckdose', 'for' => 'Unterwegs, Büro und Sport',
-            'title' => 'Wasserstoffflaschen vergleichen: ppb, Preis, Akku | WASSER.MARKET',
-            'description' => 'Hydrogen-Wasserflaschen im Vergleich: H₂-Konzentration in ppb, Volumen, SPE/PEM-Technik, Akku und Preis. Mit Hinweisen zu Messwerten und Grenzen.',
+            'title' => 'Wasserstoffflaschen im Vergleich: ppb, Akku & Preis',
+            'description' => ':n Geräte für Wasserstoffwasser im Vergleich: H₂-Konzentration in ppb, Volumen, SPE/PEM-Technik und Akku, mit Hinweisen zu Messwerten.',
             'h1' => 'Wasserstoffflaschen im Vergleich',
             'lead' => 'Tragbare Geräte, die molekularen Wasserstoff per Elektrolyse in Trinkwasser lösen: Konzentration, Volumen und Preis im Überblick.',
             'intro' => [
-                'Eine Wasserstoffflasche erzeugt per Elektrolyse molekularen Wasserstoff (H₂) und löst ihn im Wasser. Geräte mit SPE/PEM-Membran leiten Sauerstoff und Nebenprodukte getrennt ab.',
+                'Eine Wasserstoffflasche erzeugt per Elektrolyse molekularen Wasserstoff (H₂) und löst ihn im Wasser. Geräte mit SPE/PEM-Membran leiten Sauerstoff und Nebenprodukte getrennt ab. Neben tragbaren Flaschen finden Sie hier auch einzelne Tischgeräte.',
                 'Die Flaschen filtern das Wasser nicht. Verwenden Sie Trinkwasser nach den Vorgaben des Herstellers. Gesundheitliche Wirkungen von Wasserstoffwasser sind wissenschaftlich nicht ausreichend belegt.',
             ],
             'checks' => [
@@ -578,12 +578,12 @@ return [
         'en' => [
             'name' => 'Hydrogen bottles', 'short' => 'Portable devices for H₂ water',
             'install' => 'No installation, battery or socket', 'for' => 'On the go, office and sport',
-            'title' => 'Compare hydrogen water bottles: ppb, price, battery | WASSER.MARKET',
-            'description' => 'Hydrogen water bottles compared: H₂ concentration in ppb, volume, SPE/PEM technology, battery and price, with notes on measurements and limits.',
+            'title' => 'Hydrogen water bottles compared: ppb, battery & price',
+            'description' => ':n devices for hydrogen water compared: H₂ concentration in ppb, volume, SPE/PEM technology and battery, with notes on measurements.',
             'h1' => 'Hydrogen water bottles compared',
             'lead' => 'Portable devices that dissolve molecular hydrogen in drinking water by electrolysis: concentration, volume and price at a glance.',
             'intro' => [
-                'A hydrogen bottle produces molecular hydrogen (H₂) by electrolysis and dissolves it in the water. Devices with an SPE/PEM membrane discharge oxygen and by-products separately.',
+                'A hydrogen bottle produces molecular hydrogen (H₂) by electrolysis and dissolves it in the water. Devices with an SPE/PEM membrane discharge oxygen and by-products separately. Besides portable bottles you will also find a few countertop devices here.',
                 'The bottles do not filter the water. Use drinking water as the manufacturer describes. Health effects of hydrogen water are not sufficiently proven by science.',
             ],
             'checks' => [
@@ -604,8 +604,8 @@ return [
         'de' => [
             'name' => 'Wasserionisierer', 'short' => 'Basisches Wasser per Elektrolyse',
             'install' => 'Anschluss an den Wasserhahn, Steckdose nötig', 'for' => 'Wer basisches Wasser möchte',
-            'title' => 'Wasserionisierer vergleichen: Modelle und Preise | WASSER.MARKET',
-            'description' => 'Wasserionisierer im Vergleich: Geräte für basisches Wasser per Elektrolyse mit Preisen, Elektroden und pH-Stufen, dazu eine sachliche Einordnung.',
+            'title' => 'Wasserionisierer im Vergleich: Modelle & Preise',
+            'description' => ':n Wasserionisierer im Vergleich: Geräte für basisches Wasser per Elektrolyse, mit Elektroden, pH-Stufen und einer sachlichen Einordnung.',
             'h1' => 'Wasserionisierer im Vergleich',
             'lead' => 'Geräte, die Leitungswasser per Elektrolyse in basisches und saures Wasser trennen: Technik, Preise und eine sachliche Einordnung.',
             'intro' => [
@@ -627,8 +627,8 @@ return [
         'en' => [
             'name' => 'Water ionizers', 'short' => 'Alkaline water by electrolysis',
             'install' => 'Connects to the tap, needs a socket', 'for' => 'Anyone who wants alkaline water',
-            'title' => 'Compare water ionizers: models and prices | WASSER.MARKET',
-            'description' => 'Water ionizers compared: devices for alkaline water by electrolysis with prices, electrodes and pH steps, plus a factual assessment.',
+            'title' => 'Water ionizers compared: models & prices',
+            'description' => ':n water ionizers compared: devices for alkaline water by electrolysis, with electrodes, pH steps and a factual assessment.',
             'h1' => 'Water ionizers compared',
             'lead' => 'Devices that split tap water into alkaline and acidic water by electrolysis: technology, prices and a factual assessment.',
             'intro' => [
@@ -653,8 +653,8 @@ return [
         'de' => [
             'name' => 'Küchen-Wassersysteme', 'short' => 'Filter, Kühlung und Sprudel aus der Armatur',
             'install' => 'Meist Einbau nötig: Armatur und Unterschrank', 'for' => 'Kaltes, heißes oder sprudelndes Wasser am Spülbecken',
-            'title' => 'Küchen-Wassersysteme vergleichen: Armaturen mit Filter | WASSER.MARKET',
-            'description' => 'Küchenarmaturen mit Filter im Vergleich: gefiltertes, gekühltes, kochendes oder sprudelndes Wasser direkt aus dem Hahn, mit Preisen, Einbau und Filterwechsel.',
+            'title' => 'Wasserhahn mit Filter: :n Küchensysteme im Vergleich',
+            'description' => ':n Küchenarmaturen und Wassersysteme mit Filter im Vergleich: stilles, gekühltes, kochendes oder sprudelndes Wasser aus dem Hahn.',
             'h1' => 'Küchen-Wassersysteme und Armaturen mit Filter',
             'lead' => 'Gefiltertes Wasser direkt aus der Küchenarmatur, je nach Modell auch gekühlt, kochend heiß oder mit Kohlensäure.',
             'intro' => [
@@ -676,8 +676,8 @@ return [
         'en' => [
             'name' => 'Kitchen water systems', 'short' => 'Filtered, chilled or sparkling from the tap',
             'install' => 'Mostly needs installation: tap and cupboard', 'for' => 'Cold, hot or sparkling water at the sink',
-            'title' => 'Compare kitchen water systems: taps with filter | WASSER.MARKET',
-            'description' => 'Kitchen taps with filter compared: filtered, chilled, boiling or sparkling water straight from the tap, with prices, installation and filter change.',
+            'title' => 'Kitchen taps with filter: :n water systems compared',
+            'description' => ':n kitchen taps and water systems with filter compared: still, chilled, boiling or sparkling water straight from the tap.',
             'h1' => 'Kitchen water systems and taps with filter',
             'lead' => 'Filtered water straight from the kitchen tap, depending on the model also chilled, boiling or sparkling.',
             'intro' => [
@@ -702,8 +702,8 @@ return [
         'de' => [
             'name' => 'Gewerbe & Industrie', 'short' => 'Große Anlagen für Betriebe',
             'install' => 'Planung und Einbau durch Fachbetrieb', 'for' => 'Gastronomie, Labor und Produktion',
-            'title' => 'Wasseraufbereitung für Gewerbe und Industrie | WASSER.MARKET',
-            'description' => 'Wasserfilter und Umkehrosmoseanlagen für Gewerbe und Industrie im Vergleich: Leistung, Technik und Anschluss für Betriebe mit hohem Wasserbedarf.',
+            'title' => 'Wasseraufbereitung für Gewerbe: Anlagen im Vergleich',
+            'description' => ':n Anlagen für Gewerbe und Industrie im Vergleich: Umkehrosmose, Filter für große Rohrweiten und Membranmodule, mit Leistung und Technik.',
             'h1' => 'Wasseraufbereitung für Gewerbe und Industrie',
             'lead' => 'Anlagen mit hoher Leistung für Gastronomie, Labor, Produktion und andere Betriebe.',
             'intro' => [
@@ -725,8 +725,8 @@ return [
         'en' => [
             'name' => 'Commercial & industrial', 'short' => 'Large systems for businesses',
             'install' => 'Planned and installed by a professional', 'for' => 'Catering, laboratories and production',
-            'title' => 'Water treatment for business and industry | WASSER.MARKET',
-            'description' => 'Water filters and reverse osmosis systems for business and industry compared: capacity, technology and connection for sites with high water demand.',
+            'title' => 'Commercial water treatment: systems compared',
+            'description' => ':n systems for business and industry compared: reverse osmosis, filters for large pipes and membrane modules, with capacity and technology.',
             'h1' => 'Water treatment for business and industry',
             'lead' => 'High-capacity systems for catering, laboratories, production and other businesses.',
             'intro' => [
@@ -751,8 +751,8 @@ return [
         'de' => [
             'name' => 'Membranen & Komponenten', 'short' => 'Bauteile für bestehende Anlagen',
             'install' => 'Einbau in eine vorhandene Anlage', 'for' => 'Austausch und Eigenbau',
-            'title' => 'Umkehrosmose-Membranen und Filtergehäuse | WASSER.MARKET',
-            'description' => 'Umkehrosmose-Membranen, Filtergehäuse und Sedimentfilter im Vergleich: Bauteile für bestehende Anlagen mit technischen Daten der Hersteller.',
+            'title' => 'Umkehrosmose-Membranen und Filtergehäuse im Vergleich',
+            'description' => 'Umkehrosmose-Membranen, Filtergehäuse und Sedimentfilter von :brands Herstellern im Vergleich: Baugröße, Druck, Rückhalt und Anschlüsse.',
             'h1' => 'Membranen, Filtergehäuse und Komponenten',
             'lead' => 'Einzelne Bauteile für Wasseraufbereitungsanlagen: Membranen, Gehäuse und Sedimentfilter mit technischen Daten.',
             'intro' => [
@@ -774,8 +774,8 @@ return [
         'en' => [
             'name' => 'Membranes & components', 'short' => 'Parts for existing systems',
             'install' => 'Fitted into an existing system', 'for' => 'Replacement and custom builds',
-            'title' => 'Reverse osmosis membranes and filter housings | WASSER.MARKET',
-            'description' => 'Reverse osmosis membranes, filter housings and sediment filters compared: parts for existing systems with technical data from the manufacturers.',
+            'title' => 'Reverse osmosis membranes and filter housings compared',
+            'description' => 'Reverse osmosis membranes, filter housings and sediment filters from :brands manufacturers compared: size, pressure, rejection and connections.',
             'h1' => 'Membranes, filter housings and components',
             'lead' => 'Single parts for water treatment systems: membranes, housings and sediment filters with technical data.',
             'intro' => [

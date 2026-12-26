@@ -20,10 +20,13 @@
         'url' => $canonical,
         'offers' => $product->price ? ['@type' => 'Offer', 'price' => $product->price, 'priceCurrency' => $product->currency] : null,
     ]);
+    $pageKey = \App\Support\CategoryPages::forProduct($product);  // landing page of the category
+    $pages = \App\Support\CategoryPages::all();
     $crumbs = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [
         ['@type' => 'ListItem', 'position' => 1, 'name' => 'Startseite', 'item' => $site.'/'],
         ['@type' => 'ListItem', 'position' => 2, 'name' => 'Produkte', 'item' => $site.'/products'],
-        ['@type' => 'ListItem', 'position' => 3, 'name' => $name, 'item' => $canonical],
+        ...($pageKey ? [['@type' => 'ListItem', 'position' => 3, 'name' => $pages[$pageKey]['de']['name'], 'item' => $site.\App\Support\CategoryPages::url($pageKey)]] : []),
+        ['@type' => 'ListItem', 'position' => $pageKey ? 4 : 3, 'name' => $name, 'item' => $canonical],
     ]];
     $linkHost = $product->extra['link_import']['host'] ?? null;  // read from a shop page (/compare)
     $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG;
@@ -54,7 +57,7 @@
 @section('main')
 <main>
 <div class="container">
-<div class="breadcrumbs"><a href="/">Home</a> / <a href="/products">Produkte</a> / {{ $product->name }}</div>
+<div class="breadcrumbs"><a href="/">Home</a> / <a href="/products">Produkte</a> / @if ($pageKey)<a href="{{ \App\Support\CategoryPages::url($pageKey) }}" data-de="{{ $pages[$pageKey]['de']['name'] }}" data-en="{{ $pages[$pageKey]['en']['name'] }}">{{ $pages[$pageKey]['de']['name'] }}</a> / @endif{{ $product->name }}</div>
 <section class="device-layout">
 <div class="device-photo">@if ($img)<img alt="{{ $name }}" src="{{ $img }}" loading="eager">@endif</div>
 <div class="device-info">

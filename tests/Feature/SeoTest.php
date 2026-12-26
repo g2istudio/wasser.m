@@ -61,6 +61,40 @@ class SeoTest extends TestCase
         $this->get('/kategorien/kuechen-wassersysteme')->assertOk()->assertSee('Osmo tap');
     }
 
+    public function test_category_titles_and_descriptions_fit_into_a_search_result(): void
+    {
+        $seen = [];
+        foreach (CategoryPages::all() as $key => $page) {
+            foreach (['de', 'en'] as $lang) {
+                $title = strtr($page[$lang]['title'], [':n' => '888', ':brands' => '88']);
+                $description = strtr($page[$lang]['description'], [':n' => '888', ':brands' => '88']);
+                $this->assertLessThanOrEqual(60, mb_strlen($title), $title);
+                $this->assertLessThanOrEqual(155, mb_strlen($description), $description);
+                $this->assertGreaterThanOrEqual(100, mb_strlen($description), $description);
+                $this->assertStringNotContainsString('WASSER.MARKET', $title);
+                $seen[] = $title;
+                $seen[] = $description;
+            }
+        }
+        $this->assertCount(count($seen), array_unique($seen));
+    }
+
+    public function test_category_meta_uses_the_real_numbers_and_devices_link_back(): void
+    {
+        \App\Support\Taxonomy::ensureCategories();
+        $id = fn ($slug) => Category::where('slug', $slug)->value('id');
+        $this->product('kanne', ['category_id' => $id('drinking-water-filters'), 'name' => 'Filterkanne Eins']);
+        $this->product('kanne-2', ['category_id' => $id('drinking-water-filters'), 'name' => 'Filterkanne Zwei', 'brand_name' => 'Other']);
+        $this->product('soft', ['category_id' => $id('water-softeners')]);
+        $this->get('/kategorien/kannenfilter')->assertOk()->assertSee('<title>Kannenfilter im Vergleich: 2 Wasserfilter-Kannen</title>', false)
+            ->assertSee('content="2 Wasserfilter-Kannen von 2 Marken im Vergleich', false)->assertSee('og:image', false)->assertDontSee(':n ', false);
+        $this->get('/en/kategorien/kannenfilter')->assertOk()->assertSee('<title>Water filter jugs compared: 2 models &amp; prices', false);
+        $this->get('/products/kanne')->assertOk()->assertSee('href="/kategorien/kannenfilter"', false)->assertSee('"item":"https://wasser.market/kategorien/kannenfilter"', false);
+        $this->get('/en/products/soft')->assertOk()->assertSee('href="/en/kategorien/wasserenthaerter"', false)->assertSee('>Water softeners</a>', false);
+        $this->get('/kategorien')->assertOk()->assertSee('Wasserfilter-Arten: 3 Kategorien im Vergleich', false)->assertSee('"@type":"ItemList"', false);
+        $this->get('/en/kategorien')->assertOk()->assertSee('<title>Types of water filters: 3 categories compared', false);
+    }
+
     public function test_every_category_has_its_own_icon(): void
     {
         $icons = array_map(fn ($key) => view('categories.icon', ['key' => $key])->render(), array_keys(CategoryPages::all()));
@@ -76,7 +110,7 @@ class SeoTest extends TestCase
         $this->get('/kategorien/untertisch-umkehrosmose')->assertOk()->assertSee('Osmo acme-one')->assertDontSee('wm-title-en', false)
             ->assertSee('<link rel="canonical" href="https://wasser.market/kategorien/untertisch-umkehrosmose">', false);
         $en = $this->get('/en/kategorien/untertisch-umkehrosmose')->assertOk()->assertDontSee('wm-title-en', false)->getContent();
-        $this->assertStringContainsString('content="'.e(CategoryPages::find('untertisch-umkehrosmose')['en']['description']).'"', $en);
+        $this->assertStringContainsString('content="1 reverse osmosis systems for the cupboard', $en);
         $this->get('/kategorien')->assertOk()->assertSee('/kategorien/untertisch-umkehrosmose', false);
         $this->get('/kategorien/unknown')->assertNotFound();
         $this->get('/sitemap.xml')->assertSee('/en/kategorien/untertisch-umkehrosmose</loc>', false)->assertSee('/en/products/acme-one</loc>', false);

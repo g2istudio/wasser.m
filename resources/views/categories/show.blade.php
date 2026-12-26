@@ -5,7 +5,7 @@
     $money = fn ($v) => ($isEn ? '€'.number_format($v, 0, '.', ',') : number_format($v, 0, ',', '.').' €');
     $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG;
     $prefix = $site.($isEn ? '/en' : '');
-    $ld = ['@context' => 'https://schema.org', '@type' => 'CollectionPage', 'name' => $text['h1'], 'url' => $prefix.'/kategorien/'.$key, 'description' => $text['description'],
+    $ld = ['@context' => 'https://schema.org', '@type' => 'CollectionPage', 'inLanguage' => $isEn ? 'en' : 'de', 'name' => $text['h1'], 'url' => $prefix.'/kategorien/'.$key, 'description' => $meta['description'],
         'mainEntity' => ['@type' => 'ItemList', 'numberOfItems' => $products->count(), 'itemListElement' => $products->take(\App\Support\CategoryPages::CARDS)->map(fn ($p, $i) => [
             '@type' => 'ListItem', 'position' => $i + 1, 'url' => $prefix.'/products/'.$p->slug, 'name' => $p->fullName()])->values()->all()]];
     $crumbs = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [
@@ -14,17 +14,23 @@
         ['@type' => 'ListItem', 'position' => 3, 'name' => $text['h1'], 'item' => $prefix.'/kategorien/'.$key]]];
     $clean = fn ($v) => $v === null || in_array($v, ['', '—', '-'], true) ? '—' : (is_array($v) ? implode(', ', $v) : $v);
 @endphp
-@extends('layouts.site', ['locale' => app()->getLocale(), 'title' => $text['title'], 'description' => $text['description']])
+@extends('layouts.site', ['locale' => app()->getLocale(), 'title' => $meta['title'], 'description' => $meta['description']])
 
 @push('head')
 <link rel="canonical" href="{{ $canonical }}">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
-<meta name="wm-title-en" content="{{ \App\Support\CategoryPages::all()[$key]['en']['title'] }}">
-<meta name="wm-description-en" content="{{ \App\Support\CategoryPages::all()[$key]['en']['description'] }}">
-<meta property="og:title" content="{{ $text['title'] }}">
-<meta property="og:description" content="{{ $text['description'] }}">
+@if ($isEn)
+<meta name="wm-title-en" content="{{ $meta['title'] }}">
+<meta name="wm-description-en" content="{{ $meta['description'] }}">
+@endif
+<meta property="og:title" content="{{ $meta['title'] }}">
+<meta property="og:description" content="{{ $meta['description'] }}">
 <meta property="og:type" content="website">
-<meta property="og:url" content="{{ $canonical }}">
+<meta property="og:url" content="{{ $prefix.'/kategorien/'.$key }}">
+<meta property="og:site_name" content="WASSER.MARKET">
+<meta property="og:locale" content="{{ $isEn ? 'en_US' : 'de_DE' }}">
+<meta property="og:image" content="{{ $image }}">
+<meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{!! json_encode($ld, $json) !!}</script>
 <script type="application/ld+json">{!! json_encode($crumbs, $json) !!}</script>
 @endpush
@@ -50,7 +56,7 @@
 @endforeach
 </section>
 <section class="section">
-<h2>{{ $isEn ? 'Models at a glance' : 'Modelle im Überblick' }}</h2>
+<h2>{{ $text['name'] }}: {{ $isEn ? 'models at a glance' : 'Modelle im Überblick' }}</h2>
 <div class="category-table-wrap"><table class="spec-table category-table">
 <thead><tr><th>{{ $isEn ? 'Model' : 'Modell' }}</th><th>{{ $isEn ? 'Price' : 'Preis' }}</th><th>{{ $isEn ? 'Capacity' : 'Leistung' }}</th><th>{{ $isEn ? 'Filter stages' : 'Filterstufen' }}</th><th>{{ $isEn ? 'Running costs per year' : 'Laufende Kosten pro Jahr' }}</th></tr></thead>
 <tbody>
@@ -64,7 +70,7 @@
 <p class="meta">{{ $isEn ? 'Order: models with a price, a photo and the most complete data first, brands mixed. This is not a test ranking. “—” means: no reliable data available.' : 'Reihenfolge: zuerst Modelle mit Preis, Foto und den vollständigsten Daten, Marken gemischt. Das ist keine Testrangliste. „—“ bedeutet: keine belastbare Angabe vorhanden.' }}</p>
 </section>
 <section class="wm-panel category-text">
-<h2>{{ $isEn ? 'What to look for' : 'Worauf Sie achten sollten' }}</h2>
+<h2>{{ $text['name'] }}: {{ $isEn ? 'what to look for when buying' : 'Worauf Sie beim Kauf achten sollten' }}</h2>
 <ul>
 @foreach ($text['checks'] as [$name, $explain])
 <li><b>{{ $name }}:</b> {{ $explain }}</li>
@@ -95,7 +101,7 @@
 </section>
 @endif
 <section class="wm-panel category-text">
-<h2>{{ $isEn ? 'Frequently asked questions' : 'Häufige Fragen' }}</h2>
+<h2>{{ $isEn ? 'Frequently asked questions: ' : 'Häufige Fragen: ' }}{{ $text['name'] }}</h2>
 @foreach ($text['faq'] as [$q, $a])
 <h3>{{ $q }}</h3>
 <p>{{ $a }}</p>
