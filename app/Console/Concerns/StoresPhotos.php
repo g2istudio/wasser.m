@@ -25,13 +25,13 @@ trait StoresPhotos
         }
     }
 
-    private function store(string $url, string $path, int $max, int $tries = 1, ?array $crop = null): ?string
+    private function store(string $url, string $path, int $max, int $tries = 1, ?array $crop = null, string $disk = 'public'): ?string
     {
         for ($try = 1; $try <= $tries; $try++) {
             try {
                 $res = Http::timeout(30)->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; WasserMarketBot/1.0; +https://wasser.market)'])->get($url);
 
-                return $res->successful() ? $this->storeWebp($res->body(), $path, $max, $crop) : $this->failed("HTTP {$res->status()}");
+                return $res->successful() ? $this->storeWebp($res->body(), $path, $max, $crop, $disk) : $this->failed("HTTP {$res->status()}");
             } catch (\Throwable $e) {
                 $this->failed($e->getMessage());
             }
@@ -54,7 +54,7 @@ trait StoresPhotos
     }
 
     /** @param array{int, int, int, int}|null $crop x, y, width, height: cuts wide empty margins off */
-    private function storeWebp(string $bytes, string $path, int $max, ?array $crop = null): ?string
+    private function storeWebp(string $bytes, string $path, int $max, ?array $crop = null, string $disk = 'public'): ?string
     {
         $img = @imagecreatefromstring($bytes);
         if (! $img) {
@@ -76,7 +76,7 @@ trait StoresPhotos
         imagedestroy($img);
         // browsers keep /storage files for a year: a changed photo needs a new name
         $path = str_replace('{hash}', substr(md5($data), 0, 8), $path);
-        Storage::disk('public')->put($path, $data);
+        Storage::disk($disk)->put($path, $data);
 
         return $path;
     }

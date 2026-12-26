@@ -22,13 +22,15 @@ class ReviewController extends Controller
             'rating' => $r->rating,
             'scores' => $r->scores ?? (object) [],
             'comment' => $r->body,
+            'comment_en' => $r->body_en,
+            'source' => $r->isExternal() ? ['name' => $r->source_name, 'url' => $r->source_url, 'photo_credit' => $r->photo_credit] : null,
             'pros' => $r->pros ?? [],
             'cons' => $r->cons ?? [],
             'helpful' => $r->helpful,
             'verified' => $r->verified,
             'photos' => $r->photoUrls(),
             'reply' => $r->brand_reply ? ['text' => $r->brand_reply, 'author' => $r->brand_reply_author ?: $product->brand_name, 'date' => $r->brand_reply_at?->toIso8601String()] : null,
-            'date' => $r->created_at?->toIso8601String(),
+            'date' => ($r->isExternal() ? $r->source_date : $r->created_at)?->toIso8601String(),
         ]) : [];
 
         return response()->json(['data' => $data])->header('Cache-Control', 'public, max-age=60');

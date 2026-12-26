@@ -38,7 +38,7 @@ class DataController extends Controller
 
     public function reviews()
     {
-        $data = Review::approved()->with('product:id,slug,legacy_id')->orderBy('id')->get()->map(fn ($r) => [
+        $data = Review::own()->approved()->with('product:id,slug,legacy_id')->orderBy('id')->get()->map(fn ($r) => [
             'id' => $r->legacy_id ?: (string) $r->id,
             'product_id' => $r->product->legacy_id ?: $r->product->slug,
             'author' => $r->author,

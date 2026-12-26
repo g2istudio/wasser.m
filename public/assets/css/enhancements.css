@@ -195,3 +195,8 @@
 .brand-claim:hover{color:#1f6feb;border-color:#1f6feb}
 .verified-badge{align-self:flex-start;display:inline-block;margin:4px 0;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:12px;font-weight:700}
 .product-card>.verified-badge{margin:6px 17px 0}
+.rating-review-list .rich-review-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.rating-review-list .user-review-head{flex-wrap:wrap}
+.review-external-note{font-size:13px;line-height:1.5;color:var(--muted);margin:6px 0 14px}
+.review-external-note b{display:block;color:var(--text);font-size:15px;margin-bottom:2px}
+.review-source{font-size:13px;margin:6px 0}

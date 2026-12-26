@@ -77,8 +77,8 @@ class ReviewResource extends Resource
             ->emptyStateHeading(__('No reviews yet'))
             ->columns([
                 TextColumn::make('product.name')->label(__('Product'))->searchable()->wrap()->url(fn (Review $r) => $r->product->url())->openUrlInNewTab(),
-                TextColumn::make('rating')->label(__('Stars'))->formatStateUsing(fn ($state) => str_repeat('★', (int) $state))->sortable(),
-                TextColumn::make('body')->label(__('Review'))->wrap()->searchable()->description(fn (Review $r) => $r->author.' · '.$r->created_at?->format('d.m.Y')),
+                TextColumn::make('rating')->label(__('Stars'))->formatStateUsing(fn ($state) => str_repeat('★', (int) $state))->placeholder('–')->sortable(),
+                TextColumn::make('body')->label(__('Review'))->wrap()->searchable()->description(fn (Review $r) => $r->author.' · '.($r->source_date ?? $r->created_at)?->format('d.m.Y')),
                 TextColumn::make('brand_reply')->label(__('Your reply'))->wrap()->placeholder(__('No reply yet')),
             ])
             ->filters([

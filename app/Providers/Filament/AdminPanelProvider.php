@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Http\Controllers\Admin\ReviewPhotoController;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -17,6 +18,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -36,6 +38,7 @@ class AdminPanelProvider extends PanelProvider
             // products from visitors' links that wait for a decision
             ->renderHook(\Filament\View\PanelsRenderHook::HEAD_END, fn () => new \Illuminate\Support\HtmlString(
                 '<style>.wm-needs-check,.wm-needs-check:hover{background-color:#fef3c7!important}.dark .wm-needs-check,.dark .wm-needs-check:hover{background-color:#78350f66!important}</style>'))
+            ->authenticatedRoutes(fn () => Route::get('review-photos/{review}/{n}', ReviewPhotoController::class)->whereNumber('n')->name('review-photo'))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([

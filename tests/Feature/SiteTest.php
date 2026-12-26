@@ -179,6 +179,53 @@ class SiteTest extends TestCase
             ->assertJsonPath('data.0.photos.0', '/storage/'.$review->photos[0]);
     }
 
+    public function test_external_reviews_wait_for_approval_and_their_photos_for_permission(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $photo = \Illuminate\Http\UploadedFile::fake()->image('a.jpg', 40, 30);
+        \Illuminate\Support\Facades\Http::fake(['shop.test/*' => \Illuminate\Support\Facades\Http::response(file_get_contents($photo->getPathname()))]);
+        Product::create(['slug' => 'ext-x1', 'brand_name' => 'Test Brand', 'name' => 'X1', 'status' => 'published']);
+        $entry = ['key' => 'ext-1', 'product' => 'ext-x1', 'rating' => null, 'date' => '2024-05-01', 'author' => 'Real Name', 'source' => 'Shop',
+            'url' => 'https://shop.test/r', 'photos' => ['https://shop.test/p.jpg'], 'de' => 'Nach einem Monat undicht.', 'en' => 'Leaked after a month.'];
+        file_put_contents($file = tempnam(sys_get_temp_dir(), 'rev'), json_encode([$entry, ['key' => 'ext-2', 'product' => 'unknown'] + $entry]));
+
+        $this->artisan('wasser:import-reviews', ['--file' => $file, '--dry-run' => true])->expectsOutput('new: 1')->assertSuccessful();
+        $this->assertSame(0, Review::where('legacy_id', 'ext-1')->count());
+        $this->artisan('wasser:import-reviews', ['--file' => $file])->expectsOutput('not in the catalogue: 1')->expectsOutput('photos loaded: 1')->assertSuccessful();
+        $review = Review::firstWhere('legacy_id', 'ext-1');
+        $this->assertSame('pending', $review->status);
+        $this->getJson('/api/reviews?product_id=ext-x1')->assertJsonCount(0, 'data');
+
+        // the photo opens for an admin only
+        $photoUrl = $review->sourcePhotoUrls()[0];
+        $this->get($photoUrl)->assertRedirect();
+        $admin = \App\Models\User::factory()->create();
+        $admin->forceFill(['is_admin' => true])->save();
+        $this->actingAs($admin)->get($photoUrl)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->get('/admin/reviews')->assertOk()->assertSee('Original: Real Name')->assertSee($photoUrl);
+        $this->get("/admin/reviews/{$review->id}/edit")->assertOk()->assertSee('Erlaubnis für die Fotos liegt vor')->assertSee($photoUrl);
+
+        // approved: the text without the photo and without the author's name, not among our own reviews
+        $review->update(['status' => 'approved']);
+        $this->getJson('/api/reviews?product_id=ext-x1')->assertJsonPath('data.0.source.name', 'Shop')->assertJsonPath('data.0.rating', null)
+            ->assertJsonPath('data.0.comment_en', 'Leaked after a month.')->assertJsonPath('data.0.photos', [])->assertDontSee('Real Name');
+        $this->assertStringNotContainsString('Shop', $this->get('/data/reviews.json')->getContent());
+        $this->get('/community')->assertOk()->assertDontSee('Nach einem Monat undicht.');
+
+        $review->update(['photo_permission' => true]);
+        $public = $this->getJson('/api/reviews?product_id=ext-x1')->json('data.0.photos.0');
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists(substr($public, 9));
+        $review->update(['status' => 'rejected']);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertMissing(substr($public, 9));
+
+        // a second run leaves the decision and an edited text alone
+        $review->update(['body' => 'Geändert']);
+        $this->artisan('wasser:import-reviews', ['--file' => $file])->expectsOutput('already there: 1')->assertSuccessful();
+        $this->assertSame(['rejected', 'Geändert'], [$review->fresh()->status, $review->fresh()->body]);
+        unlink($file);
+    }
+
     public function test_installer_directory_requests_and_registration(): void
     {
         \Illuminate\Support\Facades\Mail::fake();

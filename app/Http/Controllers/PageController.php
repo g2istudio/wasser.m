@@ -42,7 +42,7 @@ class PageController extends Controller
             return self::home();
         }
         if ($path === 'community') {
-            return response()->view('community', ['reviews' => self::latestReviews(10), 'total' => \App\Models\Review::approved()->whereNotNull('body')->count()]);
+            return response()->view('community', ['reviews' => self::latestReviews(10), 'total' => \App\Models\Review::own()->approved()->whereNotNull('body')->count()]);
         }
         if (str_starts_with($path, 'community/')) {
             return redirect('/community', 301);
@@ -179,7 +179,7 @@ class PageController extends Controller
 
     private static function latestReviews(int $limit)
     {
-        return \App\Models\Review::approved()->whereNotNull('body')->whereHas('product', fn ($q) => $q->published())
+        return \App\Models\Review::own()->approved()->whereNotNull('body')->whereHas('product', fn ($q) => $q->published())
             ->with('product.brand')->latest()->limit($limit)->get();
     }
 
