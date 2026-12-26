@@ -219,6 +219,14 @@ class SiteTest extends TestCase
         $review->update(['status' => 'rejected']);
         \Illuminate\Support\Facades\Storage::disk('public')->assertMissing(substr($public, 9));
 
+        // the original wording is added to a review that is already there, also after the decision
+        file_put_contents($file, json_encode([['title' => 'Schade', 'original' => 'Tropft nach vier Wochen!', 'lang' => 'de', 'rating' => 2] + $entry]));
+        $this->artisan('wasser:import-reviews', ['--file' => $file])->expectsOutput('original text added: 1')->assertSuccessful();
+        $this->assertSame(['rejected', 2], [$review->fresh()->status, $review->fresh()->rating]);
+        $review->refresh()->update(['status' => 'approved']);
+        $this->getJson('/api/reviews?product_id=ext-x1')->assertJsonPath('data.0.source.original', 'Tropft nach vier Wochen!')->assertJsonPath('data.0.source.locale', 'de');
+        $review->update(['status' => 'rejected']);
+
         // a second run leaves the decision and an edited text alone
         $review->update(['body' => 'Geändert']);
         $this->artisan('wasser:import-reviews', ['--file' => $file])->expectsOutput('already there: 1')->assertSuccessful();

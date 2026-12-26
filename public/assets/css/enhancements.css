@@ -200,3 +200,5 @@
 .review-external-note{font-size:13px;line-height:1.5;color:var(--muted);margin:6px 0 14px}
 .review-external-note b{display:block;color:var(--text);font-size:15px;margin-bottom:2px}
 .review-source{font-size:13px;margin:6px 0}
+.review-more summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--brand)}
+.review-short{font-size:14px;color:var(--muted);border-left:3px solid var(--line);padding-left:10px}

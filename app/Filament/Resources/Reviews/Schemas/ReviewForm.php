@@ -27,7 +27,7 @@ class ReviewForm
         return $schema
             ->components([
                 Section::make('Von einer anderen Seite')->columns(2)->columnSpanFull()->visible($external)
-                    ->description('Der Text ist unsere Zusammenfassung. Die Bewertung zählt nicht zu unserem Durchschnitt.')->schema([
+                    ->description('Gezeigt wird der Originaltext, ohne ihn unsere Zusammenfassung. Die Bewertung zählt nicht zu unserem Durchschnitt.')->schema([
                         TextInput::make('source_name')->label('Quelle')->required(),
                         TextInput::make('source_url')->label('Original')->url()->required()->maxLength(700)
                             ->suffixAction(Action::make('open')->icon('heroicon-o-arrow-top-right-on-square')
@@ -51,8 +51,9 @@ class ReviewForm
                     TextInput::make('rating')->label('Sterne')->required($own)->numeric()->minValue(1)->maxValue(5),
                     TextInput::make('title')->label('Titel'),
                     TextInput::make('country')->label('Land'),
-                    Textarea::make('body')->label('Text')->rows(5)->columnSpanFull(),
-                    Textarea::make('body_en')->label('Text (Englisch)')->rows(5)->columnSpanFull()->visible($external),
+                    Textarea::make('original_body')->label('Originaltext')->rows(7)->columnSpanFull()->visible($external),
+                    Textarea::make('body')->label(fn (?Review $record) => $record?->isExternal() ? 'Unsere Zusammenfassung' : 'Text')->rows(5)->columnSpanFull(),
+                    Textarea::make('body_en')->label('Unsere Zusammenfassung (Englisch)')->rows(5)->columnSpanFull()->visible($external),
                     TagsInput::make('pros')->label('Vorteile'),
                     TagsInput::make('cons')->label('Nachteile'),
                     KeyValue::make('scores')->label('Einzelbewertungen (1–5)')->columnSpanFull(),

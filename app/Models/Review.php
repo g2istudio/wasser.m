@@ -9,8 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * A review written on our site, or (source_url is set) our summary of one published elsewhere. External ones never count
- * in our ratings, and their photos stay on the private disk until the review is approved and the author gave permission.
+ * A review written on our site, or (source_url is set) one published elsewhere, in its
+ * original wording or, where original_body is empty, as our summary. External ones never count in our ratings, and
+ * their photos stay on the private disk until the review is approved and the author gave permission.
  */
 class Review extends Model
 {

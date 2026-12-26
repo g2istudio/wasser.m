@@ -30,7 +30,7 @@ class ReviewsTable
                     ->description(fn (Review $r) => $r->isExternal() ? 'Original: '.($r->source_author ?: 'ohne Namen') : null)
                     ->url(fn (Review $r) => $r->source_url, true),
                 TextColumn::make('rating')->label('Sterne')->formatStateUsing(fn ($state) => str_repeat('★', (int) $state))->placeholder('ohne')->sortable(),
-                TextColumn::make('body')->label('Kommentar')->limit(220)->wrap()->grow()->searchable(),
+                TextColumn::make('body')->label('Kommentar')->formatStateUsing(fn ($state, Review $r) => $r->original_body ?: $state)->limit(220)->wrap()->grow()->searchable(),
                 ImageColumn::make('photos_preview')->label('Fotos')->state(fn (Review $r) => $r->isExternal() ? $r->sourcePhotoUrls() : $r->photoUrls())
                     ->checkFileExistence(false)->imageHeight(56)->limit(3)->limitedRemainingText()
                     ->tooltip(fn (Review $r) => $r->sourcePhotoPaths() && ! $r->photo_permission ? 'Erscheinen erst, wenn die Erlaubnis eingetragen ist' : null),

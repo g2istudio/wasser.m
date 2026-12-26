@@ -78,7 +78,7 @@ class ReviewResource extends Resource
             ->columns([
                 TextColumn::make('product.name')->label(__('Product'))->searchable()->wrap()->url(fn (Review $r) => $r->product->url())->openUrlInNewTab(),
                 TextColumn::make('rating')->label(__('Stars'))->formatStateUsing(fn ($state) => str_repeat('★', (int) $state))->placeholder('–')->sortable(),
-                TextColumn::make('body')->label(__('Review'))->wrap()->searchable()->description(fn (Review $r) => $r->author.' · '.($r->source_date ?? $r->created_at)?->format('d.m.Y')),
+                TextColumn::make('body')->formatStateUsing(fn ($state, Review $r) => $r->original_body ?: $state)->label(__('Review'))->wrap()->searchable()->description(fn (Review $r) => $r->author.' · '.($r->source_date ?? $r->created_at)?->format('d.m.Y')),
                 TextColumn::make('brand_reply')->label(__('Your reply'))->wrap()->placeholder(__('No reply yet')),
             ])
             ->filters([
@@ -88,7 +88,7 @@ class ReviewResource extends Resource
             ->recordActions([
                 Action::make('reply')->label(fn (Review $record) => $record->brand_reply ? __('Change reply') : __('Reply'))
                     ->icon('heroicon-o-chat-bubble-left-ellipsis')
-                    ->modalDescription(fn (Review $record) => '„'.$record->body.'“')
+                    ->modalDescription(fn (Review $record) => '„'.($record->original_body ?: $record->body).'“')
                     ->fillForm(fn (Review $record) => ['text' => $record->brand_reply])
                     ->schema([
                         Textarea::make('text')->label(__('Your public reply'))->required()->minLength(3)->maxLength(2000)->rows(6)

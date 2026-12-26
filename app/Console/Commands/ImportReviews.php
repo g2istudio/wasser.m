@@ -8,8 +8,8 @@ use App\Models\Review;
 use Illuminate\Console\Command;
 
 /**
- * Reviews found on other sites, summarised in our own words. They all start as "pending"; a review that is already
- * there is never changed again (it may be edited, approved or rejected), only photos that failed to load are retried.
+ * Reviews found on other sites: the original wording and our short summary. They all start as "pending"; a review that
+ * is already there keeps its status and edits. Only a missing original text and photos that failed to load are added.
  * The data file names the original authors and holds unapproved texts, so it is not part of this public repository.
  */
 class ImportReviews extends Command
@@ -29,7 +29,7 @@ class ImportReviews extends Command
 
             return self::FAILURE;
         }
-        $n = ['new' => 0, 'already there' => 0, 'not in the catalogue' => 0, 'photos loaded' => 0, 'photos failed' => 0];
+        $n = ['new' => 0, 'already there' => 0, 'not in the catalogue' => 0, 'original text added' => 0, 'photos loaded' => 0, 'photos failed' => 0];
         $products = Product::whereIn('slug', array_column($data, 'product'))->pluck('id', 'slug');
         foreach ($data as $entry) {
             $review = Review::firstWhere('legacy_id', $entry['key']);
@@ -40,10 +40,16 @@ class ImportReviews extends Command
                 continue;
             }
             $n[$review ? 'already there' : 'new']++;
+            $original = $this->original($entry);
+            $addOriginal = $original && $review && $review->original_body === null;
+            $n['original text added'] += (int) $addOriginal;
             if ($this->option('dry-run')) {
                 continue;
             }
-            $review ??= Review::create([
+            if ($addOriginal) {
+                $review->update($original + ($review->rating ? [] : ['rating' => $entry['rating']]));
+            }
+            $review ??= Review::create($original + [
                 'legacy_id' => $entry['key'],
                 'product_id' => $products[$entry['product']],
                 'author' => 'Kundenmeinung ('.$entry['source'].')',
@@ -68,6 +74,12 @@ class ImportReviews extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /** @return array<string, ?string> */
+    private function original(array $entry): array
+    {
+        return empty($entry['original']) ? [] : ['title' => $entry['title'], 'original_body' => $entry['original'], 'original_locale' => $entry['lang']];
     }
 
     /** @param array<string, int> $n */
