@@ -208,7 +208,7 @@ class SiteTest extends TestCase
 
         // approved: the text without the photo and without the author's name, not among our own reviews
         $review->update(['status' => 'approved']);
-        $this->getJson('/api/reviews?product_id=ext-x1')->assertJsonPath('data.0.source.name', 'Shop')->assertJsonPath('data.0.rating', null)
+        $this->getJson('/api/reviews?product_id=ext-x1')->assertJsonPath('data.0.source.photo_credit', null)->assertJsonPath('data.0.rating', null)
             ->assertJsonPath('data.0.comment_en', 'Leaked after a month.')->assertJsonPath('data.0.photos', [])->assertDontSee('Real Name');
         $this->assertStringNotContainsString('Shop', $this->get('/data/reviews.json')->getContent());
         $this->get('/community')->assertOk()->assertDontSee('Nach einem Monat undicht.');
@@ -241,7 +241,10 @@ class SiteTest extends TestCase
         $external = ['author' => 'B', 'body' => 'Undicht.', 'status' => 'approved', 'source_name' => 'Shop', 'source_url' => 'https://shop.test/r'];
         $two = $p->reviews()->create($external + ['rating' => 2]);
         $p->reviews()->create($external + ['rating' => null]);
-        $this->getJson('/api/reviews?product_id=rate-x1')->assertJsonCount(2, 'data')->assertJsonPath('rating', ['average' => 2, 'count' => 1, 'external' => 1]);
+        $public = $this->getJson('/api/reviews?product_id=rate-x1')->assertJsonCount(2, 'data')->assertJsonPath('rating', ['average' => 2, 'count' => 1, 'external' => 1]);
+        // the site a review comes from is only named in the admin panel
+        $this->assertNotNull($public->json('data.0.source'));
+        $this->assertStringNotContainsString('shop', strtolower($public->getContent()));
 
         $own->update(['status' => 'approved']);
         $this->getJson('/api/reviews?product_id=rate-x1')->assertJsonPath('rating', ['average' => 3.5, 'count' => 2, 'external' => 1]);

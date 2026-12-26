@@ -18,12 +18,13 @@ class ReviewController extends Controller
         $product = Product::published()->where(fn ($q) => $q->where('legacy_id', $id)->orWhere('slug', $id))->first();
         $data = $product ? $product->reviews()->approved()->whereNotNull('body')->latest()->limit(100)->get()->map(fn (Review $r) => [
             'id' => $r->id,
-            'name' => $r->author,
+            'name' => $r->isExternal() ? null : $r->author,
             'rating' => $r->rating,
             'scores' => $r->scores ?? (object) [],
             'comment' => $r->body,
             'comment_en' => $r->body_en,
-            'source' => $r->isExternal() ? ['name' => $r->source_name, 'url' => $r->source_url, 'photo_credit' => $r->photo_credit,
+            // where it comes from (name, link) stays in the admin panel; visitors only learn that it is from another site
+            'source' => $r->isExternal() ? ['photo_credit' => $r->photo_credit,
                 'title' => $r->original_body ? $r->title : null, 'original' => $r->original_body, 'locale' => $r->original_locale] : null,
             'pros' => $r->pros ?? [],
             'cons' => $r->cons ?? [],
