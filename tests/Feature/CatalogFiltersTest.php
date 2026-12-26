@@ -58,7 +58,7 @@ class CatalogFiltersTest extends TestCase
         $checks = json_decode(file_get_contents(database_path('data/removal-checks.json')), true);
         $this->assertNotEmpty($checks);
         foreach ($checks as $slug => $substances) {
-            $this->assertSame([], array_diff(array_keys($substances), array_keys(Removal::SUBSTANCES)), $slug);
+            $this->assertSame([], array_diff(array_keys($substances), [...array_keys(Removal::SUBSTANCES), 'minerals', 'scale']), $slug);
         }
 
         $care = ['care' => ['removes_named' => ['bacteria']]];
@@ -69,6 +69,42 @@ class CatalogFiltersTest extends TestCase
 
         Product::where('slug', $refuted)->first()->update(['care' => ['removes' => ['bacteria' => '99,9 %']]]);
         $this->assertContains('bacteria', Removal::reduced(Product::where('slug', $refuted)->first()));
+    }
+
+    public function test_optional_parts_and_other_cartridges_do_not_count(): void
+    {
+        $keys = fn (string $category, array $attributes) => CatalogFilters::keys($this->product($category, $attributes));
+
+        foreach (['Sprudelsystem, keine Umkehrosmose', 'Umkehrosmose optional erhältlich', 'Umkehrosmose-kompatibel: Ja'] as $text) {
+            $this->assertSame([], $keys('water-dispensers', ['specs' => ['Technologie' => $text]]), $text);
+        }
+        $this->assertSame(['limescale', 'pollutants'], $keys('water-dispensers', ['specs' => ['Technologie' => 'Umkehrosmose, Kühlung']]));
+        $this->assertSame(['limescale'], $keys('commercial', ['category_label' => 'Water Softener', 'specs' => ['Vorbehandlung' => 'vor Umkehrosmose']]));
+        $this->assertSame(['limescale', 'pollutants'], $keys('under-sink-ro', ['specs' => ['Mineralisierungsregler' => 'Regler am Gerät', 'Filter' => 'Aktivkohle nach Wahl']]));
+        $this->assertSame(['minerals'], $keys('drinking-water-filters', ['specs' => ['Technologie' => 'Keramik und Mineralisierungsstufe']]));
+
+        $filter = $this->product('drinking-water-filters');
+        $filter->replacementFilters()->createMany([['name' => 'Mineralisierung (Zubehör)', 'filter_type' => 'Mineralisierung'], ['name' => 'Aktivkohle (nach Wahl)', 'filter_type' => 'Aktivkohle']]);
+        $this->assertSame([], CatalogFilters::keys($filter->load('replacementFilters')));
+    }
+
+    public function test_scale_protection_is_no_softening(): void
+    {
+        $p = $this->product('drinking-water-filters', ['slug' => 'carbonit-duschfilter-kalk', 'care' => ['removes_named' => ['hardness']]]);
+        $this->assertSame(['limescale'], CatalogFilters::keys($p));
+        $this->assertNotContains('hardness', Removal::reduced($p));
+    }
+
+    public function test_the_category_correction_moves_devices_and_adjusts_contradictory_labels(): void
+    {
+        $file = database_path('migrations/2026_12_26_000001_correct_product_categories.php');
+        $migration = require $file;
+        $moves = (new \ReflectionClassConstant($migration, 'MOVES'))->getValue();
+        $slugs = array_merge(...array_values($moves));
+        $this->assertSame($slugs, array_values(array_unique($slugs)));
+        $this->product('drinking-water-filters', ['slug' => $moves['whole-house'][0]]);
+        $migration->up();
+        $this->assertSame('whole-house', Product::where('slug', $moves['whole-house'][0])->first()->category->slug);
     }
 
     public function test_stage_numbers_are_read_from_the_usual_spellings(): void

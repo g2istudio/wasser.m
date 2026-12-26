@@ -44,24 +44,24 @@ class Removal
     public static function technologies(Product $p): array
     {
         $category = $p->category?->slug;
-        if ($category === 'water-softeners') {
+        if ($category === 'water-softeners' || ($category === 'commercial' && $p->category_label === 'Water Softener')) {
             return ['softener'];
         }
-        $specs = collect($p->specs ?? [])->filter(fn ($v) => is_scalar($v) && ! preg_match('/^(nein|no|—|-|false|0|)$/iu', trim((string) $v)) && $v !== false)
-            ->map(fn ($v, $k) => $k.' '.SpecLabels::label((string) $k).' '.(is_bool($v) ? '' : $v))->implode(' | ');
-        $text = mb_strtolower($p->name.' | '.$p->category_label.' | '.$specs.' | '.$p->replacementFilters->map(fn ($f) => $f->filter_type.' '.$f->name)->implode(' | '));
+        $parts = collect($p->specs ?? [])->filter(fn ($v) => is_scalar($v) && ! preg_match('/^(nein|no|—|-|false|0|)$/iu', trim((string) $v)) && $v !== false)
+            ->map(fn ($v, $k) => $k.' '.SpecLabels::label((string) $k).' '.(is_bool($v) ? '' : $v))->prepend($p->category_label)->prepend($p->name);
+        // only what is built in: not an optional part, not a spare cartridge that fits as well
+        $builtIn = mb_strtolower($parts->reject(fn ($part) => self::optional((string) $part))->implode(' | '));
+        $filters = mb_strtolower($p->replacementFilters->map(fn ($f) => $f->filter_type.' '.$f->name)->reject(fn ($part) => self::optional($part))->implode(' | '));
         $out = [];
         if (in_array($category, ['under-sink-ro', 'direct-flow-ro', 'countertop-ro'], true)
-            || preg_match('/umkehrosmose|reverse osmosis|osmose inverse|osmosi inversa|ósmosis inversa|ro-membran|osmoseanlage|osmoseur/u', $text)) {
+            || preg_match('/umkehrosmose|reverse osmosis|osmose inverse|osmosi inversa|ósmosis inversa|ro-membran|osmoseanlage|osmoseur/u',
+                implode(' | ', preg_grep('/keine |ohne |nicht |: nein|\boder\b|vorbehandlung|kompatib/u', explode(' | ', $builtIn), PREG_GREP_INVERT)))) {
             $out[] = 'ro';
         }
-        // only what is built in: not an optional part, not a spare cartridge that fits as well
-        $builtIn = implode(' | ', array_filter(explode(' | ', mb_strtolower($p->name.' | '.$p->category_label.' | '.$specs)),
-            fn ($part) => ! preg_match('/option|zubehör|nicht im lieferumfang|erhältlich|nachrüst/u', $part)));
         if (preg_match('/ultrafilt|\buf\b|hohlfaser|hollow fib/u', $builtIn)) {
             $out[] = 'uf';
         }
-        if (preg_match('/aktivkohle|activated carbon|charbon actif|carbon block|kokoskohle|\bcto\b|\bgac\b/u', $text)) {
+        if (preg_match('/aktivkohle|activated carbon|charbon actif|carbon block|kokoskohle|\bcto\b|\bgac\b/u', $builtIn.' | '.$filters)) {
             $out[] = 'carbon';
         }
         // a UV steriliser for the water. The UV light that many dispensers have against germs in their own tank or outlet does not count.
@@ -71,6 +71,29 @@ class Removal
         }
 
         return $out;
+    }
+
+    /** A part or cartridge that is not in the device as sold. */
+    public static function optional(string $part): bool
+    {
+        return (bool) preg_match('/option|zubehör|nicht im lieferumfang|erhältlich|nachrüst|nach wahl|wählbar|wahlweise|alternativ/iu', $part);
+    }
+
+    /**
+     * Result of the comparison by hand with the manufacturer's page; besides the substances also `minerals` (adds minerals)
+     * and `scale` (protects from limescale, the hardness stays). null: not compared.
+     */
+    public static function checked(Product $p, string $key): ?bool
+    {
+        $value = self::checks()[$p->slug][$key] ?? null;
+
+        return $value === null ? null : $value !== false;
+    }
+
+    /** @return array<string, array<string, bool|string>> */
+    private static function checks(): array
+    {
+        return self::$checks ??= json_decode((string) file_get_contents(database_path('data/removal-checks.json')), true) ?: [];
     }
 
     /**
@@ -139,10 +162,9 @@ class Removal
      */
     private static function statements(Product $p): array
     {
-        self::$checks ??= json_decode((string) file_get_contents(database_path('data/removal-checks.json')), true) ?: [];
         $rates = array_filter((array) ($p->care['removes'] ?? []), 'is_string');
         $named = (array) ($p->care['removes_named'] ?? []);
-        $checks = array_diff_key(self::$checks[$p->slug] ?? [], $rates);
+        $checks = array_diff_key(array_intersect_key(self::checks()[$p->slug] ?? [], self::SUBSTANCES), $rates);
         $refuted = array_keys($checks, false, true);
 
         return [$rates + array_filter($checks, 'is_string'), array_values(array_unique([...array_diff($named, $refuted), ...array_keys($checks, true, true)])), $refuted];

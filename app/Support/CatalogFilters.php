@@ -40,13 +40,13 @@ class CatalogFilters
         $text = self::text($p);
 
         return array_keys(array_filter([
-            'limescale' => in_array('hardness', $reduced, true) || ($device && preg_match('/anti-?scale|kalkschutz(?!filter)/iu', $p->category_label.' | '.$p->name)),
+            'limescale' => in_array('hardness', $reduced, true) || ($device && (Removal::checked($p, 'scale') ?? preg_match('/anti-?scale|kalkschutz(?!filter)/iu', $p->category_label.' | '.$p->name))),
             'bacteria' => in_array('bacteria', $reduced, true),
             'viruses' => in_array('viruses', $reduced, true),
             'minerals' => $device && self::minerals($p),
             'childlock' => $device && preg_match('/kindersicherung(?!: (?:nein|no|—|-))|kindersperre|child ?lock/iu', $text),
             'chlorine' => in_array('chlorine', $reduced, true),
-            'rust' => in_array('sediment', $reduced, true) || ($device && preg_match('/sediment|rückspülfilter|(?<!kalk|geräte|vorgeschalteten )schutzfilter|feinfilter|partikelfilter|backwash filter|self-cleaning filter|\bPP\b(?=[^|]{0,12}(?:µm|mikron|filter|baumwolle))/iu', $text)),
+            'rust' => in_array('sediment', $reduced, true) || ($device && Removal::checked($p, 'sediment') !== false && preg_match('/\biron\b|sediment|rückspülfilter|(?<!kalk|geräte|vorgeschalteten )schutzfilter|feinfilter|partikelfilter|backwash filter|self-cleaning filter|\bPP\b(?=[^|]{0,12}(?:µm|mikron|filter|baumwolle))/iu', self::text($p, true))),
             'pollutants' => (bool) array_intersect(self::POLLUTANTS, $reduced),
         ]));
     }
@@ -79,26 +79,34 @@ class CatalogFilters
         return array_values(array_unique(array_filter(array_map('intval', $m[0]), fn ($n) => $n >= 1 && $n <= 20)));
     }
 
+    /** Adds minerals to the water. Mixing in raw water, a spare cartridge of another kind or an optional stage does not count. */
     private static function minerals(Product $p): bool
     {
+        if (($checked = Removal::checked($p, 'minerals')) !== null) {
+            return $checked;
+        }
         foreach ($p->specs ?? [] as $key => $value) {
             if (! preg_match('/^(?:remineralization(?:_stages)?|(?:re)?mineralisierung(?:sregler)?|mineralien)$/iu', (string) $key)) {
                 continue;
             }
             $value = SpecLabels::value($value);
             if ($value !== null) {
-                return ! preg_match('/^(?:nein|no\b|nicht|ohne|keine|optional|0$|false)/iu', $value);
+                return ! preg_match('/^(?:nein|no\b|nicht|ohne|keine|optional|0$|false)|regler|einstellbar|regulier/iu', $value) && ! Removal::optional($value);
             }
         }
+        $stages = collect($p->specs ?? [])->only(['Technologie', 'technology', 'Filterstufen', 'filtration_stages'])->filter(fn ($v) => is_scalar($v))->map(fn ($v) => (string) $v);
 
-        return $p->replacementFilters->contains(fn ($f) => (bool) preg_match('/mineralis|mineralfilter|remineral|mineralkartusche/iu', $f->filter_type.' '.$f->name));
+        return $p->replacementFilters->map(fn ($f) => $f->filter_type.' '.$f->name)->concat($stages)
+            ->contains(fn ($part) => preg_match('/mineralis|mineralfilter|remineral|mineralkartusche/iu', $part) && ! preg_match('/keine|ohne|niedrigere|nicht|je nach/iu', $part) && ! Removal::optional($part));
     }
 
-    private static function text(Product $p): string
+    /** @param bool $builtIn without optional parts and cartridges */
+    private static function text(Product $p, bool $builtIn = false): string
     {
+        $keep = fn (string $part) => ! $builtIn || ! Removal::optional($part);
         $specs = collect($p->specs ?? [])->filter(fn ($v) => is_scalar($v))
-            ->map(fn ($v, $k) => $k.': '.(is_bool($v) ? ($v ? 'ja' : 'nein') : $v))->implode(' | ');
+            ->map(fn ($v, $k) => $k.': '.(is_bool($v) ? ($v ? 'ja' : 'nein') : $v))->filter($keep)->implode(' | ');
 
-        return implode(' | ', [$p->name, $p->category_label, $p->summary, $specs, $p->replacementFilters->map(fn ($f) => $f->filter_type.' '.$f->name)->implode(' | ')]);
+        return implode(' | ', [$p->name, $p->category_label, $p->summary, $specs, $p->replacementFilters->map(fn ($f) => $f->filter_type.' '.$f->name)->filter($keep)->implode(' | ')]);
     }
 }
