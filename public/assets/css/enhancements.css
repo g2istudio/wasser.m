@@ -202,3 +202,7 @@
 .review-source{font-size:13px;margin:6px 0}
 .review-more summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--brand)}
 .review-short{font-size:14px;color:var(--muted);border-left:3px solid var(--line);padding-left:10px}
+.rating-empty-panel{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px}
+.rating-empty-panel>div{flex:1 1 320px}
+.rating-empty-panel h2{margin:0 0 6px}
+.rating-empty-panel p{margin:0;color:var(--muted)}
