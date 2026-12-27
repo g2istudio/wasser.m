@@ -37,12 +37,9 @@ class PageController extends Controller
             return redirect('/'.$collapsed, 301);
         }
 
-        // Home and community are templates with live numbers. The migrated pages held sample reviews and invented figures.
+        // Home is a template with live numbers (community: CommunityController). The migrated pages held sample reviews and invented figures.
         if ($path === '') {
             return self::home();
-        }
-        if ($path === 'community') {
-            return response()->view('community', ['reviews' => self::latestReviews(10), 'total' => \App\Models\Review::own()->approved()->whereNotNull('body')->count()]);
         }
         if (str_starts_with($path, 'community/')) {
             return redirect('/community', 301);

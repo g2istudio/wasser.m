@@ -206,12 +206,12 @@ class SiteTest extends TestCase
         $this->get('/admin/reviews')->assertOk()->assertSee('Original: Real Name')->assertSee($photoUrl);
         $this->get("/admin/reviews/{$review->id}/edit")->assertOk()->assertSee('Erlaubnis für die Fotos liegt vor')->assertSee($photoUrl);
 
-        // approved: the text without the photo and without the author's name, not among our own reviews
+        // approved: the text without the photo and without the author's name, on /community with the note about its origin
         $review->update(['status' => 'approved']);
         $this->getJson('/api/reviews?product_id=ext-x1')->assertJsonPath('data.0.source.photo_credit', null)->assertJsonPath('data.0.rating', null)
             ->assertJsonPath('data.0.comment_en', 'Leaked after a month.')->assertJsonPath('data.0.photos', [])->assertDontSee('Real Name');
         $this->assertStringNotContainsString('Shop', $this->get('/data/reviews.json')->getContent());
-        $this->get('/community')->assertOk()->assertDontSee('Nach einem Monat undicht.');
+        $this->get('/community')->assertOk()->assertSee('Nach einem Monat undicht.')->assertSee('Woher stammen die Bewertungen?')->assertDontSee('Real Name');
 
         $review->update(['photo_permission' => true]);
         $public = $this->getJson('/api/reviews?product_id=ext-x1')->json('data.0.photos.0');

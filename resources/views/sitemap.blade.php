@@ -18,6 +18,13 @@
 <url><loc>{{ $site }}/{{ $tool }}</loc></url>
 <url><loc>{{ $site }}/en/{{ $tool }}</loc></url>
 @endforeach
+@foreach (array_keys(\App\Support\CommunityTopics::index()['topics']) as $topic)
+<url><loc>{{ $site }}/community/{{ $topic }}</loc></url>
+<url><loc>{{ $site }}/en/community/{{ $topic }}</loc></url>
+@endforeach
+@foreach (\App\Models\CommunityQuestion::approved()->whereHas('publicAnswers')->get() as $question)
+<url><loc>{{ $site }}{{ $question->locale === 'en' ? '/en' : '' }}{{ $question->path() }}</loc><lastmod>{{ $question->updated_at->toDateString() }}</lastmod></url>
+@endforeach
 @foreach (\App\Models\Installer::published()->where('sample', false)->get() as $installer)
 <url><loc>{{ $site }}/professionals/{{ $installer->slug }}</loc><lastmod>{{ $installer->updated_at->toDateString() }}</lastmod></url>
 @endforeach

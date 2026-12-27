@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\DataController;
 use App\Http\Controllers\InstallerController;
 use App\Http\Controllers\PageController;
@@ -42,6 +43,12 @@ $pages = function () {
     Route::view('/datenschutz', 'legal.datenschutz');
     Route::get('/kategorien', [\App\Http\Controllers\CategoryController::class, 'index']);
     Route::get('/kategorien/{key}', [\App\Http\Controllers\CategoryController::class, 'show'])->where('key', '[a-z0-9-]+');
+
+    Route::get('/community', [CommunityController::class, 'index']);
+    Route::get('/community/{topic}', [CommunityController::class, 'topic'])->whereIn('topic', array_keys(\App\Support\CommunityTopics::all()));
+    Route::post('/community/fragen', [CommunityController::class, 'ask'])->middleware('throttle:5,10,community-ask');
+    Route::get('/community/fragen/{slug}', [CommunityController::class, 'question'])->where('slug', '[a-z0-9-]+');
+    Route::post('/community/fragen/{slug}/antwort', [CommunityController::class, 'answer'])->where('slug', '[a-z0-9-]+')->middleware('throttle:10,10,community-answer');
 
     Route::get('/{path?}', [PageController::class, 'show'])->where('path', '.*');
 };
