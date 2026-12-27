@@ -67,6 +67,9 @@
 @endforeach
 </select></label>
 </div>
+@if ($contaminants)
+<p class="search-topics"><span data-de="Mehr zum Thema" data-en="More on this topic">Mehr zum Thema</span>: @foreach ($contaminants as $k)<a class="removal-link" href="{{ \App\Support\Contaminants::url($k) }}">{{ \App\Support\Contaminants::text($k)['h1'] }}</a>@if (! $loop->last) · @endif @endforeach</p>
+@endif
 @if ($filters->isNotEmpty())
 <div class="wm-panel filter-pages" style="margin-top:0">
 <h2 style="margin-top:0;font-size:20px" data-de="Passende Ersatzfilter und Teile" data-en="Matching replacement filters and parts">Passende Ersatzfilter und Teile</h2>

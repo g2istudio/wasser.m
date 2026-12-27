@@ -97,7 +97,7 @@ class Removal
     }
 
     /**
-     * @return list<array{de:string,en:string,value_de:string,value_en:string,state:string}> state: rate, named, typical, unknown
+     * @return list<array{key:string,de:string,en:string,value_de:string,value_en:string,state:string}> state: rate, named, typical, unknown
      */
     public static function rows(Product $p): array
     {
@@ -109,7 +109,7 @@ class Removal
         $softener = $technologies === ['softener'];
         $out = [];
         foreach (self::SUBSTANCES as $key => [$de, $en, $always]) {
-            $row = ['de' => $de, 'en' => $en];
+            $row = ['key' => $key, 'de' => $de, 'en' => $en];
             if (isset($rates[$key])) {
                 $out[] = $row + ['value_de' => $rates[$key], 'value_en' => self::english($rates[$key]), 'state' => 'rate'];
 
@@ -151,6 +151,16 @@ class Removal
         $typical = array_merge([], ...array_map(fn ($t) => self::TECHNOLOGIES[$t][2], self::technologies($p)));
 
         return array_values(array_unique([...array_keys($rates), ...$named, ...array_diff($typical, $refuted)]));
+    }
+
+    /**
+     * What the manufacturer says about the device as sold, for the pages about single contaminants.
+     *
+     * @return array{array<string,string>, list<string>, list<string>} rates, named without a rate, refuted
+     */
+    public static function claims(Product $p): array
+    {
+        return in_array($p->category?->slug, ['components', 'hydrogen-bottles'], true) ? [[], [], []] : self::statements($p);
     }
 
     /**

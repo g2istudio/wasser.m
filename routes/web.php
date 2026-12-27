@@ -56,6 +56,9 @@ $pages = function () {
     Route::get('/ersatzfilter/marke/{slug}', [\App\Http\Controllers\FilterController::class, 'brand'])->where('slug', '[a-z0-9-]+');
     Route::get('/ersatzfilter/{slug}', [\App\Http\Controllers\FilterController::class, 'show'])->where('slug', '[a-z0-9-]+');
 
+    Route::get('/schadstoffe', [\App\Http\Controllers\ContaminantController::class, 'index']);
+    Route::get('/schadstoffe/{key}', [\App\Http\Controllers\ContaminantController::class, 'show'])->where('key', '[a-z0-9-]+');
+
     Route::get('/{path?}', [PageController::class, 'show'])->where('path', '.*');
 };
 

@@ -120,7 +120,10 @@ class PageController extends Controller
             }
             [$page->main_html, $page->head_html] = \App\Support\SampleContent::strip((string) $page->main_html, (string) $page->head_html);
             if (preg_match('#^articles/(.+?)(-en)?$#', $page->path, $am)) {
-                $page->main_html = self::injectBeforeMainEnd($page->main_html, \App\Support\CategoryPages::articleBlock($am[1]));
+                $page->main_html = self::injectBeforeMainEnd($page->main_html, \App\Support\Contaminants::articleBlock($am[1]).\App\Support\CategoryPages::articleBlock($am[1]));
+            }
+            if ($page->path === 'knowledge' || $page->path === 'knowledge-en') {
+                $page->main_html = self::injectBeforeMainEnd($page->main_html, view('contaminants.article-block', ['keys' => array_keys(\App\Support\Contaminants::all()), 'method' => null, 'all' => true])->render());
             }
             $page->main_html = \App\Support\LivePrices::cards($page->main_html);
             // stored legacy links "products/x" break on "/products/" (-> /products/products/x): make them absolute

@@ -25,6 +25,10 @@
 @foreach (\App\Models\CommunityQuestion::approved()->whereHas('publicAnswers')->get() as $question)
 <url><loc>{{ $site }}{{ $question->locale === 'en' ? '/en' : '' }}{{ $question->path() }}</loc><lastmod>{{ $question->updated_at->toDateString() }}</lastmod></url>
 @endforeach
+@foreach (array_merge(['schadstoffe'], array_map(fn ($k) => 'schadstoffe/'.$k, array_keys(\App\Support\Contaminants::all()))) as $path)
+<url><loc>{{ $site }}/{{ $path }}</loc><lastmod>{{ \App\Support\Contaminants::CHECKED }}</lastmod></url>
+<url><loc>{{ $site }}/en/{{ $path }}</loc><lastmod>{{ \App\Support\Contaminants::CHECKED }}</lastmod></url>
+@endforeach
 @foreach (\App\Http\Controllers\FilterController::sitemapPaths() as $path)
 <url><loc>{{ $site }}/{{ $path }}</loc></url>
 <url><loc>{{ $site }}/en/{{ $path }}</loc></url>

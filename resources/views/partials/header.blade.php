@@ -15,6 +15,7 @@
 <button aria-expanded="false" class="nav-more-btn" data-de="Wissen" data-en="Knowledge" type="button">Wissen</button>
 <div class="nav-more-menu">
 <a data-de="Wasserwissen" data-en="Water Knowledge" href="/knowledge">Wasserwissen</a>
+<a data-de="Schadstoffe von A bis Z" data-en="Contaminants A to Z" href="/schadstoffe">Schadstoffe von A bis Z</a>
 <a data-de="Technologien" data-en="Technologies" href="/technologies">Technologien</a>
 <a data-de="Ratgeber" data-en="Guides" href="/articles/reverse-osmosis">Ratgeber</a>
 <a data-de="Wasserqualität &amp; Härte" data-en="Water quality &amp; hardness" href="/wasserqualitaet">Wasserqualität &amp; Härte</a>
@@ -34,7 +35,7 @@
 </div>
 <div aria-hidden="true" class="mobile-nav-panel">
 <div class="container mobile-nav-inner">
-<a href="/products">Produkte</a><a href="/kategorien" data-de="Kategorien" data-en="Categories">Kategorien</a><a href="/brands">Marken</a><a href="/ersatzfilter" data-de="Ersatzfilter" data-en="Replacement filters">Ersatzfilter</a><a href="/compare">Vergleichen</a><a href="/finder">Anlage finden</a><a href="/kostenrechner">Kostenrechner</a><a href="/wasserqualitaet">Wasserqualität</a><a href="/community">Community</a><a href="/knowledge">Wasserwissen</a><a href="/technologies">Technologien</a>
+<a href="/products">Produkte</a><a href="/kategorien" data-de="Kategorien" data-en="Categories">Kategorien</a><a href="/brands">Marken</a><a href="/ersatzfilter" data-de="Ersatzfilter" data-en="Replacement filters">Ersatzfilter</a><a href="/compare">Vergleichen</a><a href="/finder">Anlage finden</a><a href="/kostenrechner">Kostenrechner</a><a href="/wasserqualitaet">Wasserqualität</a><a href="/community">Community</a><a href="/knowledge">Wasserwissen</a><a href="/schadstoffe" data-de="Schadstoffe" data-en="Contaminants">Schadstoffe</a><a href="/technologies">Technologien</a>
 </div>
 </div>
 </header>

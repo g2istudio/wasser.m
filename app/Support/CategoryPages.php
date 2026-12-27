@@ -178,7 +178,7 @@ class CategoryPages
     }
 
     /** How much a visitor learns from the card: price, photo and number of specs. Industrial plants come after devices for homes. */
-    private static function completeness(Product $p): float
+    public static function completeness(Product $p): float
     {
         return ($p->price ? ($p->price > 8000 ? 0 : 2) : 0) + ($p->photo() !== Product::PHOTO_PLACEHOLDER ? 1 : 0) + min(count($p->specs ?? []), 15) / 15;
     }

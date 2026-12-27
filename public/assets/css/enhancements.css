@@ -261,3 +261,4 @@
 .desktop-nav>a,.nav-more-btn{white-space:nowrap}
 @media (min-width:1101px) and (max-width:1420px){.compact-compare span{display:none}.header-shell{gap:14px}.desktop-nav{gap:0}.desktop-nav>a,.nav-more-btn{padding-left:9px;padding-right:9px}}
 @media (min-width:1101px) and (max-width:1240px){.site-brand img{width:165px}.desktop-nav>a,.nav-more-btn{font-size:13px;padding-left:6px;padding-right:6px}}
+.removal-link{color:#075fae}

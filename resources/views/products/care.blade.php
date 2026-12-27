@@ -107,7 +107,8 @@
 <h2 data-de="Was entfernt das Gerät?" data-en="What does the device remove?">Was entfernt das Gerät?</h2>
 <table class="spec-table">
 @foreach ($removal as $r)
-<tr><td data-de="{{ $r['de'] }}" data-en="{{ $r['en'] }}">{{ $r['de'] }}</td><td class="{{ $r['state'] === 'rate' ? 'care-rate' : ($r['state'] === 'named' ? '' : 'care-weak') }}" data-de="{{ $r['value_de'] }}" data-en="{{ $r['value_en'] }}">{{ $r['value_de'] }}</td></tr>
+@php($about = \App\Support\Contaminants::REMOVAL_PAGES[$r['key']] ?? null)
+<tr><td>@if ($about)<a class="removal-link" href="{{ \App\Support\Contaminants::url($about) }}" data-de="{{ $r['de'] }}" data-en="{{ $r['en'] }}">{{ $r['de'] }}</a>@else<span data-de="{{ $r['de'] }}" data-en="{{ $r['en'] }}">{{ $r['de'] }}</span>@endif</td><td class="{{ $r['state'] === 'rate' ? 'care-rate' : ($r['state'] === 'named' ? '' : 'care-weak') }}" data-de="{{ $r['value_de'] }}" data-en="{{ $r['value_en'] }}">{{ $r['value_de'] }}</td></tr>
 @endforeach
 </table>
 <p class="wm-note">@if (in_array('rate', array_column($removal, 'state'), true))<span data-de="Prozentwerte sind Angaben des Herstellers." data-en="Percentages are manufacturer information.">Prozentwerte sind Angaben des Herstellers.</span>@if (! $product->needs_check && $product->source_url && preg_match('#^https?://#i', $product->source_url)) <a href="{{ $product->source_url }}" rel="nofollow noopener" target="_blank" data-de="Quelle" data-en="Source">Quelle</a>.@endif @endif @if (in_array('typical', array_column($removal, 'state'), true))<span data-de="„Typischerweise“ beschreibt die Filtertechnik allgemein und ist kein Messwert dieses Geräts." data-en="“Typically” describes the filter technology in general and is not a measured value of this device.">„Typischerweise“ beschreibt die Filtertechnik allgemein und ist kein Messwert dieses Geräts.</span>@endif</p>
