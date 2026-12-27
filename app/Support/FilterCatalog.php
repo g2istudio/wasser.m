@@ -217,7 +217,9 @@ class FilterCatalog
 
     private static function build(): array
     {
-        $products = Product::published()->with('brand', 'category')->orderBy('id')->get()->keyBy('id');
+        // without the long texts and specs: the build runs inside a page request
+        $products = Product::published()->with('brand:id,slug,name', 'category:id,name_de,name_en')->orderBy('id')
+            ->get(['id', 'slug', 'name', 'brand_id', 'brand_name', 'category_id', 'image', 'needs_check'])->keyBy('id');
         $rows = ReplacementFilter::where('visible', true)->whereIn('product_id', $products->keys())->orderBy('sort')->orderBy('id')->get();
         $groups = $rows->groupBy(function (ReplacementFilter $r) use ($products) {
             $number = self::norm($r->model_number);
