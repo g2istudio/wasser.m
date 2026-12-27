@@ -452,5 +452,6 @@ class Product extends Model
         \Illuminate\Support\Facades\Cache::forget('catalog.grid.de');
         \Illuminate\Support\Facades\Cache::forget('catalog.grid.en');
         \Illuminate\Support\Facades\Cache::forget('catalog.search-index');
+        \App\Support\FilterCatalog::flush();
     }
 }

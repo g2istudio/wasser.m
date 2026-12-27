@@ -73,6 +73,15 @@ class DataController extends Controller
         ]);
     }
 
+    /** Brand => devices with known replacement filters, for the two lists on /ersatzfilter. */
+    public function filterDevices()
+    {
+        $data = collect(\App\Support\FilterCatalog::all()['devices'])->sortBy(fn ($d) => mb_strtolower($d['name']), SORT_NATURAL)
+            ->groupBy('brand')->map(fn ($all) => $all->map(fn ($d) => [$d['slug'], $d['name']])->values());
+
+        return response()->json($data, 200, ['Cache-Control' => 'public, max-age=300'], self::FLAGS);
+    }
+
     public function sitemap()
     {
         $site = config('wasser.site_url');

@@ -70,6 +70,9 @@ class LocalizeImages extends Command
         [$filters, $lost] = $only && $only !== 'filters' ? [0, 0] : $this->filterPhotos($limit ? max(0, $limit - $done - $failed) : null);
         $done += $filters;
         $failed += $lost;
+        if ($filters) {
+            Product::flushCatalogCache();  // the filter pages keep the photo addresses
+        }
         $this->info("Localized: {$done}, failed: {$failed}");
 
         return self::SUCCESS;

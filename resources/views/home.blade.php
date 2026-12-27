@@ -32,8 +32,8 @@ $graph = ['@context' => 'https://schema.org', '@graph' => [
 <div class="eyebrow">{{ $isEn ? 'Independent database for water technology' : 'Datenbank für Wassertechnologie' }}</div>
 <h1>{{ $isEn ? 'Compare water filters with clear data' : 'Wasserfilter vergleichen, mit klaren Daten' }}</h1>
 <p class="lead">{{ $isEn ? 'Reverse osmosis, drinking water filters, softeners and more: technical data, prices and the cost of replacement filters side by side.' : 'Umkehrosmose, Trinkwasserfilter, Enthärter und mehr: technische Daten, Preise und Kosten für Ersatzfilter nebeneinander.' }}</p>
-<div class="searchbar"><input autocomplete="off" class="product-search" placeholder="{{ $isEn ? 'Search product, model or manufacturer' : 'Produkt, Modell oder Hersteller suchen' }}"><button class="btn primary">{{ $isEn ? 'Search database' : 'Datenbank durchsuchen' }}</button></div>
-<div class="quicklinks"><a class="chip" href="/finder">{{ $isEn ? 'Find the right system' : 'Passende Anlage finden' }}</a><a class="chip" href="/wasserqualitaet">{{ $isEn ? 'Water quality by postcode' : 'Wasserqualität nach PLZ' }}</a><a class="chip" href="/kostenrechner">{{ $isEn ? 'Cost calculator' : 'Kostenrechner' }}</a></div>
+<div class="searchbar"><input autocomplete="off" class="product-search" placeholder="{{ $isEn ? 'Search model, manufacturer or article number' : 'Modell, Hersteller oder Artikelnummer suchen' }}"><button class="btn primary">{{ $isEn ? 'Search database' : 'Datenbank durchsuchen' }}</button></div>
+<div class="quicklinks"><a class="chip" href="/finder">{{ $isEn ? 'Find the right system' : 'Passende Anlage finden' }}</a><a class="chip" href="/ersatzfilter">{{ $isEn ? 'Replacement filter for my device' : 'Ersatzfilter für mein Gerät' }}</a><a class="chip" href="/wasserqualitaet">{{ $isEn ? 'Water quality by postcode' : 'Wasserqualität nach PLZ' }}</a><a class="chip" href="/kostenrechner">{{ $isEn ? 'Cost calculator' : 'Kostenrechner' }}</a></div>
 </div>
 <aside class="hero-side">
 <h2 class="hero-side-title">{{ $isEn ? 'In the database' : 'In der Datenbank' }}</h2>

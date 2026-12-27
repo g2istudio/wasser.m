@@ -7,6 +7,7 @@
 <a data-de="Produkte" data-en="Products" href="/products">Produkte</a>
 <a data-de="Kategorien" data-en="Categories" href="/kategorien">Kategorien</a>
 <a data-de="Marken" data-en="Brands" href="/brands">Marken</a>
+<a data-de="Ersatzfilter" data-en="Filters" href="/ersatzfilter">Ersatzfilter</a>
 <a data-de="Vergleichen" data-en="Compare" href="/compare">Vergleichen</a>
 <a data-de="Anlage finden" data-en="Find a system" href="/finder">Anlage finden</a>
 <a href="/community">Community</a>
@@ -27,13 +28,13 @@
 @php($dePath = preg_replace('#^/en(?=/|$)#', '', request()->getPathInfo()) ?: '/')
 @php($qs = request()->getQueryString() ? '?'.request()->getQueryString() : '')
 <div aria-label="Language switcher" class="lang-switch compact"><a data-lang="de" hreflang="de" href="{{ $dePath.$qs }}">DE</a><a data-lang="en" hreflang="en" href="{{ \App\Support\HtmlLocalizer::enPath($dePath).$qs }}">EN</a></div>
-<a class="btn primary compact-compare" href="/compare">⇄ <span data-de="Vergleichen" data-en="Compare">Vergleichen</span></a>
+<a aria-label="{{ app()->getLocale() === 'en' ? 'Compare' : 'Vergleichen' }}" class="btn primary compact-compare" href="/compare">⇄ <span data-de="Vergleichen" data-en="Compare">Vergleichen</span></a>
 <button aria-expanded="false" aria-label="Menü öffnen" class="icon-btn mobile-menu-btn" type="button">☰</button>
 </div>
 </div>
 <div aria-hidden="true" class="mobile-nav-panel">
 <div class="container mobile-nav-inner">
-<a href="/products">Produkte</a><a href="/kategorien" data-de="Kategorien" data-en="Categories">Kategorien</a><a href="/brands">Marken</a><a href="/compare">Vergleichen</a><a href="/finder">Anlage finden</a><a href="/kostenrechner">Kostenrechner</a><a href="/wasserqualitaet">Wasserqualität</a><a href="/community">Community</a><a href="/knowledge">Wasserwissen</a><a href="/technologies">Technologien</a>
+<a href="/products">Produkte</a><a href="/kategorien" data-de="Kategorien" data-en="Categories">Kategorien</a><a href="/brands">Marken</a><a href="/ersatzfilter" data-de="Ersatzfilter" data-en="Replacement filters">Ersatzfilter</a><a href="/compare">Vergleichen</a><a href="/finder">Anlage finden</a><a href="/kostenrechner">Kostenrechner</a><a href="/wasserqualitaet">Wasserqualität</a><a href="/community">Community</a><a href="/knowledge">Wasserwissen</a><a href="/technologies">Technologien</a>
 </div>
 </div>
 </header>

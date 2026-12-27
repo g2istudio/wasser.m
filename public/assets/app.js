@@ -52,6 +52,8 @@ function productMatches(q){q=(q||'').trim().toLowerCase();if(!q)return products;
 function suggestionHTML(p){return `<div class="autocomplete-item" role="option" tabindex="0" data-id="${esc(p.id)}"><img src="${esc(catalogImageSrc(p.image))}" alt=""><div><b>${esc(p.brand)} ${esc(p.name)}</b><span>${esc(p.cat)} · ${esc(p.price)}</span></div></div>`}
 function navigateToProduct(p){if(p) location.href=basePrefix()+p.url}
 
+function filterSearchUrl(q){return (document.documentElement.lang==='en'?'/en':'')+'/ersatzfilter?q='+encodeURIComponent(q)}
+
 function setupGeneralAutocomplete(){
   document.querySelectorAll('.product-search:not(.compare-search)').forEach(input=>{
     if(input.dataset.searchReady==='1')return;
@@ -65,6 +67,7 @@ function setupGeneralAutocomplete(){
       const q=input.value.trim();
       currentMatches=productMatches(q);
       box.innerHTML=currentMatches.length?currentMatches.map(suggestionHTML).join(''):`<div class="search-no-results">${tr('Keine passenden Produkte gefunden','No matching products found')}</div>`;
+      if(q)box.insertAdjacentHTML('beforeend',`<a class="autocomplete-filters" href="${filterSearchUrl(q)}">${tr('Ersatzfilter und Teile suchen','Search replacement filters and parts')}: „${esc(q)}“</a>`);
       box.classList.toggle('show',force||q.length>0);
       box.querySelectorAll('.autocomplete-item').forEach(el=>{
         const choose=()=>navigateToProduct(products.find(x=>x.id===el.dataset.id));
@@ -76,7 +79,8 @@ function setupGeneralAutocomplete(){
       const q=input.value.trim();
       const exact=productMatches(q)[0];
       if(exact){navigateToProduct(exact);return}
-      if(q) location.href=basePrefix()+'products?q='+encodeURIComponent(q);
+      // article numbers of filters: no device has that name
+      if(q) location.href=/\d/.test(q)?filterSearchUrl(q):basePrefix()+'products?q='+encodeURIComponent(q);
       else draw(true);
     }
     input.addEventListener('input',()=>draw(false));

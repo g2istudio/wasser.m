@@ -25,6 +25,10 @@
 @foreach (\App\Models\CommunityQuestion::approved()->whereHas('publicAnswers')->get() as $question)
 <url><loc>{{ $site }}{{ $question->locale === 'en' ? '/en' : '' }}{{ $question->path() }}</loc><lastmod>{{ $question->updated_at->toDateString() }}</lastmod></url>
 @endforeach
+@foreach (\App\Http\Controllers\FilterController::sitemapPaths() as $path)
+<url><loc>{{ $site }}/{{ $path }}</loc></url>
+<url><loc>{{ $site }}/en/{{ $path }}</loc></url>
+@endforeach
 @foreach (\App\Models\Installer::published()->where('sample', false)->get() as $installer)
 <url><loc>{{ $site }}/professionals/{{ $installer->slug }}</loc><lastmod>{{ $installer->updated_at->toDateString() }}</lastmod></url>
 @endforeach

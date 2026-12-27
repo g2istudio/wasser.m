@@ -39,6 +39,9 @@
 @elseif ($category !== 'components')
 <p class="wm-note" data-de="Zu Ersatzteilen liegen uns noch keine Herstellerangaben vor." data-en="We have no manufacturer information on spare parts yet.">Zu Ersatzteilen liegen uns noch keine Herstellerangaben vor.</p>
 @endif
+@if ($product->brand && ($filters->isNotEmpty() || $parts->isNotEmpty()))
+<p><a href="/ersatzfilter/marke/{{ $product->brand->slug }}" data-de="Alle Ersatzfilter für {{ $product->brand->name }}" data-en="All replacement filters for {{ $product->brand->name }}">Alle Ersatzfilter für {{ $product->brand->name }}</a></p>
+@endif
 @if ($checked)
 <p class="wm-note"><span data-de="Preise und Links geprüft am" data-en="Prices and links checked on">Preise und Links geprüft am</span> {{ $checked->format('d.m.Y') }}. <span data-de="Preise können sich beim Händler ändern." data-en="Shop prices may change.">Preise können sich beim Händler ändern.</span></p>
 @endif

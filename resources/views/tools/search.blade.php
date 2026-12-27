@@ -67,6 +67,17 @@
 @endforeach
 </select></label>
 </div>
+@if ($filters->isNotEmpty())
+<div class="wm-panel filter-pages" style="margin-top:0">
+<h2 style="margin-top:0;font-size:20px" data-de="Passende Ersatzfilter und Teile" data-en="Matching replacement filters and parts">Passende Ersatzfilter und Teile</h2>
+<ul class="filter-list">
+@foreach ($filters->take(4) as $item)
+@include('filters.card')
+@endforeach
+</ul>
+@if ($filters->count() > 4)<p><a href="/ersatzfilter?q={{ urlencode($in['q']) }}" data-de="Alle {{ $filters->count() }} Treffer anzeigen" data-en="Show all {{ $filters->count() }} results">Alle {{ $filters->count() }} Treffer anzeigen</a></p>@endif
+</div>
+@endif
 @if ($data['results']->isEmpty())
 <div class="wm-panel" data-de="Keine Geräte gefunden. Entfernen Sie einen Filter." data-en="No devices found. Remove a filter.">Keine Geräte gefunden. Entfernen Sie einen Filter.</div>
 @else

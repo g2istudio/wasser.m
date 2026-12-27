@@ -13,6 +13,7 @@ Route::get('/data/brands.json', [DataController::class, 'brands']);
 Route::get('/data/categories.json', [DataController::class, 'categories']);
 Route::get('/data/reviews.json', [DataController::class, 'reviews']);
 Route::get('/data/catalog.js', [DataController::class, 'catalogJs']);
+Route::get('/data/filter-devices.json', [DataController::class, 'filterDevices']);
 Route::get('/sitemap.xml', [DataController::class, 'sitemap']);
 
 
@@ -49,6 +50,11 @@ $pages = function () {
     Route::post('/community/fragen', [CommunityController::class, 'ask'])->middleware('throttle:5,10,community-ask');
     Route::get('/community/fragen/{slug}', [CommunityController::class, 'question'])->where('slug', '[a-z0-9-]+');
     Route::post('/community/fragen/{slug}/antwort', [CommunityController::class, 'answer'])->where('slug', '[a-z0-9-]+')->middleware('throttle:10,10,community-answer');
+
+    Route::get('/ersatzfilter', [\App\Http\Controllers\FilterController::class, 'index']);
+    Route::get('/ersatzfilter/typ/{key}', [\App\Http\Controllers\FilterController::class, 'type'])->where('key', '[a-z0-9-]+');
+    Route::get('/ersatzfilter/marke/{slug}', [\App\Http\Controllers\FilterController::class, 'brand'])->where('slug', '[a-z0-9-]+');
+    Route::get('/ersatzfilter/{slug}', [\App\Http\Controllers\FilterController::class, 'show'])->where('slug', '[a-z0-9-]+');
 
     Route::get('/{path?}', [PageController::class, 'show'])->where('path', '.*');
 };

@@ -1,8 +1,9 @@
 @php($image = $f->imageUrl())
 @php($type = \App\Models\ReplacementFilter::TYPES[$f->filter_type] ?? null)
+@php($filterPage = \App\Support\FilterCatalog::urlOf($f))
 <li class="care-item">
 <div class="care-photo">@if ($image)<img src="{{ $image }}" alt="{{ $f->name }}" loading="lazy" width="76" height="76">@else<span aria-hidden="true">{{ $f->kind === 'part' ? '⚙' : '◍' }}</span>@endif</div>
-<div><b>{{ $f->name }}</b>
+<div><b>@if ($filterPage)<a href="{{ $filterPage }}">{{ $f->name }}</a>@else{{ $f->name }}@endif</b>
 <small>@if ($type)<span data-de="{{ $f->filter_type }}" data-en="{{ $type }}">{{ $f->filter_type }}</span>@endif @if ($type && $f->model_number) · @endif @if ($f->model_number)<span data-de="Art.-Nr." data-en="Item no.">Art.-Nr.</span> {{ $f->model_number }}@endif @if ($f->pack_size > 1) · <span data-de="Packung mit {{ $f->pack_size }} Stück" data-en="Pack of {{ $f->pack_size }}">Packung mit {{ $f->pack_size }} Stück</span>@endif</small>
 @if ($f->interval())
 <span class="care-interval" data-de="Wechsel: alle {{ $f->interval() }}" data-en="Change: every {{ $f->interval('en') }}">Wechsel: alle {{ $f->interval() }}</span>
